@@ -50,7 +50,7 @@ path is visible inside the container. Example mounting a Dropbox tree at
 
    docker run --rm -p 127.0.0.1:8000:8000 \
      -v rubyquill-data:/data:Z \
-     -v "$HOME/DropBox/RubyQuill:/shared:Z" \
+     -v "$HOME/Dropbox/RubyQuill:/shared:Z" \
      ghcr.io/gemstone-software-dev/rubyquill:latest
 
 Then create or **Link** a project with a custom path under ``/shared/…``
@@ -88,7 +88,7 @@ risk. The hazardous form looks like:
 
    docker run --rm -p 8000:8000 \
      -v rubyquill-data:/data:Z \
-     -v "$HOME/DropBox/RubyQuill:/shared:Z" \
+     -v "$HOME/Dropbox/RubyQuill:/shared:Z" \
      ghcr.io/gemstone-software-dev/rubyquill:latest
 
 Building the image yourself (optional)
