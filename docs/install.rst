@@ -70,12 +70,12 @@ After first launch
 2. Create a project, or link an existing folder on a cloud volume.
 3. See :ref:`help_getting_started` for the home screen and IDE layout.
 
-Opening to the local network
-----------------------------
+Opening to the local network (Here Be Dragons)
+----------------------------------------------
 
 .. warning::
 
-   **Here Be Dragons.** Publishing the port on all interfaces
+   Publishing the port on all interfaces
    (``-p 8000:8000``) exposes RubyQuill to every machine that can reach
    yours on the LAN. There is no authentication wall in front of your
    manuscripts. **If you don't know why this is dangerous to your

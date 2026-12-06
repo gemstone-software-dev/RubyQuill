@@ -39,16 +39,16 @@ Every computer that opens the project still needs space under your local
 **default project dir** (``$XDG_DATA_HOME/RubyQuill``, or ``projects_dir`` in
 App Config / ``config.toml`` — see :ref:`help_app_settings`).
 
-===========================  ==================================================
-Location                     Contents
-===========================  ==================================================
-**Custom / cloud folder**    Manuscript, Story Bible, project config, trash,
-                             ``_meta/`` (restore points; when Shared, also the
-                             git history bundle), lock files
-**Local under projects_dir** Crash-protection WAL (``_wal/``), custom-path
-                             pointer, and — for custom-path projects — the
-                             local Git directory used for Restore Points
-===========================  ==================================================
+==============================  ===============================================
+Location                        Contents
+==============================  ===============================================
+**Custom / cloud folder**       Manuscript, Story Bible, project config, trash,
+                                ``_meta/`` (restore points; when Shared, also
+                                the git history bundle), lock files
+**Local under projects_dir**    Crash-protection WAL (``_wal/``), custom-path
+                                pointer, and — for custom-path projects — the
+                                local Git directory used for Restore Points
+==============================  ===============================================
 
 Keystroke history stays **machine-local** on purpose so cloud clients are not
 flooded with tiny file updates. Plan on local disk usage per linked project
