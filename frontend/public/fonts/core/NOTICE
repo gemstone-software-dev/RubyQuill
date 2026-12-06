@@ -1,0 +1,41 @@
+RubyQuill core fonts
+====================
+
+These WOFF2 files are SIL Open Font License 1.1 (OFL-1.1) faces obtained via
+Google Fonts / upstream foundries. Full license text: OFL-1.1.txt in this
+directory.
+
+Bundled families (and primary copyright holders / reserved names as declared
+upstream; see each project for the authoritative notice):
+
+  Source Serif 4, Source Sans 3, Source Code Pro
+    Copyright Adobe. Reserved Font Name "Source".
+
+  Libre Baskerville
+    Copyright Impallari Type et al.
+
+  EB Garamond
+    Copyright Georg Duffner, Octavio Pardo, et al.
+
+  Crimson Pro
+    Copyright Jacques Le Bailly (Beauty & the Beast) et al.
+
+  IBM Plex Sans, IBM Plex Mono
+    Copyright IBM Corp. et al. Reserved Font Name "Plex".
+
+  Open Sans
+    Copyright Steve Matteson / Google LLC et al.
+
+  Noto Emoji
+    Copyright Google LLC. Licensed under OFL-1.1
+    (https://github.com/googlefonts/noto-emoji). Monochrome emoji fallback.
+
+  Noto Color Emoji (COLRv1)
+    Copyright Google LLC. Licensed under OFL-1.1
+    (https://github.com/googlefonts/noto-emoji). Color emoji from the
+    upstream Noto-COLRv1 build, compressed to WOFF2 for the editor / HTML
+    embed subsetting.
+
+OFL fonts may be bundled and embedded with software. They must remain under
+the OFL; reserved font names must not be used for modified versions without
+permission. Documents created with the fonts are not subject to the OFL.

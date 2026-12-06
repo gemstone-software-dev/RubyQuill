@@ -1,0 +1,497 @@
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { EditorContent, useEditor } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
+import StarterKit from "@tiptap/starter-kit";
+import Typography from "@tiptap/extension-typography";
+import Underline from "@tiptap/extension-underline";
+import TextAlign from "@tiptap/extension-text-align";
+import {
+  Table,
+  TableRow,
+  TableCell,
+  TableHeader,
+} from "@tiptap/extension-table";
+import { Placeholder } from "@tiptap/extensions";
+import type {
+  CustomStyles,
+  LoreCard,
+  ProjectFont,
+  TypographyPreferences,
+} from "@/api/types";
+import { encodeSlug } from "@/api/client";
+import { projectFontFaceCss } from "@/fonts/core";
+import {
+  migrateLegacyFootnotesHtml,
+  type FootnoteMarkerStyle,
+} from "@/lib/footnotes";
+import { SceneBreak } from "./extensions/sceneBreak";
+import { footnoteExtensions } from "./extensions/footnote";
+import { Comment } from "./extensions/comment";
+import {
+  LoreHighlight,
+  refreshLoreHighlight,
+} from "./extensions/loreHighlight";
+import {
+  RevisionDiff,
+  setRevisionDiff,
+  clearRevisionDiff,
+} from "./extensions/revisionDiff";
+import { DOMParser as PMDOMParser } from "@tiptap/pm/model";
+import { diffDocuments } from "@/lib/revisionDiff";
+import { ParagraphStyle } from "./extensions/paragraphStyle";
+import { CharacterStyle } from "./extensions/characterStyle";
+import { FontColor } from "./extensions/fontColor";
+import { ListStyle } from "./extensions/listStyle";
+import { Figure } from "./extensions/figure";
+import { TemplateVar } from "./extensions/templateVar";
+import { CustomSubstitutions } from "./extensions/customSubstitutions";
+import { AltX } from "./extensions/altX";
+import { FontColorPicker } from "./FontColorPicker";
+import {
+  normalizeFontColor,
+  type FontColorValue,
+} from "@/lib/fontColors";
+import { EditorContextMenu } from "./EditorContextMenu";
+import { LoreHoverOverlay } from "./LoreHoverOverlay";
+import { EditorToolbar, type ProjectTabActions } from "./EditorToolbar";
+import { AssetPicker } from "./AssetPicker";
+import {
+  buildCustomFontColorCss,
+  buildStylesheet,
+  collectCustomFontColors,
+} from "./styleCss";
+import { replayWalSteps } from "@/lib/walReplay";
+import { readImageDragData } from "@/lib/binderImageDnD";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import {
+  resolveTypography,
+  TYPOGRAPHY_BUILTIN_KEYS,
+} from "@/lib/typographyPrefs";
+
+export type SceneEditorHandle = {
+  /** Insert a project image as a figure at the caret (or optional doc pos). */
+  insertImage: (
+    image: { url: string; name: string },
+    opts?: { pos?: number }
+  ) => boolean;
+};
+
+type Props = {
+  html: string;
+  editable: boolean;
+  loreCards?: LoreCard[];
+  projectSlug?: string;
+  customStyles?: CustomStyles;
+  projectFonts?: ProjectFont[];
+  emojiFontColor?: string;
+  emojiFontMono?: string;
+  projectTypography?: TypographyPreferences;
+  userTypography?: TypographyPreferences;
+  footnoteMarkerStyle?: FootnoteMarkerStyle;
+  recoverySteps?: unknown[];
+  fileActions?: ProjectTabActions;
+  onManageStyles?: () => void;
+  onHtmlChange: (html: string) => void;
+  onRecoveryApplied?: () => void;
+  onSteps: (steps: unknown[]) => void;
+  onSave: (opts?: { gitCommit?: boolean }) => void;
+  onLoreCreated?: () => void;
+  /** When set, paint revision compare decorations vs this older body HTML. */
+  compareBaseHtml?: string | null;
+  onCompareChangeCount?: (n: number) => void;
+};
+
+export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEditor(
+  {
+    html,
+    editable,
+    loreCards = [],
+    projectSlug,
+    customStyles,
+    projectFonts = [],
+    emojiFontColor,
+    emojiFontMono,
+    projectTypography,
+    userTypography,
+    footnoteMarkerStyle = "ordinal",
+    recoverySteps = [],
+    fileActions,
+    onManageStyles,
+    onHtmlChange,
+    onRecoveryApplied,
+    onSteps,
+    onSave,
+    onLoreCreated,
+    compareBaseHtml = null,
+    onCompareChangeCount,
+  },
+  ref
+) {
+  const applyingExternal = useRef(false);
+  const initialHtml = migrateLegacyFootnotesHtml(html || "<p></p>");
+  const lastHtml = useRef(initialHtml);
+  const pendingRecovery = useRef<unknown[]>(recoverySteps);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [styles, setStyles] = useState<CustomStyles | undefined>(customStyles);
+  const [fonts, setFonts] = useState<ProjectFont[]>(projectFonts);
+  const [docVersion, setDocVersion] = useState(0);
+
+  useEffect(() => {
+    pendingRecovery.current = recoverySteps;
+  }, [recoverySteps]);
+
+  useEffect(() => {
+    setStyles(customStyles);
+  }, [customStyles]);
+
+  useEffect(() => {
+    setFonts(projectFonts);
+  }, [projectFonts]);
+
+  const effectiveTypography = useMemo(
+    () => resolveTypography(userTypography, projectTypography),
+    [userTypography, projectTypography]
+  );
+
+  const typographyOptions = useMemo(() => {
+    const opts: Record<string, false> = {};
+    for (const key of TYPOGRAPHY_BUILTIN_KEYS) {
+      if (!effectiveTypography.builtin[key]) opts[key] = false;
+    }
+    return opts;
+  }, [effectiveTypography]);
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        document: false,
+        heading: { levels: [1, 2, 3] },
+      }),
+      ...footnoteExtensions(footnoteMarkerStyle),
+      Typography.configure(typographyOptions),
+      CustomSubstitutions.configure({ rules: effectiveTypography.custom }),
+      AltX,
+      Underline,
+      TextAlign.configure({
+        types: ["heading", "paragraph", "blockquote"],
+      }),
+      Table.configure({ resizable: true }),
+      TableRow,
+      TableHeader,
+      TableCell,
+      Placeholder.configure({
+        placeholder: "Begin the scene…",
+      }),
+      SceneBreak,
+      Comment,
+      LoreHighlight,
+      RevisionDiff,
+      ParagraphStyle,
+      CharacterStyle,
+      FontColor,
+      ListStyle,
+      Figure,
+      TemplateVar,
+    ],
+    content: initialHtml,
+    editable,
+    editorProps: {
+      attributes: {
+        class: cn(
+          "prose-editor min-h-[60vh] max-w-none px-8 py-6 outline-none",
+          "font-prose text-[1.125rem] leading-[1.75]",
+          "bg-[var(--rq-page-bg)] text-[var(--rq-page-fg)]"
+        ),
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        // Internal node moves (figures/footnotes) keep default behavior.
+        if (moved || !editable) return false;
+        const dt = event.dataTransfer;
+        if (!dt) return false;
+        const payload = readImageDragData(dt);
+        if (!payload) return false;
+        const coords = view.posAtCoords({
+          left: event.clientX,
+          top: event.clientY,
+        });
+        const pos = coords?.pos ?? view.state.selection.from;
+        const type = view.state.schema.nodes.figure;
+        if (!type) return false;
+        const node = type.create({
+          src: payload.url,
+          alt: payload.name,
+          caption: "",
+          align: "left",
+        });
+        view.dispatch(view.state.tr.insert(pos, node));
+        return true;
+      },
+      handleDOMEvents: {
+        // Do not preventDefault: Radix ContextMenu skips open when
+        // defaultPrevented is already true (composeEventHandlers).
+        // Radix preventDefaults itself when opening.
+        contextmenu: () => false,
+      },
+    },
+    onTransaction: ({ editor: ed, transaction }) => {
+      if (!transaction.docChanged) return;
+      setDocVersion((v) => v + 1);
+      if (applyingExternal.current) return;
+      const steps = transaction.steps.map((s) => s.toJSON());
+      if (steps.length) onSteps(steps);
+      const next = ed.getHTML();
+      lastHtml.current = next;
+      onHtmlChange(next);
+    },
+  });
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      insertImage: (image, opts) => {
+        if (!editor || !editable) return false;
+        const attrs = {
+          src: image.url,
+          alt: image.name,
+          caption: "",
+          align: "left" as const,
+        };
+        if (opts?.pos != null) {
+          return editor
+            .chain()
+            .focus()
+            .insertContentAt(opts.pos, { type: "figure", attrs })
+            .run();
+        }
+        return editor.chain().focus().insertFigure(attrs).run();
+      },
+    }),
+    [editor, editable]
+  );
+
+  useEffect(() => {
+    if (!editor) return;
+    editor.setEditable(editable);
+  }, [editor, editable]);
+
+  useEffect(() => {
+    if (!editor) return;
+    editor.commands.setFootnoteMarkerStyle(footnoteMarkerStyle);
+  }, [editor, footnoteMarkerStyle]);
+
+  // Persist migrated HTML once after mount if legacy footnotes were rewritten.
+  useEffect(() => {
+    if (!editor) return;
+    if (initialHtml !== (html || "<p></p>")) {
+      const next = editor.getHTML();
+      lastHtml.current = next;
+      onHtmlChange(next);
+    }
+    // intentionally once on mount for this scene key
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor]);
+
+  useEffect(() => {
+    if (!editor) return;
+    const hasRecovery = (pendingRecovery.current?.length ?? 0) > 0;
+    const incoming = migrateLegacyFootnotesHtml(html || "<p></p>");
+    if (incoming === lastHtml.current && !hasRecovery) return;
+    applyingExternal.current = true;
+    editor.commands.setContent(incoming, { emitUpdate: false });
+    if (hasRecovery) {
+      const steps = pendingRecovery.current;
+      pendingRecovery.current = [];
+      replayWalSteps(editor, steps);
+      const next = editor.getHTML();
+      lastHtml.current = next;
+      onHtmlChange(next);
+      onRecoveryApplied?.();
+    } else {
+      lastHtml.current = incoming;
+      if (incoming !== (html || "<p></p>")) onHtmlChange(incoming);
+    }
+    applyingExternal.current = false;
+  }, [editor, html, onHtmlChange, onRecoveryApplied]);
+
+  useEffect(() => {
+    if (!editor) return;
+    refreshLoreHighlight(editor, loreCards);
+  }, [editor, loreCards]);
+
+  useEffect(() => {
+    if (!editor) return;
+    if (!compareBaseHtml) {
+      clearRevisionDiff(editor);
+      onCompareChangeCount?.(0);
+      return;
+    }
+    const wrap = document.createElement("div");
+    wrap.innerHTML = migrateLegacyFootnotesHtml(compareBaseHtml || "<p></p>");
+    const baseDoc = PMDOMParser.fromSchema(editor.schema).parse(wrap);
+    const changes = diffDocuments(baseDoc, editor.state.doc);
+    setRevisionDiff(editor, changes, true);
+    onCompareChangeCount?.(changes.length);
+  }, [
+    editor,
+    compareBaseHtml,
+    html,
+    docVersion,
+    onCompareChangeCount,
+  ]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (editable) onSave({ gitCommit: true });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [editable, onSave]);
+
+  const styleCss = useMemo(
+    () =>
+      buildStylesheet(styles, {
+        emojiFontColor,
+        emojiFontMono,
+      }),
+    [styles, emojiFontColor, emojiFontMono]
+  );
+  const customColorCss = useMemo(() => {
+    if (!editor) return "";
+    return buildCustomFontColorCss(collectCustomFontColors(editor));
+    // Recompute when marks change (docVersion) or editor mounts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, docVersion]);
+  const projectFontCss = useMemo(() => {
+    if (!projectSlug || !fonts.length) return "";
+    return projectFontFaceCss(encodeSlug(projectSlug), fonts);
+  }, [projectSlug, fonts]);
+
+  if (!editor) return null;
+
+  return (
+    <EditorContextMenu
+      editor={editor}
+      editable={editable}
+      projectSlug={projectSlug}
+      onLoreCreated={onLoreCreated}
+      onInsertImage={() => setPickerOpen(true)}
+    >
+      <div className="flex h-full flex-col bg-paper">
+        <style>{styleCss}</style>
+        {customColorCss ? <style>{customColorCss}</style> : null}
+        {projectFontCss ? <style>{projectFontCss}</style> : null}
+        {projectSlug && (
+          <EditorToolbar
+            editor={editor}
+            editable={editable}
+            styles={styles}
+            fileActions={fileActions}
+            onManageStyles={() => onManageStyles?.()}
+            onInsertImage={() => setPickerOpen(true)}
+          />
+        )}
+        <div className="relative min-h-0 flex-1 overflow-y-auto bg-[var(--rq-page-bg)]">
+          {editor && (
+            <BubbleMenu
+              editor={editor}
+              options={{ placement: "top" }}
+              className="flex gap-0.5 rounded-md border border-ink-200 bg-paper p-0.5 shadow-md"
+            >
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs"
+                onClick={() => editor.chain().focus().toggleBold().run()}
+              >
+                B
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs italic"
+                onClick={() => editor.chain().focus().toggleItalic().run()}
+              >
+                I
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs underline"
+                onClick={() => editor.chain().focus().toggleUnderline().run()}
+              >
+                U
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs line-through"
+                onClick={() => editor.chain().focus().toggleStrike().run()}
+              >
+                S
+              </Button>
+              <FontColorPicker
+                value={
+                  (normalizeFontColor(
+                    editor.getAttributes("fontColor").value
+                  ) as FontColorValue | null) ?? null
+                }
+                onChange={(v) => {
+                  if (v) editor.chain().focus().setFontColor(v).run();
+                  else editor.chain().focus().unsetFontColor().run();
+                }}
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs"
+                onClick={() =>
+                  editor
+                    .chain()
+                    .focus()
+                    .unsetFontColor()
+                    .unsetAllMarks()
+                    .run()
+                }
+              >
+                Clear
+              </Button>
+            </BubbleMenu>
+          )}
+          <EditorContent editor={editor} />
+          <LoreHoverOverlay editor={editor} cards={loreCards} />
+        </div>
+        {projectSlug && (
+          <AssetPicker
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+            projectSlug={projectSlug}
+            onSelect={(img) => {
+              const src = img.url;
+              editor
+                .chain()
+                .focus()
+                .insertFigure({
+                  src,
+                  alt: img.name,
+                  caption: "",
+                  align: "left",
+                })
+                .run();
+            }}
+          />
+        )}
+      </div>
+    </EditorContextMenu>
+  );
+});

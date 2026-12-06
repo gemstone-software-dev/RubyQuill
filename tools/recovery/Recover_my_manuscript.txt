@@ -1,0 +1,58 @@
+Recover My Manuscript
+=====================
+
+This folder is a RubyQuill project backup. You do not need RubyQuill installed
+to put your story text back together as one HTML file.
+
+What you need
+-------------
+1. Unzip this backup (if you have not already).
+2. Keep this instruction file next to the project files
+   (you should see rq.project_config.json in the same folder).
+3. Run ONE of the recovery scripts below.
+4. Open the HTML file it creates in a web browser or word processor.
+
+Windows (PowerShell)
+--------------------
+1. Open PowerShell in this folder.
+2. If Windows blocks scripts, run once:
+
+     Set-ExecutionPolicy -Scope Process Bypass
+
+3. Then run:
+
+     .\recover_manuscript.ps1
+
+   Or choose where to save the file:
+
+     .\recover_manuscript.ps1 -OutputPath "C:\Users\You\Desktop\MyStory.html"
+
+Mac / Linux (Python 3)
+----------------------
+1. Open a terminal in this folder.
+2. Run:
+
+     python3 recover_manuscript.py
+
+   Or choose where to save the file:
+
+     python3 recover_manuscript.py -o ~/Desktop/MyStory.html
+
+Images (separate step)
+----------------------
+The recovery script rebuilds text only. It does not copy pictures into the
+HTML file.
+
+If your project has images, they are in:
+
+  assets/images/
+
+Copy that folder (or the files you need) yourself, and fix image links in the
+HTML if you want the pictures to show when you open the recovered file.
+
+Other tips
+----------
+- Any single scene file ending in .html under manuscript/, front_matter/, or
+  back_matter/ can already be opened in a browser by itself.
+- This is an emergency rescue for your words. It is not the same as RubyQuill's
+  publish/export tools.

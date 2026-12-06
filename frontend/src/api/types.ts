@@ -1,0 +1,395 @@
+export type ProjectSummary = {
+  id: string;
+  slug: string;
+  title: string;
+  path: string;
+  custom_path?: boolean;
+  shared?: boolean;
+  owner?: string;
+  updated_at?: string;
+};
+
+export type StyleExportMap = {
+  docx_style: string;
+  css_class: string;
+  html_tag: string;
+};
+
+export type StyleAttrs = {
+  font_family?: string;
+  font_size_pt?: number;
+  font_weight?: number;
+  italic?: boolean;
+  underline?: boolean;
+  /** Named token (red|green|…) or fixed #rrggbb. */
+  color?: string;
+  line_height?: number;
+  space_before_em?: number;
+  space_after_em?: number;
+  align?: "left" | "center" | "right" | "justify";
+  indent_em?: number;
+  first_line_indent_em?: number;
+};
+
+export type NamedStyle = {
+  name: string;
+  builtin?: boolean;
+  based_on?: string | null;
+  next_style?: string | null;
+  attrs: StyleAttrs;
+  export: StyleExportMap;
+};
+
+export type CustomStyles = {
+  paragraph: Record<string, NamedStyle>;
+  character: Record<string, NamedStyle>;
+};
+
+export type ProjectFont = {
+  id: string;
+  family: string;
+  source: string;
+  weights: number[];
+  files: string[];
+};
+
+export type FootnoteMarkerStyle = "ordinal" | "symbol" | "id";
+
+export type TypographyBuiltinKey =
+  | "emDash"
+  | "ellipsis"
+  | "openDoubleQuote"
+  | "closeDoubleQuote"
+  | "openSingleQuote"
+  | "closeSingleQuote"
+  | "leftArrow"
+  | "rightArrow"
+  | "copyright"
+  | "trademark"
+  | "servicemark"
+  | "registeredTrademark"
+  | "oneHalf"
+  | "plusMinus"
+  | "notEqual"
+  | "laquo"
+  | "raquo"
+  | "multiplication"
+  | "superscriptTwo"
+  | "superscriptThree"
+  | "oneQuarter"
+  | "threeQuarters";
+
+export type TypographyBuiltinToggles = Partial<
+  Record<TypographyBuiltinKey, boolean>
+>;
+
+export type CustomSubstitutionRule = {
+  trigger: string;
+  replacement: string;
+  enabled: boolean;
+};
+
+export type TypographyPreferences = {
+  builtin?: TypographyBuiltinToggles;
+  custom?: CustomSubstitutionRule[];
+};
+
+export type UserPreferences = {
+  typography?: TypographyPreferences;
+  [key: string]: unknown;
+};
+
+export type ProjectConfig = {
+  id: string;
+  slug: string;
+  title: string;
+  owner?: string;
+  author?: string;
+  shared?: boolean;
+  custom_path?: boolean;
+  custom_target_path?: string;
+  footnote_placement?: string;
+  footnote_marker_style?: FootnoteMarkerStyle;
+  /** When true, docx/epub include font colors (HTML always does). */
+  export_font_colors?: boolean;
+  html_profile?: "book" | "blog";
+  /** Mono emoji fallback (print / B&W). */
+  emoji_font_mono?: string;
+  /** Color emoji font used in the editor and color export. */
+  emoji_font_color?: string;
+  /** HTML (and later color docx/epub): auto | color | mono. */
+  emoji_export?: "auto" | "color" | "mono";
+  /** Export title; empty → project title at compile. */
+  book_title?: string;
+  content_note?: string;
+  /** Dedication text for EPUB front matter. */
+  dedication?: string;
+  /** Copyright holder only; template adds © and year. */
+  copyright?: string;
+  imprint_name?: string;
+  imprint_logo?: string | null;
+  /** Cover image path (`assets/images/…`) for EPUB. */
+  cover_image?: string | null;
+  compile_targets?: string[];
+  custom_styles?: CustomStyles;
+  project_fonts?: ProjectFont[];
+  typography?: TypographyPreferences;
+  path?: string;
+  [key: string]: unknown;
+};
+
+export type CompileJob = {
+  id: string;
+  project_slug: string;
+  targets: string[];
+  profile: string;
+  status: "queued" | "running" | "done" | "error" | string;
+  percent: number;
+  message: string;
+  artifact_name?: string | null;
+  artifact_path?: string | null;
+  error?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type AssetImage = {
+  name: string;
+  path: string;
+  size: number;
+  url: string;
+};
+
+export type CoreFont = {
+  family: string;
+  role: string;
+};
+
+export type LockInfo = {
+  lock_id?: string;
+  user_id: string;
+  machine_name?: string;
+  session_id: string;
+  tab_id: string;
+  acquired_at: string;
+  heartbeat_at: string;
+  yielded_to_req_id?: string | null;
+  denied_req_id?: string | null;
+  yield_git_sha?: string | null;
+};
+
+export type TreeNode = {
+  id: string;
+  type:
+    | "manuscript"
+    | "section"
+    | "chapter"
+    | "scene"
+    | "trash"
+    | "front_matter"
+    | "back_matter"
+    | "front_matter_epub";
+  title: string;
+  status?: string;
+  path?: string;
+  meta_path?: string;
+  meta?: Record<string, unknown>;
+  word_count?: number;
+  character_count?: number;
+  /** Fixed EPUB front-matter role (title, copyright, dedication, content_note). */
+  epub_role?: string;
+  children?: TreeNode[];
+};
+
+export type ManuscriptTree = {
+  project_slug: string;
+  tree: TreeNode;
+  front_matter?: TreeNode;
+  back_matter?: TreeNode;
+};
+
+export type GitConflict = {
+  local_sha: string | null;
+  imported_sha: string | null;
+  conflict_branch?: string | null;
+};
+
+export type OpenProjectResult = {
+  mode: "read_write" | "read_only";
+  owned_by_caller: boolean;
+  message: string;
+  lock: LockInfo;
+  /** Caller's session id (browser cookie). */
+  caller_session_id: string;
+  /** Caller's tab id (sessionStorage); lock ownership key. */
+  caller_tab_id: string;
+  shared?: boolean;
+  custom_path?: boolean;
+  role?: "owner" | "editor" | string;
+  git_conflict?: GitConflict | null;
+  bundle_import?: {
+    status: string;
+    local_sha?: string | null;
+    imported_sha?: string | null;
+    conflict_branch?: string | null;
+  } | null;
+  tree: ManuscriptTree;
+};
+
+export type AppConfig = {
+  projects_dir: string;
+  user_name: string;
+  machine_name: string;
+  lock_stale?: string | number;
+  lock_stale_seconds?: number;
+  wal_checkpoint_interval_seconds?: number;
+  wal_idle_flush_seconds?: number;
+  wal_max_flush_seconds?: number;
+  lock_request_timeout_seconds?: number;
+  lock_sync_wait_seconds?: number;
+  lock_heartbeat_disk_seconds?: number;
+  [key: string]: unknown;
+};
+
+export type LockRequest = {
+  req_id: string;
+  requester_user: string;
+  requester_machine: string;
+  requester_session_id: string;
+  requester_tab_id: string;
+  requested_at: string;
+};
+
+export type SceneMeta = {
+  id: string;
+  title: string;
+  status: string;
+  pov?: string | null;
+  setting?: string | null;
+  notes?: string;
+  checkpoint_id?: string | null;
+  word_count?: number;
+  character_count?: number;
+  token_count?: number;
+  [key: string]: unknown;
+};
+
+export type CheckpointResult = {
+  scene_id: string;
+  checkpoint_id: string;
+  title: string;
+  html_path: string;
+  word_count: number;
+  character_count: number;
+  token_count: number;
+  wal?: unknown;
+  git?: { committed: boolean; message: string; sha: string | null } | null;
+};
+
+export type RestoreReason = "save" | "close" | "compare" | "restore" | "yield";
+
+export type RestorePoint = {
+  id: string;
+  created_at: string;
+  created_by: string;
+  reason: RestoreReason;
+  git_sha: string;
+  label: string | null;
+  checkpoint_id?: string | null;
+  word_count?: number | null;
+  character_count?: number | null;
+  token_count?: number | null;
+};
+
+export type SceneAtRestorePoint = {
+  restore_point: RestorePoint;
+  id: string;
+  title: string;
+  html: string;
+  body_html: string;
+  meta: SceneMeta;
+};
+
+export type RestoreSceneResult = {
+  restore_point: RestorePoint;
+  scene_id: string;
+  title: string;
+  body_html: string;
+  checkpoint_id: string;
+  word_count: number;
+  character_count: number;
+  token_count: number;
+  source_restore_point_id: string;
+};
+
+export type SceneDocument = {
+  id: string;
+  title: string;
+  html: string;
+  body_html: string;
+  meta: SceneMeta;
+  html_path: string;
+  meta_path: string;
+  last_checkpoint_id?: string | null;
+  recovery_steps: unknown[];
+};
+
+export type LoreCategory = "character" | "location" | "lore";
+
+export type TrashItem = {
+  id: string;
+  trash_type: "scene" | "lore_card";
+  title: string;
+  original_parent_title: string;
+  deleted_at?: string;
+  category?: LoreCategory;
+  ancestry?: { kind: string; title: string; id?: string }[];
+};
+
+export type LoreRelationship = {
+  target_id: string;
+  relation: string;
+};
+
+export type LoreCard = {
+  id: string;
+  category: LoreCategory;
+  slug: string;
+  name: string;
+  aliases: string[];
+  role: string;
+  include_in_glossary: boolean;
+  glossary_blurb: string;
+  attributes: Record<string, string>;
+  relationships: LoreRelationship[];
+  description: string;
+  backstory: string;
+  timeline_overrides?: unknown[];
+  token_count: number;
+  trashed?: boolean;
+  deleted_at?: string;
+  original_relpath?: string;
+};
+
+export type LoreContextHit = {
+  card: LoreCard;
+  depth: number;
+  tokens: number;
+};
+
+export type LoreContextResult = {
+  scene_id: string;
+  max_depth: number;
+  max_token_budget: number;
+  tokens_used: number;
+  hits: LoreContextHit[];
+};
+
+export type SpellcheckMiss = {
+  word: string;
+  suggestions: string[];
+};
+
+export type SpellcheckResult = {
+  misspelled: SpellcheckMiss[];
+};

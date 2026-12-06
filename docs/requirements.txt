@@ -1,0 +1,4 @@
+# Isolated docs venv — do not merge into backend/requirements.txt
+sphinx==8.2.3
+furo==2025.9.25
+sphinx-autobuild==2024.10.3

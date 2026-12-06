@@ -1,0 +1,49 @@
+.. _help_shortcuts:
+
+Keyboard shortcuts
+==================
+
+RubyQuill uses a small set of global and editor shortcuts. More bindings may
+appear over time; this list matches the current application.
+
+Global (project open)
+---------------------
+
+================================  =========================================
+Shortcut                          Action
+================================  =========================================
+:kbd:`F1`                         Open context help in a new tab
+:kbd:`Ctrl+\\` / :kbd:`Cmd+\\`    Toggle Story Bible inspector pane
+================================  =========================================
+
+The header **?** button also opens the manual. With Project settings or
+Compile open, :kbd:`F1` jumps to that topic; otherwise it opens the editor
+help page (Getting started from the home screen).
+
+Editor
+------
+
+================================  =========================================
+Shortcut                          Action
+================================  =========================================
+:kbd:`Ctrl+S` / :kbd:`Cmd+S`      Save (creates a Restore Point)
+================================  =========================================
+
+Revision Compare is opened from the Project ribbon (history control), not a
+keyboard shortcut. See :ref:`help_restore_points`.
+
+Binder
+------
+
+Common tree keys (when the binder has focus):
+
+* :kbd:`Enter` / :kbd:`Space` — activate the highlighted row
+* :kbd:`Delete` — move the selection toward trash (confirm as prompted)
+* :kbd:`Escape` — cancel an in-progress rename or dismiss focus where
+  applicable
+
+Theme
+-----
+
+Theme preference is controlled from the header select (System / Light /
+Dark), not a keyboard shortcut.

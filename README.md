@@ -1,0 +1,56 @@
+# <img src="logo/RubyQuill_logo.svg" alt="RubyQuill" width="40" height="40" /> RubyQuill
+
+Local filesystem-first story IDE for drafting, worldbuilding, and manuscript
+export (HTML site zip and EPUB 3).
+
+## Stack
+
+- **Backend:** Python **3.12+** / FastAPI / WebSockets  
+  (stdlib `uuid.uuid7()` arrives in 3.13 — a thin `app.uuid7` helper is used until then)
+- **Frontend:** React 18 + TypeScript + Vite 8 + TipTap 3 + Tailwind
+- **Checkpoints:** [Dulwich](https://www.dulwich.io/) (embedded Git; no system `git` required to run)
+- **Storage:** Flat HTML + JSON under a configurable `projects_dir` (default `$XDG_DATA_HOME/RubyQuill`)
+- **App config:** `$XDG_CONFIG_HOME/RubyQuill/config.toml`
+- **Spellcheck:** [`spylls`](https://github.com/zverok/spylls) (bundled `en_US` Hunspell dictionary) + per-project `_spell/project.dic`
+- **Container:** multi-stage [`Containerfile`](./Containerfile) (`node:26-slim` build → `python:3.14-slim` runtime)
+
+## Quick start
+
+Full prerequisites, config, first session, and troubleshooting: **[`INSTALL.md`](./INSTALL.md)**.
+
+```bash
+# Backend (terminal 1)
+cd backend
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --app-dir .
+
+# Frontend (terminal 2) — Node 20.19+ or 22.12+
+cd frontend
+npm install && npm run dev
+```
+
+- App: http://127.0.0.1:5173 (proxies `/api` and `/ws` to the backend)
+- API docs: http://127.0.0.1:8000/docs
+- IDE layout: Binder (~22%) | Editor (~50%) | Story Bible Inspector (~28%, collapsible via toolbar or `Ctrl+\`)
+
+```bash
+cd backend && source .venv/bin/activate && pytest -q
+```
+
+## Docs
+
+- **User manual** (Sphinx + Furo): sources in [`docs/`](./docs/); build with `make html` there (see [`docs/README.md`](./docs/README.md)). Container images serve the built HTML at **`/help/`**.
+- [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) — public release notes (current: **0.5.0**)
+- [`INSTALL.md`](./INSTALL.md) — prerequisites, config, first session, troubleshooting
+- [`doc/devs/ARCHITECTURE.md`](./doc/devs/ARCHITECTURE.md) — design, pipelines, milestones
+- [`doc/devs/SPEC.md`](./doc/devs/SPEC.md) — on-disk layout and file formats
+- [`doc/devs/API.md`](./doc/devs/API.md) — HTTP & WebSocket routes
+
+## License
+
+RubyQuill is [MPL-2.0](./LICENSE). Third-party dependency compatibility and
+attribution: [`THIRD_PARTY.md`](./THIRD_PARTY.md). Core fonts: OFL-1.1 under
+[`frontend/public/fonts/core/`](./frontend/public/fonts/core/).
+
+Publisher: [Gemstone Software](https://gemstone.software) · Site: [rubyquill.org](https://rubyquill.org)

@@ -1,0 +1,112 @@
+# Third-party licenses (MPL-2.0 compatibility)
+
+**Audit date:** 2026-12-03  
+**Project license:** [Mozilla Public License 2.0](./LICENSE)  
+**Verdict:** All reviewed runtime and build dependencies, plus bundled fonts and
+the spellcheck dictionary shipped via Spylls, use licenses that are compatible
+with distributing RubyQuill under MPL-2.0. No GPL-only, AGPL, SSPL, BUSL, or
+proprietary dependencies were found.
+
+This is a compatibility / attribution record for a public release, not legal
+advice. Re-run the inventory below when adding dependencies.
+
+## How MPL-2.0 interacts with dependencies
+
+MPL-2.0 is weak file-level copyleft. Using libraries under permissive licenses
+(MIT, BSD, Apache-2.0, ISC, 0BSD, PSF-2.0) or under MPL-2.0 itself does not
+force RubyQuill’s own files out of MPL-2.0.
+
+Dual-licensed packages are used under the permissive option named below.
+
+## Backend (Python) — direct dependencies
+
+From `backend/requirements.txt` (licenses from installed package metadata /
+LICENSE files in the local venv used for this audit):
+
+| Package | License | Notes |
+|---------|---------|--------|
+| fastapi | MIT | |
+| uvicorn | BSD-3-Clause | |
+| pydantic | MIT | |
+| websockets | BSD-3-Clause | |
+| httpx | BSD-3-Clause | |
+| tomli-w | MIT | |
+| python-multipart | Apache-2.0 | |
+| pytest | MIT | dev |
+| pytest-asyncio | Apache-2.0 | dev |
+| spylls | MPL-2.0 | metadata says UNKNOWN; LICENSE file is MPL-2.0 |
+| dulwich | Apache-2.0 **OR** GPL-2.0-or-later | **We use Apache-2.0** |
+
+Notable transitive licenses (also compatible): Starlette (BSD-3-Clause),
+certifi (MPL-2.0), `typing_extensions` (PSF-2.0), packaging
+(Apache-2.0 OR BSD-2-Clause).
+
+### Spellcheck dictionary (via Spylls)
+
+RubyQuill loads Spylls’ bundled Hunspell `en_US` dictionary. That word list is
+derived from [SCOWL](https://wordlist.aspell.net/) (Kevin Atkinson; permissive
+“as-is” notice requiring copyright + permission notice in supporting
+documentation). The affix file lineage includes Geoff Kuenning’s Ispell
+BSD-style license. Include this file when redistributing the app or containers
+that embed Spylls’ data.
+
+## Frontend (npm) — direct dependencies
+
+All direct `dependencies` / `devDependencies` in `frontend/package.json` are
+**MIT**, **Apache-2.0** (`class-variance-authority`, `typescript`), or **ISC**
+(`lucide-react`).
+
+Transitive license mix in `frontend/package-lock.json` at audit time (approx.):
+
+| License | Role |
+|---------|------|
+| MIT, ISC, Apache-2.0, BSD-3-Clause, 0BSD | Permissive; compatible |
+| MPL-2.0 | `lightningcss` (Vite CSS toolchain); compatible |
+| CC-BY-4.0 | `caniuse-lite` (browserslist data); attribution via this notice |
+
+No copyleft-strong npm packages were present in the lockfile.
+
+## Bundled fonts
+
+Core manuscript/UI fonts and emoji fallbacks under `frontend/public/fonts/core/`
+are **SIL Open Font License 1.1**. See that directory’s `NOTICE` and
+`OFL-1.1.txt`. Includes monochrome **Noto Emoji** and COLRv1 **Noto Color
+Emoji** (from googlefonts/noto-emoji). Project fonts downloaded at runtime from
+the Google Fonts / Fontsource ecosystem are expected to be OFL or similarly
+redistributable; keep upstream notices with any shipped font files.
+
+Optional future EPUB emoji rendering may use **blackrenderer** (Apache-2.0) —
+compatible with MPL-2.0; not a current runtime dependency.
+
+EPUB packages are hand-rolled (stdlib `zipfile`). Do **not** add **EbookLib**
+(AGPL-3.0+). CI downloads **EPUBCheck** (BSD-3-Clause, w3c/epubcheck) as a
+validation JAR only — not shipped in the app runtime image.
+
+## First-party assets
+
+App logos under `logo/` and `frontend/public/logo/` are Gemstone Software /
+RubyQuill assets and follow the project’s MPL-2.0 terms unless a separate notice
+is added.
+
+## Hygiene done during this audit
+
+- Removed stale `@fontsource/*` entries from `frontend/package-lock.json` that
+  were no longer listed in `package.json` (fonts are vendored as WOFF2 under
+  `frontend/public/fonts/core/` instead).
+- Expanded the core-fonts `NOTICE` and added `OFL-1.1.txt` for OFL bundling
+  requirements.
+
+## Re-audit checklist
+
+```bash
+# Frontend license tally from the lockfile
+python3 -c "import json,collections; d=json.load(open('frontend/package-lock.json')); c=collections.Counter((v.get('license') if not isinstance(v.get('license'), list) else ' OR '.join(v.get('license'))) or '(missing)' for k,v in d.get('packages',{}).items() if k); print('\n'.join(f'{n:4d}  {l}' for l,n in c.most_common()))"
+
+# Backend (active venv)
+cd backend && source .venv/bin/activate && python -c "import importlib.metadata as m
+for d in sorted(m.distributions(), key=lambda x: x.metadata['Name'].lower()):
+    print(d.metadata['Name'], d.version, d.metadata.get('License-Expression') or d.metadata.get('License') or '?')"
+```
+
+Flag anything AGPL, GPL-only (no permissive dual option), SSPL, BUSL, Commons
+Clause, or “UNLICENSED” / missing before merging.

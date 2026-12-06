@@ -1,0 +1,462 @@
+# RubyQuill — On-Disk Layout & File Formats
+
+**Publisher:** Gemstone Software (`gemstone.software`)  
+**Backup archive:** `.zip` of a project directory with zip comment `RubyQuill-backup;v1` (legacy `.rquill` still restores). Each backup also includes a recovery kit at the archive root.
+
+This document is the canonical reference for paths, file naming, and on-disk JSON/HTML shapes. Runtime behavior lives in [`ARCHITECTURE.md`](./ARCHITECTURE.md); HTTP/WebSocket contracts in [`API.md`](./API.md).
+
+---
+
+## 1. App-wide config (XDG)
+
+| Path | Purpose |
+|------|---------|
+| `$XDG_CONFIG_HOME/RubyQuill/config.toml` | App config (fallback `~/.config/RubyQuill/config.toml`) |
+| `$XDG_DATA_HOME/RubyQuill/` | Default `projects_dir` (fallback `~/.local/share/RubyQuill/`) |
+| `$XDG_DATA_HOME/RubyQuill/sessions/<session_id>.json` | App-wide session store files |
+
+### `config.toml` keys
+
+Durations use a shared parser: bare seconds or `30m` / `12h` / `7d` / `2w` / `1y` (**max 1y = 365d**). First-run TOML comments defaults out.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `projects_dir` | `$XDG_DATA_HOME/RubyQuill` | Where project folders live (machine-local roots) |
+| `user_name` | OS username or `local_admin` | Local actor id (locks, RPs, git) |
+| `machine_name` | hostname | Displayed in lock negotiation |
+| `lock_stale` | `30m` | Edit lock abandoned without heartbeat |
+| `session_cookie_max_age` | `30d` | Browser `rq_session` cookie lifetime |
+| `session_store_ttl` | `5w` | GC session JSON when `last_seen_at` older |
+| `git_auto_commit` | `10m` | Periodic git auto-checkpoint interval |
+| `wal_checkpoint_interval_seconds` | `30` | Non-shared dirty-scene HTML flush interval |
+| `wal_idle_flush_seconds` | `45` | Shared: flush after typing stops |
+| `wal_max_flush_seconds` | `180` | Shared: max flush while continuously dirty |
+| `lock_request_timeout_seconds` | `45` | Shared: idle auto-yield countdown |
+| `lock_sync_wait_seconds` | `90` | Shared: wait before sync-warning force |
+| `lock_heartbeat_disk_seconds` | `120` | Shared: min interval to rewrite `.rq.lock` on disk |
+
+### Session store payload
+
+```json
+{
+  "session_id": "<uuid7>",
+  "user_id": "local_admin",
+  "created_at": "<iso8601>",
+  "last_seen_at": "<iso8601>",
+  "active_tab_id": "<uuid>",
+  "open_project_slug": "My%20Novel"
+}
+```
+
+`active_tab_id` and `open_project_slug` are optional.
+
+---
+
+## 2. Project addressing
+
+Projects are addressed by a **URL-encoded slug** of the title (`urllib.parse.quote(title, safe="")`):
+
+- `"My Novel"` → `My%20Novel`
+- `"My_Novel"` → `My_Novel` (distinct from the above)
+
+Each slug always has a **machine-local** directory under `projects_dir`. Content may live there or at a **custom path** (cloud / shared folder) pointed to by `.rq.custom.path.json`:
+
+```json
+{ "target_path": "/path/to/CloudDrive/My Novel" }
+```
+
+- `project_local_dir` → `projects_dir/<slug>/` — always contains `_wal/`; with a custom path also `.rq.custom.path.json` and `.git/`
+- `project_content_dir` → custom `target_path` if present, else `project_local_dir` — manuscript, config, locks, `_meta/`
+
+**Shared collaboration** requires both a custom path and `shared: true` in `rq.project_config.json` (default `false`). UI label: *Shared (between computers or collaborators e.g. through cloud drive)*.
+
+API routes use the slug. An internal UUIDv7 `id` is stored in `rq.project_config.json`.
+
+---
+
+## 3. Project directory tree
+
+Default (content = local):
+
+```text
+~/.local/share/RubyQuill/My%20Novel/
+├── .git/
+├── .rq.lock                        # Active tab lock file
+├── .rq.lock.req                    # Shared: lock request semaphore
+├── rq.project_config.json          # Project settings, styles, fonts, compile targets
+├── _wal/                           # Always machine-local (even with custom path)
+│   └── 0195f8a2-7c4b-7...ndjson    # Append-only ProseMirror Step WAL per scene
+├── _meta/
+│   ├── restore_points.json         # Intentional revision timeline (Save/Close/Compare)
+│   ├── rq-git.bundle               # Shared: Dulwich git bundle
+│   └── rq-git.json                 # Shared: { git_sha, created_at, machine_name, ... }
+├── _trash/                         # Soft-deleted scenes and lore cards (never hard-unlink)
+│   └── _folder.json
+├── _spell/
+│   └── project.dic                 # Hunspell-style custom word list (one word per line)
+├── manuscript/                     # Section → Chapter → Scene
+│   ├── _folder.json                # Root ordering of Sections
+│   └── 0195f8a1-.../               # Section folder
+│       ├── _folder.json
+│       └── 0195f8a2-.../           # Chapter folder
+│           ├── _folder.json
+│           ├── 0195f8a3-....html   # Scene HTML (UUIDv7 named)
+│           └── 0195f8a3-....json   # Scene sidecar metadata
+├── story_bible/
+│   ├── characters/                 # <uuid7>.json (+ optional .html notes)
+│   ├── locations/
+│   └── lore/
+├── front_matter/
+│   ├── default/                    # `_folder.json` + flat scene `.html`/`.json`
+│   ├── epub/                       # Fixed EPUB role scenes (`meta.epub_role`)
+│   └── variations/
+├── back_matter/
+│   ├── default/                    # `_folder.json` + flat scene `.html`/`.json`
+│   └── variations/
+├── assets/
+│   ├── images/
+│   └── fonts/                      # Project-added Google Fonts (WOFF2)
+├── export/
+│   └── templates/
+│       └── book/                   # Editable HTML book pack (seeded from stock)
+└── _exports/                       # Compile jobs + zip artifacts (gitignored)
+```
+
+---
+
+## 4. File format rules
+
+1. **UUIDv7 naming:** Every scene, folder, lore card, and WAL checkpoint id uses time-ordered UUIDv7 (`0195…`). Renaming a scene or moving it across chapters never renames the underlying file. Project folders use URL-encoded title slugs (not UUIDs).
+2. **Scene HTML header & pretty printing:** Every scene `.html` starts with:
+   ```html
+   <!-- rq:scene id="0195f8a3-..." title="The Burnt Ledger" meta="0195f8a3-....json" -->
+   ```
+   Block elements (`<p>`, `<blockquote>`, `<hr>`, `<aside>`, footnotes `<div>`) **must** be serialized one per line on save so `git diff` operates cleanly at the paragraph level. Inside `<div data-rq-footnotes>`, each `<aside>` is one line.
+3. **Named styles in HTML:** `<p data-rq-style="normal">…</p>`, `<span data-rq-char-style="emphasis">…</span>`.
+4. **Ad-hoc font color:** color-only classes on spans — no inline `style`, no `data-rq-color`:
+   - Named (theme-remapped in the editor): `<span class="theme_red">…</span>` (`red|green|blue|yellow|orange|purple|brown|grey`).
+   - Custom hex: `<span class="custom_color_a1b2c3">…</span>` (six lowercase hex digits, no `#`).
+5. **Lists:** `data-rq-list-style` on `<ul>` / `<ol>` (`disc|circle|square|dash|none` or ordered variants).
+6. **Scene breaks:** `<hr data-rq-break="none|minor|major">`.
+7. **Footnotes:** Inline ref `<sup data-rq-fn-ref="<id>"><a href="#fn-<id>" role="doc-noteref">[<id>]</a></sup>` plus an optional scene-end container (omitted when empty):
+   ```html
+   <div class="rq-footnotes" data-rq-footnotes="true">
+   <aside id="fn-1" data-rq-fn-id="1" role="doc-footnote"><p>…</p></aside>
+   </div>
+   ```
+   Ids are user-assignable slugs matching `[A-Za-z0-9_-]+` (default next integer). Multiple refs may share one id. Deleting the last ref removes its aside (no orphans).
+8. **Comments:** `<mark data-rq-comment="...">`.
+
+---
+
+## 5. `_folder.json`
+
+```json
+{
+  "id": "0195f8a2-...",
+  "type": "chapter",
+  "title": "Smoke on the Ridge",
+  "number_display": "both",
+  "header_image": "assets/images/cinder_crest.png",
+  "epigraph_quote": "Do not mistake the great wyrm for a hound of the hills.",
+  "drop_cap": "fancy-font",
+  "order": [
+    "0195f8a3-...",
+    "0195f8a4-..."
+  ]
+}
+```
+
+Manuscript root uses `"id": "manuscript-root"` and `type`/`order` for sections. Section and chapter folders follow the same pattern with nested `order` arrays of child UUIDv7s.
+
+---
+
+## 6. Scene sidecar (`<scene_id>.json`)
+
+Typical fields written alongside the scene HTML (status, POV, setting, notes, and related metadata). The HTML header’s `meta=` attribute points at this filename.
+
+---
+
+## 7. `rq.project_config.json`
+
+Default seed on project create:
+
+```json
+{
+  "id": "0195...",
+  "title": "My Novel",
+  "slug": "My%20Novel",
+  "owner": "Clinton",
+  "author": "C. Bunch",
+  "shared": false,
+  "created_at": "<iso8601>",
+  "updated_at": "<iso8601>",
+  "footnote_placement": "end-of-chapter",
+  "footnote_marker_style": "ordinal",
+  "compile_targets": ["html", "docx", "epub"],
+  "export_font_colors": false,
+  "html_profile": "book",
+  "emoji_font_mono": "Noto Emoji",
+  "emoji_font_color": "Noto Color Emoji",
+  "emoji_export": "auto",
+  "content_note": "",
+  "dedication": "",
+  "copyright": "",
+  "imprint_name": "",
+  "imprint_logo": null,
+  "cover_image": null,
+  "custom_styles": { },
+  "project_fonts": [],
+  "lore_bfs": { "max_depth": 2, "max_token_budget": 4000 }
+}
+```
+
+| Field | Notes |
+|-------|--------|
+| `owner` | Project controller (rename/delete/overwrite). Seeded at create from `user_name`. Ownership transfer is future work. |
+| `author` | Export byline (`<$author>`). Independent of lock actor. |
+| `shared` | Default `false`. Requires custom path. Enables lock negotiation + git bundle sync. |
+
+Existing projects migrate missing `owner` from `author`/`user_name`, `shared: false`, `odt` out of `compile_targets`, and drop `export.odt_style` from `custom_styles` on open.
+
+### Export metadata
+
+| Field | Notes |
+|-------|--------|
+| `html_profile` | `"book"` (default). Reserved: `"blog"`. |
+| `book_title` | Export title; empty → project `title`. |
+| `content_note` | Plain text (HTML index + EPUB centered page). |
+| `dedication` | Plain text for EPUB dedication page (HTML ignores). |
+| `copyright` | Copyright **holder** only; template adds `©` and year. |
+| `imprint_name` | Imprint / publisher label. |
+| `imprint_logo` | Project-relative image path (`assets/images/…`) or `null`. |
+| `cover_image` | Project-relative image path for EPUB cover (`assets/images/…`) or `null`. |
+
+### `export_font_colors`
+
+Default `false`. Controls whether **docx / epub** include font colors at compile. **HTML always includes** color-only CSS for used `theme_*` / `custom_color_*` classes and for `attrs.color` on named styles.
+
+### Emoji fonts
+
+Emoji are content glyphs, not manuscript styles. Style `font_family` pickers exclude emoji faces; every style stack appends the project emoji fallbacks.
+
+| Field | Default | Notes |
+|-------|---------|--------|
+| `emoji_font_mono` | `"Noto Emoji"` | B&W / print fallback (bundled OFL). |
+| `emoji_font_color` | `"Noto Color Emoji"` | Editor always uses this; COLRv1 WOFF2 master. |
+| `emoji_export` | `"auto"` | `"auto"` → color for HTML (and later color docx/epub); `"color"` / `"mono"` force the face. HTML embed subsets COLRv1 to used emoji clusters; skip color (and mono if unused) when the book has no emoji. |
+
+`export_font_colors` controls **text** color marks for future docx/epub. It does not select emoji fonts; use `emoji_export` / `emoji_font_*` for that.
+
+Print / export palette for named tokens (light paper; same as editor light theme):
+
+| Token | Hex |
+|-------|-----|
+| red | `#b42318` |
+| green | `#166534` |
+| blue | `#1d4ed8` |
+| yellow | `#a16207` |
+| orange | `#c2410c` |
+| purple | `#6d28d9` |
+| brown | `#78350f` |
+| grey | `#4b5563` |
+
+### `custom_styles`
+
+Word-like paragraph and character styles. Built-ins are editable but not deletable.
+
+**Built-in paragraph:** `Normal`, `Heading 1`, `Heading 2`, `Heading 3`, `Block Quote`.  
+**Built-in character:** `Emphasis`, `Strong Emphasis`.
+
+`attrs` is a sparse patch — only explicitly set keys are applied; omitted keys inherit. Do **not** store `font_weight: 400` or `italic: false` unless forcing those values.
+
+```json
+{
+  "name": "Normal",
+  "builtin": true,
+  "based_on": null,
+  "next_style": "normal",
+  "attrs": {
+    "font_family": "Source Serif 4",
+    "font_size_pt": 12,
+    "line_height": 1.75,
+    "space_before_em": 0,
+    "space_after_em": 0.85,
+    "align": "left"
+  },
+  "export": {
+    "docx_style": "Normal",
+    "css_class": "rq-normal",
+    "html_tag": "p"
+  }
+}
+```
+
+New character styles default `export.html_tag` to `span`; paragraph styles default to `p`.
+
+### `project_fonts`
+
+```json
+[
+  {
+    "id": "0195...",
+    "family": "Literata",
+    "source": "google",
+    "weights": [400, 600],
+    "files": ["assets/fonts/Literata/400.woff2", "assets/fonts/Literata/600.woff2"]
+  }
+]
+```
+
+WOFF2 files live under `assets/fonts/<family>/`.
+
+---
+
+## 8. Lock files (`.rq.lock` / `.rq.lock.req`)
+
+```json
+{
+  "lock_id": "<uuid7>",
+  "user_id": "Clinton",
+  "machine_name": "workstation",
+  "session_id": "<uuid7>",
+  "tab_id": "<uuid>",
+  "acquired_at": "<iso8601>",
+  "heartbeat_at": "<iso8601>",
+  "yielded_to_req_id": null,
+  "denied_req_id": null,
+  "yield_git_sha": null
+}
+```
+
+Shared request semaphore (`.rq.lock.req`), written only by the requester:
+
+```json
+{
+  "req_id": "<uuid7>",
+  "requester_user": "Clinton",
+  "requester_machine": "travel-laptop",
+  "requester_session_id": "<uuid7>",
+  "requester_tab_id": "<uuid>",
+  "requested_at": "<iso8601>"
+}
+```
+
+When `shared: true`, holders yield via restore point + `_meta/rq-git.bundle`; requesters must fetch the bundle tip before completing acquisition. `lock_id` fences every content write. Excluded from backups: `.rq.lock`, `.rq.lock.req`, `_wal/`, `.rq.custom.path.json`.
+
+---
+
+## 9. Restore Points (`_meta/restore_points.json`)
+
+Intentional revision timeline. Periodic HTML WAL flushes and durability-only Git commits are **not** Restore Points.
+
+Created on **Save**, **Close** (including leaving a project to Open another), entering **Revision Compare**, and after a whole-scene **restore** from an older point.
+
+```json
+{
+  "version": 1,
+  "points": [
+    {
+      "id": "0195f8c0-…",
+      "created_at": "2026-12-05T16:02:00Z",
+      "created_by": "local_admin",
+      "reason": "save",
+      "git_sha": "abc123…",
+      "label": null
+    }
+  ]
+}
+```
+
+| Field | Notes |
+|-------|--------|
+| `id` | UUIDv7 |
+| `created_at` | UTC ISO-8601 with `Z` only (never a local offset on disk/API). UI displays in the browser’s locale timezone |
+| `created_by` | `get_current_user()["id"]` (multi-author ready) |
+| `reason` | `save` \| `close` \| `compare` \| `restore` |
+| `git_sha` | Dulwich commit SHA of the project snapshot (existing HEAD when the tree is clean) |
+| `label` | Optional user label; `null` by default |
+
+Git remains the snapshot store; this index is the authoritative filter for the revision UI. Document-level compare (TipTap decorations) uses scene HTML at two SHAs — not raw `git diff` of HTML source.
+
+---
+
+## 10. WAL
+
+### Scene WAL (`_wal/<scene_uuid7>.ndjson`)
+
+Append-only NDJSON. Step lines:
+
+```json
+{"ts": 1743950001, "user_id": "local_admin", "type": "steps", "parent_checkpoint": "0195f8b0-...", "steps": [...]}
+```
+
+Checkpoint markers:
+
+```json
+{"ts": 1743950030, "user_id": "local_admin", "type": "checkpoint", "checkpoint_id": "0195f8b9-..."}
+```
+
+HTML checkpoints write via `*.html.tmp` → `fsync` → atomic rename to `<scene_uuid7>.html`.
+
+### Ops WAL (`_wal/ops.ndjson`)
+
+Thin project-level journal for **structural** mutations (create/move/trash/restore/lore). Filesystem remains the source of truth; ops lines carry only intent ids/relpaths (no trash payloads).
+
+```json
+{"ts":1743950001,"user_id":"local_admin","op_id":"0195…","type":"intent","op":"soft_delete_section","args":{"section_id":"…"}}
+{"ts":1743950002,"user_id":"local_admin","op_id":"0195…","type":"confirm"}
+```
+
+Incomplete intents (no matching `confirm`/`abort`) are recovered idempotently on project open.
+
+---
+
+## 11. Story Bible cards
+
+Path: `story_bible/{characters|locations|lore}/<uuid7>.json`
+
+```json
+{
+  "id": "0195f8c0-...",
+  "category": "character",
+  "slug": "kaelen-vance",
+  "name": "Kaelen Vance",
+  "aliases": ["Kaelen"],
+  "role": "Protagonist",
+  "include_in_glossary": true,
+  "glossary_blurb": "Scarred hunter hired to end the Ember Tithe.",
+  "attributes": {
+    "affiliation": "Oakhaven",
+    "weapon": "Cold-iron spear"
+  },
+  "relationships": [
+    {"target_id": "0195f8c1-...", "relation": "Hunts"}
+  ],
+  "description": "<p>A veteran of the border wars who still keeps a tarnished silver sovereign turning between scarred knuckles...</p>",
+  "backstory": "<p>Once chased ghosts for coin; now chases the only kind that breathes fire.</p>",
+  "timeline_overrides": [
+    {
+      "valid_from_scene_id": "0195f8a9-...",
+      "glossary_blurb": "Hunter who ended Vaelith atop Mount Pyre."
+    }
+  ],
+  "token_count": 312
+}
+```
+
+Soft-deleted cards move under `_trash/` (never hard-unlinked).
+
+---
+
+## 12. Spell dictionary
+
+`_spell/project.dic` — comment header plus one word per line. Lore card names/aliases are accepted at runtime without being written here.
+
+---
+
+## 13. Backup / restore (`.zip`)
+
+- **Backup:** zip of the project content directory (excludes lock files, `_wal/`, custom-path pointer). Archive comment is `RubyQuill-backup;v1`. Suggested download name `{title}-YYYY-MM-DD.zip` (UTC date; human title, not slug).
+- **Recovery kit** (injected at archive root, not stored in the live project tree): `Recover_my_manuscript.txt`, `recover_manuscript.py`, `recover_manuscript.ps1`. Scripts walk `_folder.json` order, emit H1/H2/H3 + `section-break` / `chapter-break` / `scene-break` separators, accept an output filepath, and leave `assets/images/` for manual recovery.
+- **Restore:** valid zip; must contain `rq.project_config.json`. Zip comment must start with `RubyQuill-backup;` **or** be empty/absent (legacy). Wrong non-empty comment → reject. Recovery kit files are stripped before writing into `projects_dir`. Existing slug → **409** unless `confirm_overwrite=true` (delete-and-replace). `new_title` restores as a new project (new slug) without deleting the source. Legacy `.rquill` uploads remain accepted.

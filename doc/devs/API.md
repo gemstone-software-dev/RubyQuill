@@ -1,0 +1,183 @@
+# RubyQuill — HTTP & WebSocket API
+
+Interactive OpenAPI UI when the backend is running: http://127.0.0.1:8000/docs  
+
+On-disk paths and schemas: [`SPEC.md`](./SPEC.md). Design overview: [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+
+Base URL (dev): `http://127.0.0.1:8000`. Vite proxies `/api` and `/ws` from the frontend origin.
+
+Auth today: `get_current_user()` returns `{ id: user_name, machine: machine_name, role }` from `config.toml` (`role` is `owner`/`editor` per project `owner`). Cookie `rq_session` identifies the browser session store.
+
+---
+
+## Health & identity
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/health` | Liveness |
+| GET | `/api/me` | Current user stub |
+
+---
+
+## App config
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/config` | Read app TOML settings |
+| PUT | `/api/config` | Update settings (`projects_dir`, `user_name`, `machine_name`, `lock_stale`, flush/lock timeouts, …) |
+
+---
+
+## Session
+
+Prefix: `/api/session`. Cookie name: `rq_session`.
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET/POST | `/api/session` | Ensure cookie + XDG session store; lazy GC of stale store files |
+| PATCH | `/api/session` | Refresh `last_seen_at`; optional `active_tab_id` / `open_project_slug` |
+
+---
+
+## Projects
+
+Prefix: `/api/projects`. Slugs are URL-encoded project titles (see SPEC).
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/projects` | List projects |
+| POST | `/api/projects` | Create (`{ "title", "custom_path?", "shared?" }`); **409** if slug exists; `shared` requires `custom_path` |
+| POST | `/api/projects/link` | Link existing folder (`{ "path" }`); writes local `.rq.custom.path.json` |
+| GET | `/api/projects/{slug}` | Project summary + config (`owner`, `shared`, `custom_path`, …) |
+| PATCH | `/api/projects/{slug}` | Rename (owner-only); body `{ "title", "tab_id?" }` |
+| DELETE | `/api/projects/{slug}?confirm=true` | Delete (owner-only); requires `confirm=true` |
+| POST | `/api/projects/restore` | Multipart: `file` (`.zip` or legacy `.rquill`), form `confirm_overwrite`, optional `new_title`. Requires `rq.project_config.json`; zip comment must be `RubyQuill-backup;…` or empty (legacy). Wrong comment / missing config → validation error; existing slug without confirm → **409** |
+| GET | `/api/projects/{slug}/backup` | Download `{title}-YYYY-MM-DD.zip` (excludes locks/WAL/pointer; comment `RubyQuill-backup;v1`; includes recovery kit) |
+| GET/PATCH | `/api/projects/{slug}/config` | Read / patch project config (`author`, `shared`, `custom_styles`, `project_fonts`, …). `shared=true` requires custom path |
+| POST | `/api/projects/{slug}/git/commit` | Manual git checkpoint (`{ "summary" }`) |
+| POST | `/api/projects/{slug}/compile` | Start compile job. Body: `{ "targets": ["html"\|"epub", …], "profile?": "book", "include_ids?": ["…"], "overrides?": { book_title, content_note, dedication, copyright, imprint_name, imprint_logo, cover_image } }` → **202** `{ job_id, job }` (**409** if busy). Single target → that artifact; both → wrapper zip |
+| POST | `/api/projects/{slug}/compile/reset-epub-front-matter` | Restore stock `export/templates/epub/front_matter/*` |
+| GET | `/api/projects/{slug}/compile/{job_id}` | Job status (`queued` / `running` / `done` / `error`) |
+| GET | `/api/projects/{slug}/compile/{job_id}/download` | Download HTML zip, `.epub`, or multi-target wrapper zip when `done` |
+
+### Restore Points
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/projects/{slug}/restore-points` | List RPs newest-first (`created_at` UTC `Z`) |
+| POST | `/api/projects/{slug}/restore-points` | Create RP. Body: `{ "reason": "save\|close\|compare\|restore\|yield", "scene_id?", "body_html?", "title?", "label?" }`. Shared projects also publish `_meta/rq-git.bundle` |
+| GET | `/api/projects/{slug}/restore-points/{rp_id}/scenes/{scene_id}` | Scene HTML + meta at that RP’s `git_sha` |
+| POST | `/api/projects/{slug}/restore-points/{rp_id}/scenes/{scene_id}/restore` | Rewrite live scene from RP snapshot, checkpoint, create new RP (`reason=restore`) |
+
+### Open & lock
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | `/api/projects/{slug}/open` | Acquire/resume `.rq.lock` by `tab_id`; returns mode + binder tree (+ `shared`, `git_conflict?`). Body: `{ "session_id?", "tab_id?" }` |
+| POST | `/api/projects/{slug}/lock/heartbeat` | Keep lock alive (`session_id`, `tab_id?`, `active?`) |
+| POST | `/api/projects/{slug}/lock/request` | Shared: create `.rq.lock.req` |
+| GET | `/api/projects/{slug}/lock/request/{req_id}` | Shared: `pending` \| `yielded` \| `denied` \| `timed_out` |
+| POST | `/api/projects/{slug}/lock/respond` | Shared: holder `{ req_id, action: yield\|deny, tab_id, scene? }` |
+| POST | `/api/projects/{slug}/lock/complete` | Shared: requester finishes after yield (+ bundle fetch) |
+| POST | `/api/projects/{slug}/lock/force` | Force-acquire (`confirmed` required when shared) |
+| POST | `/api/projects/{slug}/lock/release` | Release when this tab holds the lock |
+
+### Binder tree
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/projects/{slug}/tree` | Manuscript tree + `front_matter` / `back_matter` nodes |
+| PUT | `/api/projects/{slug}/tree/reorder` | `{ "folder_relpath", "order": ["uuid", ...] }` |
+| PATCH | `/api/projects/{slug}/tree/folder` | Rename / header image: `{ "folder_relpath", "title?", "header_image?", "clear_header_image?" }` |
+| POST | `/api/projects/{slug}/tree/nodes` | Create section/chapter/scene: `{ "kind", "parent_relpath", "after_id?", "title?" }` → `{ "node", "parent_order" }` |
+| POST | `/api/projects/{slug}/tree/move` | Move node: `{ "kind", "id", "from_parent_relpath", "to_parent_relpath", "after_id?" }` |
+| POST | `/api/projects/{slug}/tree/delete` | Soft-delete to trash: `{ "kind": "section\|chapter\|scene", "id", "section_id?" }` (folders cascade scenes) |
+| GET | `/api/projects/{slug}/trash` | List flat trash items (`scene` + `lore_card`) |
+| POST | `/api/projects/{slug}/trash/{id}/restore` | Restore item; recreates missing parents by title |
+| DELETE | `/api/projects/{slug}/trash?confirm=true` | Hard-empty trash |
+
+---
+
+## Scenes
+
+Prefix: `/api/projects/{slug}/scenes`
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/projects/{slug}/scenes/{scene_id}` | Load HTML + meta + WAL recovery steps |
+| POST | `/api/projects/{slug}/scenes/{scene_id}/wal/steps` | Append ProseMirror steps to WAL |
+| POST | `/api/projects/{slug}/scenes/{scene_id}/checkpoint` | Atomic HTML checkpoint |
+| PATCH | `/api/projects/{slug}/scenes/{scene_id}/meta` | Update scene sidecar metadata |
+
+---
+
+## Story Bible (lore)
+
+Prefix: `/api/projects/{slug}/lore`
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/projects/{slug}/lore` | List cards; optional `category` query |
+| POST | `/api/projects/{slug}/lore` | Create card |
+| GET | `/api/projects/{slug}/lore/context?scene_id=` | BFS lore context for a scene |
+| GET | `/api/projects/{slug}/lore/{id}` | Get card |
+| PATCH | `/api/projects/{slug}/lore/{id}` | Update card |
+| DELETE | `/api/projects/{slug}/lore/{id}` | Soft-delete to `_trash/` |
+| POST | `/api/projects/{slug}/lore/{id}/restore` | Restore from trash |
+
+---
+
+## Assets & fonts
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET/POST | `/api/projects/{slug}/assets/images` | List / upload images |
+| GET | `/api/projects/{slug}/assets/images/{name}` | Serve image |
+| GET | `/api/projects/{slug}/assets/fonts/{path}` | Serve project font file |
+| GET | `/api/projects/{slug}/fonts` | Core + project font catalog |
+| POST | `/api/projects/{slug}/fonts/google` | Download Google Font into `assets/fonts/` |
+| DELETE | `/api/projects/{slug}/fonts/{font_id}` | Remove project font |
+| GET | `/api/fonts/core` | Bundled manuscript core font list (no emoji) |
+| GET | `/api/fonts/emoji` | Bundled emoji fallback fonts (mono + color) |
+| GET | `/api/fonts/google/search?q=` | Search Google Fonts catalog (`limit` 1–100) |
+
+---
+
+## Spellcheck
+
+Prefix: `/api/projects/{slug}/spellcheck`
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | `/api/projects/{slug}/spellcheck` | Check words against Hunspell + project/lore dictionary |
+| POST | `/api/projects/{slug}/spellcheck/dictionary` | Add word to `_spell/project.dic` |
+
+---
+
+## WebSocket
+
+`WS /ws/projects/{slug}`
+
+JSON messages:
+
+**Client → server**
+
+```json
+{"type": "hello", "session_id": "...", "tab_id": "..."}
+{"type": "heartbeat", "session_id": "...", "tab_id": "..."}
+{"type": "wal_steps", "scene_id": "...", "steps": [...], "parent_checkpoint": "..."}
+{"type": "checkpoint", "scene_id": "...", "body_html": "...", "title": "..."}
+```
+
+**Server → client**
+
+```json
+{"type": "hello_ack", "mode": "read_write|read_only", "owned_by_caller": true, "lock": {...}, ...}
+{"type": "heartbeat_ack", ...}
+{"type": "wal_ack", ...}
+{"type": "checkpoint_ack", ...}
+{"type": "compile_progress", "job_id": "...", "status": "running|done|error", "percent": 0, "message": "..."}
+{"type": "error", "message": "..."}
+```
+
+Prefer WS for live editing; REST scene WAL/checkpoint endpoints remain available for non-streaming clients and recovery paths. Compile UI may poll `GET …/compile/{job_id}` as a fallback.

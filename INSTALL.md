@@ -1,0 +1,313 @@
+# Install & Quick Start
+
+RubyQuill is a local story IDE: a Python FastAPI backend owns the filesystem, and a Vite/React frontend talks to it over HTTP and WebSockets.
+
+## Prerequisites
+
+| Tool | Version | Notes |
+|------|---------|--------|
+| **Python** | 3.12+ | 3.13+ preferred (`uuid.uuid7` is native; 3.12 uses a thin helper) |
+| **Node.js** | 20.19+ or 22.12+ (26 OK) | Required by Vite 8 for local frontend (`frontend/package.json` `engines`) |
+| **npm** | (comes with Node) | Used for the frontend |
+
+Optional:
+
+- **Git** (CLI) — not required to run RubyQuill; checkpoints use embedded [Dulwich](https://www.dulwich.io/). Install only if you want to inspect project repos from a shell.
+- **Cloud / shared folders** — create or link a project with a custom path, then enable **Shared** in Project Settings → General for multi-machine or multi-collaborator *handoff* (still one writer at a time; history syncs via `_meta/rq-git.bundle`). Each machine still needs local space under `projects_dir` for `_wal/` and git. User manual: `/help/` → *Cloud drives and shared projects*.
+- **Podman** (or Docker) — single-container deploy via [`Containerfile`](./Containerfile)
+
+HTML manuscript export and EPUB 3 compile are built into the backend (no Pandoc, no EbookLib). DOCX comes later. CI validates fixture EPUBs with EPUBCheck (BSD-3-Clause; not a runtime dependency).
+
+**Spellcheck (Milestone 3):** the backend uses [`spylls`](https://github.com/zverok/spylls) with its bundled `en_US` Hunspell dictionary (no system Hunspell install required). Project-specific words live in `_spell/project.dic`; character/location/lore names and aliases are accepted automatically.
+
+Clone the repo first:
+
+```bash
+git clone <repo-url> RubyQuill
+cd RubyQuill
+```
+
+---
+
+## 1. Backend
+
+```bash
+cd backend
+python3.12 -m venv .venv   # or: python3 -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Start the API (from `backend/`, with the venv active):
+
+```bash
+uvicorn app.main:app --reload --app-dir .
+```
+
+- API base: http://127.0.0.1:8000  
+- OpenAPI docs: http://127.0.0.1:8000/docs  
+- Health check: http://127.0.0.1:8000/api/health  
+
+On first launch the backend writes default config if missing (see [Configuration](#3-configuration)).
+
+### Tests
+
+```bash
+cd backend
+source .venv/bin/activate
+pytest -q
+```
+
+### Regenerating Noto Color Emoji (optional)
+
+Color emoji for the editor / HTML subset master is vendored as
+`frontend/public/fonts/core/NotoColorEmoji/NotoColorEmoji.woff2` (OFL COLRv1).
+To refresh from upstream:
+
+```bash
+cd backend && source .venv/bin/activate
+pip install -r requirements.txt   # includes fonttools[woff]
+python ../scripts/vendor_noto_color_emoji.py
+```
+
+The raw `Noto-COLRv1.ttf` download is gitignored; only the WOFF2 is committed.
+
+---
+
+## 2. Frontend
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+- App: http://127.0.0.1:5173  
+- Vite proxies `/api` and `/ws` to `http://127.0.0.1:8000`
+
+Keep the backend running while you use the UI. The committed [`frontend/vite.config.ts`](./frontend/vite.config.ts) binds to **localhost only**.
+
+### LAN / remote browser access (optional)
+
+To open the UI from another machine on your internal network, leave the backend on loopback and expose only the Vite dev server.
+
+**One-shot (no config change):**
+
+```bash
+cd frontend
+npm run dev -- --host
+```
+
+Vite listens on `0.0.0.0:5173`. On the server, note the printed **Network** URL (or use `http://<server-hostname-or-ip>:5173` from another host). `/api` and `/ws` still proxy to `http://127.0.0.1:8000` on the server, so same-origin works without widening backend CORS.
+
+**Local config override** (if you prefer not to pass flags). In `frontend/vite.config.ts`, under `server`, add `host: true` — do **not** commit that change unless your team wants LAN as the default:
+
+```ts
+server: {
+  host: true, // listen on LAN (0.0.0.0)
+  port: 5173,
+  proxy: {
+    "/api": "http://127.0.0.1:8000",
+    "/ws": {
+      target: "ws://127.0.0.1:8000",
+      ws: true,
+    },
+  },
+},
+```
+
+If hot-reload / module loads fail from a remote browser, pin HMR to the address clients use:
+
+```ts
+server: {
+  host: true,
+  port: 5173,
+  hmr: {
+    host: "<server-hostname-or-ip>",
+    clientPort: 5173,
+  },
+  // …proxy unchanged…
+},
+```
+
+Notes:
+
+- Keep uvicorn on `127.0.0.1:8000` (default). Do not bind the API to the LAN unless you intend to expose it.
+- Allow inbound **TCP 5173** on the host firewall if needed.
+- Prefer the LAN hostname/IP in the browser; SSH port-forwarding is unnecessary when the network can reach the host directly.
+
+### Production-style build (optional)
+
+```bash
+cd frontend
+npm run build
+```
+
+Serve the SPA from FastAPI (same origin as `/api` and `/ws`):
+
+```bash
+# from repo root, with backend venv active
+cp -a frontend/dist backend/app/static
+cd backend && uvicorn app.main:app --host 127.0.0.1 --port 8000 --app-dir .
+```
+
+Or set `RUBYQUILL_STATIC_DIR` to any directory that contains `index.html` (Vite `dist/`). Without a static tree, the API runs alone and you use Vite as below.
+
+```bash
+npm run preview   # serves dist on :4173; still needs the backend on :8000
+```
+
+CORS already allows `localhost` / `127.0.0.1` on ports **5173** and **4173**. LAN use through the Vite proxy does not need extra CORS origins. Same-origin static serving needs no CORS.
+
+---
+
+## 2b. Podman / container (optional)
+
+Multi-stage build: `node:26-slim` compiles the frontend; a Sphinx stage builds the user manual; `python:3.14-slim` runs uvicorn + Dulwich and serves the SPA (and manual) on port **8000**.
+
+```bash
+podman build -t rubyquill -f Containerfile .
+podman run --rm -p 8000:8000 -v rubyquill-data:/data rubyquill
+```
+
+- App: http://127.0.0.1:8000  
+- User manual: http://127.0.0.1:8000/help/  
+- API docs (OpenAPI): http://127.0.0.1:8000/docs  
+- Persist `/data` for projects (`$XDG_DATA_HOME`) and config (`$XDG_CONFIG_HOME`)
+
+Local manual builds (separate docs venv, not the backend): see [`docs/README.md`](./docs/README.md).
+
+Docker works the same with `docker build` / `docker run` if you prefer.
+
+### Prebuilt images (GHCR)
+
+Images are published to `ghcr.io/cdbunch72/rubyquill`:
+
+| Tag | When |
+|-----|------|
+| `edge` | Manual **Container edge** workflow (`workflow_dispatch`) |
+| `devel` + `VERSION` | GitHub **prerelease** (tag `v0.5.0` → image `0.5.0`) |
+| `latest` + `VERSION` | GitHub **release** (same version tagging) |
+
+```bash
+podman pull ghcr.io/cdbunch72/rubyquill:latest
+podman run --rm -p 8000:8000 -v rubyquill-data:/data ghcr.io/cdbunch72/rubyquill:latest
+```
+
+- **Edge:** Actions → **Container edge** → Run workflow  
+- **Release:** create a GitHub Release (check *Set as a pre-release* for `devel`); the **Container release** workflow publishes automatically  
+
+After the first push, set the GHCR package visibility to public (or grant pull access) under the repo’s **Packages** settings if anonymous pulls fail.
+
+---
+
+## 3. Configuration
+
+App-wide settings live in TOML (created automatically on first backend start):
+
+| Path | Purpose |
+|------|---------|
+| `$XDG_CONFIG_HOME/RubyQuill/config.toml` | App config (fallback `~/.config/RubyQuill/config.toml`) |
+| `$XDG_DATA_HOME/RubyQuill/` | Default projects directory (fallback `~/.local/share/RubyQuill/`) |
+
+Example first-run `config.toml` (duration defaults are commented out — uncomment to override):
+
+```toml
+projects_dir = "/home/you/.local/share/RubyQuill"
+# user_name = "you"
+# machine_name = "workstation"
+
+# Durations: seconds, or 30m / 12h / 7d / 2w / 1y (max 1y = 365d)
+# lock_stale = "30m"
+# session_cookie_max_age = "30d"
+# session_store_ttl = "5w"
+# git_auto_commit = "10m"
+
+# wal_checkpoint_interval_seconds = 30
+# wal_idle_flush_seconds = 45
+# wal_max_flush_seconds = 180
+# lock_request_timeout_seconds = 45
+# lock_sync_wait_seconds = 90
+# lock_heartbeat_disk_seconds = 120
+```
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `projects_dir` | `$XDG_DATA_HOME/RubyQuill` | Machine-local project roots (always used; see below) |
+| `user_name` | OS username or `local_admin` | Local actor id (locks, Restore Points, git) |
+| `machine_name` | hostname | Shown in lock negotiation dialogs |
+| `lock_stale` | `30m` | When a project edit lock is considered abandoned |
+| `session_cookie_max_age` | `30d` | Browser `rq_session` cookie lifetime (independent of lock) |
+| `session_store_ttl` | `5w` | Delete idle XDG session store files |
+| `git_auto_commit` | `10m` | Periodic git auto-checkpoint interval |
+| `wal_checkpoint_interval_seconds` | `30` | Non-shared dirty-scene HTML flush interval (plain seconds) |
+| `wal_idle_flush_seconds` | `45` | Shared: flush after typing stops |
+| `wal_max_flush_seconds` | `180` | Shared: max flush while continuously dirty |
+| `lock_request_timeout_seconds` | `45` | Shared: idle auto-yield countdown |
+| `lock_sync_wait_seconds` | `90` | Shared: wait before sync-warning force |
+| `lock_heartbeat_disk_seconds` | `120` | Shared: min interval to rewrite `.rq.lock` on disk |
+
+Durations accept bare seconds or `m` / `h` / `d` / `w` / `1y` (365d max). You can also change these via **App Config** in the UI or `GET` / `PUT` `/api/config`.
+
+Projects are addressed by a **URL-encoded slug** of the title (e.g. `My Novel` → `My%20Novel`). By default the full tree lives under `projects_dir/<slug>/`. With a **custom path** (cloud folder), manuscript content lives at that path while `projects_dir/<slug>/` still holds `_wal/`, the path pointer, and local git — **XDG / `projects_dir` disk space is always required** on each machine that opens the project.
+
+**Shared** projects (custom path + project setting `shared: true`) use lock request/yield for handoff between computers or collaborators. Still **one writer at a time**. See the user manual *Cloud drives and shared projects*.
+
+---
+
+## 4. First session
+
+1. Start **backend**, then **frontend** (sections above).
+2. Open http://127.0.0.1:5173.
+3. Optionally open **App Config** and set `user_name` / `machine_name`. Enter a title and create a project (optional custom/cloud path), **Link existing folder**, or open one from the list.
+4. Use the IDE: **Binder** (~22%) | **Editor** (~50%) | **Story Bible Inspector** (~28%).  
+   Toggle the inspector with the toolbar or `Ctrl+\`.
+5. Edit in the TipTap canvas — steps stream to the local WAL; checkpoints write HTML on an interval (or on save / scene switch). Shared projects use a slower idle/max flush so cloud sync is not flooded.
+6. Open the **Story Bible** inspector tab to add Characters / Locations / Lore. Names and aliases highlight in the editor (hover for a summary). Right-click the editor for spellcheck suggestions, **Add to Dictionary**, or **Create Lore Card from Selection**.
+7. Closing cleanly (or waiting for the git interval) creates auto-checkpoint commits in that project’s git store.
+8. **Compile** (Project ribbon) builds an HTML site zip and/or EPUB 3 ebook. Export metadata and cover live under Project Settings → Export; details in the in-app manual at `/help/` → *Compile and export*.
+
+Session locking: the first tab that opens a project holds `.rq.lock`. A second tab opens **read-only** until you force-acquire (non-shared) or **Request Edit Lock** (Shared), or the lock goes stale. Shared handoff is still one writer at a time — see `/help/` → *Cloud drives and shared projects*.
+
+---
+
+## 5. Backup & restore
+
+- **Backup:** `GET /api/projects/{slug}/backup` → download `{title}-YYYY-MM-DD.zip` (content dir without locks/WAL/pointer, zip comment `RubyQuill-backup;v1`, plus recovery scripts at the archive root).
+- **Restore:** `POST /api/projects/restore` with the archive (`.zip` or legacy `.rquill`). If the slug already exists you get **409** unless `confirm_overwrite=true`.
+
+Archives must contain `rq.project_config.json`. New backups carry a `RubyQuill-backup;` zip comment; empty-comment legacy archives still restore. Offline rescue without the app: unzip and run `recover_manuscript.py` / `recover_manuscript.ps1` (see `Recover_my_manuscript.txt` inside the zip).
+
+---
+
+## 6. Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---------|--------------|-----|
+| Frontend shows API / network errors | Backend not running or wrong port | Start uvicorn on `:8000`; confirm http://127.0.0.1:8000/api/health |
+| Blank page / failed dynamic import from another machine | Vite still localhost-only, or HMR host mismatch | Use `npm run dev -- --host`; open `http://<server-ip>:5173`; set `server.hmr.host` if needed (see [LAN access](#lan--remote-browser-access-optional)) |
+| Cannot reach :5173 from LAN | Firewall or wrong interface | Allow TCP 5173; confirm Vite printed a Network URL |
+| Project create / checkpoint fails with Dulwich error | Corrupt or non-git project dir | Delete the bad project folder under `projects_dir`, or inspect `.git` with a system Git install |
+| Port 5173 or 8000 in use | Another process bound | Stop the other process, or change Vite/uvicorn ports (update CORS if you change frontend origin) |
+| Container UI blank / only API works | Static assets missing from image | Rebuild with `Containerfile`; confirm `/app/static/index.html` exists in the image |
+| `/help/` missing in container | Docs stage failed or image outdated | Rebuild with `Containerfile`; confirm `/app/static/help/index.html` exists in the image |
+| Stuck read-only | Another session holds the lock | Non-shared: **Force Acquire Lock** or wait for stale. Shared: **Request Edit Lock**; verify cloud sync before force. Do not delete `.rq.lock` unless you know no other writer is active |
+| Shared checkbox disabled | No custom path | Create/link with a custom folder path first |
+| Lock request never answers | Remote asleep or cloud paused | Resume sync; use sync-warning takeover only after verifying |
+| Config / projects in unexpected places | `XDG_*` env vars | Check `XDG_CONFIG_HOME` and `XDG_DATA_HOME`, or set `projects_dir` in `config.toml`. Custom-path projects still use local `projects_dir/<slug>/` for WAL/git |
+| Spellcheck always empty / errors | `spylls` not installed | Re-run `pip install -r requirements.txt` in the backend venv |
+| Proper names flagged as misspelled | Not in lore cards or project dict | Add a Story Bible card (name/aliases) or right-click **Add to Dictionary** |
+
+---
+
+## Related docs
+
+- [`README.md`](./README.md) — overview and quick start  
+- [`docs/`](./docs/) — user manual (Sphinx); served at `/help/` in the container  
+- [`doc/devs/ARCHITECTURE.md`](./doc/devs/ARCHITECTURE.md) — design, pipelines, milestones  
+- [`doc/devs/SPEC.md`](./doc/devs/SPEC.md) — on-disk layout and file formats  
+- [`doc/devs/API.md`](./doc/devs/API.md) — HTTP & WebSocket routes  
+
+Publisher: [Gemstone Software](https://gemstone.software) · Site: [rubyquill.org](https://rubyquill.org)

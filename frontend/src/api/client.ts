@@ -1,0 +1,819 @@
+import type {
+  AssetImage,
+  CheckpointResult,
+  CompileJob,
+  CoreFont,
+  CustomSubstitutionRule,
+  AppConfig,
+  CustomStyles,
+  LockInfo,
+  LockRequest,
+  LoreCard,
+  LoreCategory,
+  LoreContextResult,
+  ManuscriptTree,
+  OpenProjectResult,
+  ProjectConfig,
+  ProjectFont,
+  ProjectSummary,
+  RestorePoint,
+  RestoreReason,
+  RestoreSceneResult,
+  SceneAtRestorePoint,
+  SceneDocument,
+  SceneMeta,
+  SpellcheckResult,
+  TrashItem,
+  TreeNode,
+  TypographyBuiltinToggles,
+  UserPreferences,
+} from "./types";
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const body = await res.json();
+      detail =
+        typeof body.detail === "string"
+          ? body.detail
+          : JSON.stringify(body.detail ?? body);
+    } catch {
+      /* ignore */
+    }
+    throw new Error(detail || `HTTP ${res.status}`);
+  }
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+export function encodeSlug(slug: string): string {
+  // Slug is already percent-encoded on disk; encodeURIComponent would double-encode %.
+  // Path segments with % are fine if we leave them; for fetch we use as-is in path.
+  return slug
+    .split("/")
+    .map((part) => encodeURIComponent(decodeURIComponent(part)))
+    .join("/");
+}
+
+export type RestoreProjectResult = {
+  slug: string;
+  title: string;
+  overwritten: boolean;
+  project: ProjectConfig;
+};
+
+export type RestoreConflict = {
+  title: string;
+  slug: string;
+  warning?: string;
+  path?: string;
+};
+
+export type RestoreOutcome =
+  | { ok: true; result: RestoreProjectResult }
+  | { ok: false; conflict: RestoreConflict; error?: undefined }
+  | { ok: false; conflict?: undefined; error: string };
+
+/** Structured restore used by ProjectHome conflict dialog. */
+export async function tryRestoreProject(
+  file: File,
+  opts?: { confirmOverwrite?: boolean; newTitle?: string }
+): Promise<RestoreOutcome> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append(
+    "confirm_overwrite",
+    opts?.confirmOverwrite ? "true" : "false"
+  );
+  if (opts?.newTitle) form.append("new_title", opts.newTitle);
+  const res = await fetch("/api/projects/restore", {
+    method: "POST",
+    credentials: "include",
+    body: form,
+  });
+  if (res.ok) {
+    const result = (await res.json()) as RestoreProjectResult;
+    return { ok: true, result };
+  }
+  let body: unknown = null;
+  try {
+    body = await res.json();
+  } catch {
+    /* ignore */
+  }
+  const detail =
+    body && typeof body === "object" && body !== null && "detail" in body
+      ? (body as { detail: unknown }).detail
+      : null;
+  if (res.status === 409) {
+    if (
+      detail &&
+      typeof detail === "object" &&
+      detail !== null &&
+      "confirm_overwrite_required" in detail
+    ) {
+      const d = detail as {
+        title?: string;
+        slug?: string;
+        warning?: string;
+        path?: string;
+      };
+      return {
+        ok: false,
+        conflict: {
+          title: String(d.title ?? "Existing project"),
+          slug: String(d.slug ?? ""),
+          warning: d.warning,
+          path: d.path,
+        },
+      };
+    }
+    // new_title collide (FileExistsError) — still surface as rename conflict
+    const message =
+      typeof detail === "string"
+        ? detail
+        : detail != null
+          ? JSON.stringify(detail)
+          : res.statusText || `HTTP ${res.status}`;
+    return {
+      ok: false,
+      conflict: {
+        title: opts?.newTitle?.trim() || "Existing project",
+        slug: "",
+        warning: message,
+      },
+    };
+  }
+  const message =
+    typeof detail === "string"
+      ? detail
+      : detail != null
+        ? JSON.stringify(detail)
+        : res.statusText || `HTTP ${res.status}`;
+  return { ok: false, error: message };
+}
+
+export const api = {
+  health: () => request<{ status: string; version: string }>("/api/health"),
+
+  listProjects: () =>
+    request<{ user_id: string; projects: ProjectSummary[] }>("/api/projects"),
+
+  getAppConfig: () => request<{ config: AppConfig }>("/api/config"),
+
+  putAppConfig: (patch: Partial<AppConfig>) =>
+    request<{ config: AppConfig }>("/api/config", {
+      method: "PUT",
+      body: JSON.stringify(patch),
+    }),
+
+  createProject: (
+    title: string,
+    opts?: { custom_path?: string; shared?: boolean }
+  ) =>
+    request<{ project: ProjectConfig }>("/api/projects", {
+      method: "POST",
+      body: JSON.stringify({
+        title,
+        custom_path: opts?.custom_path || null,
+        shared: opts?.shared ?? false,
+      }),
+    }),
+
+  linkProject: (path: string) =>
+    request<{ project: ProjectConfig }>("/api/projects/link", {
+      method: "POST",
+      body: JSON.stringify({ path }),
+    }),
+
+  openProject: (slug: string, sessionId?: string, tabId?: string) =>
+    request<OpenProjectResult>(`/api/projects/${encodeSlug(slug)}/open`, {
+      method: "POST",
+      body: JSON.stringify({
+        session_id: sessionId ?? null,
+        tab_id: tabId ?? null,
+      }),
+    }),
+
+  forceLock: (
+    slug: string,
+    sessionId?: string,
+    tabId?: string,
+    confirmed = true
+  ) =>
+    request<{
+      lock: LockInfo;
+      previous?: LockInfo | null;
+      bundle_import?: OpenProjectResult["bundle_import"];
+    }>(`/api/projects/${encodeSlug(slug)}/lock/force`, {
+      method: "POST",
+      body: JSON.stringify({
+        session_id: sessionId ?? null,
+        tab_id: tabId ?? null,
+        confirmed,
+      }),
+    }),
+
+  requestLock: (slug: string, sessionId: string, tabId: string) =>
+    request<{ request: LockRequest }>(
+      `/api/projects/${encodeSlug(slug)}/lock/request`,
+      {
+        method: "POST",
+        body: JSON.stringify({ session_id: sessionId, tab_id: tabId }),
+      }
+    ),
+
+  lockRequestStatus: (slug: string, reqId: string) =>
+    request<{
+      status: "pending" | "yielded" | "denied" | "timed_out";
+      req_id: string;
+      lock?: LockInfo | null;
+      yield_git_sha?: string | null;
+      request?: LockRequest;
+    }>(`/api/projects/${encodeSlug(slug)}/lock/request/${encodeURIComponent(reqId)}`),
+
+  respondLock: (
+    slug: string,
+    body: {
+      req_id: string;
+      action: "yield" | "deny";
+      tab_id: string;
+      scene_id?: string;
+      body_html?: string;
+      title?: string;
+    }
+  ) =>
+    request<{
+      lock: LockInfo;
+      mode?: string;
+      restore_point?: RestorePoint;
+    }>(`/api/projects/${encodeSlug(slug)}/lock/respond`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  completeLock: (
+    slug: string,
+    body: {
+      req_id: string;
+      session_id: string;
+      tab_id: string;
+      expected_git_sha?: string;
+    }
+  ) =>
+    request<{
+      acquired: boolean;
+      lock?: LockInfo;
+      mode?: string;
+      tree?: ManuscriptTree;
+      git_conflict?: OpenProjectResult["git_conflict"];
+    }>(`/api/projects/${encodeSlug(slug)}/lock/complete`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  heartbeat: (
+    slug: string,
+    sessionId: string,
+    tabId?: string,
+    active = true
+  ) =>
+    request(`/api/projects/${encodeSlug(slug)}/lock/heartbeat`, {
+      method: "POST",
+      body: JSON.stringify({
+        session_id: sessionId,
+        tab_id: tabId ?? null,
+        active,
+      }),
+    }),
+
+  releaseLock: (slug: string, sessionId: string, tabId?: string) =>
+    request(`/api/projects/${encodeSlug(slug)}/lock/release`, {
+      method: "POST",
+      body: JSON.stringify({ session_id: sessionId, tab_id: tabId ?? null }),
+    }),
+
+  renameProject: (slug: string, title: string, tabId?: string) =>
+    request<{ project: ProjectConfig }>(
+      `/api/projects/${encodeSlug(slug)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ title, tab_id: tabId ?? null }),
+      }
+    ),
+
+  deleteProject: (slug: string, tabId?: string) =>
+    request<{ deleted: boolean; slug: string }>(
+      `/api/projects/${encodeSlug(slug)}?confirm=true${
+        tabId ? `&tab_id=${encodeURIComponent(tabId)}` : ""
+      }`,
+      { method: "DELETE" }
+    ),
+
+  backupProject: async (slug: string) => {
+    const res = await fetch(`/api/projects/${encodeSlug(slug)}/backup`, {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(`Backup failed: ${res.status}`);
+    const blob = await res.blob();
+    const cd = res.headers.get("content-disposition") || "";
+    const match = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(cd);
+    let filename: string | undefined;
+    if (match?.[1]) {
+      try {
+        filename = decodeURIComponent(match[1]);
+      } catch {
+        filename = match[1];
+      }
+    } else if (match?.[2]) {
+      filename = match[2];
+    }
+    return { blob, filename };
+  },
+
+  restoreProject: async (
+    file: File,
+    opts?: { confirmOverwrite?: boolean; newTitle?: string }
+  ) => {
+    const outcome = await tryRestoreProject(file, opts);
+    if (outcome.ok) return outcome.result;
+    if (outcome.conflict) {
+      const c = outcome.conflict;
+      throw new Error(
+        c.warning ||
+          `Project already exists${c.title ? `: ${c.title}` : ""} (${c.slug})`
+      );
+    }
+    throw new Error(outcome.error || "Restore failed");
+  },
+
+  /** Structured restore for home UX (409 conflict vs success). */
+  tryRestoreProject,
+
+  getScene: (slug: string, sceneId: string) =>
+    request<SceneDocument>(
+      `/api/projects/${encodeSlug(slug)}/scenes/${sceneId}`
+    ),
+
+  checkpoint: (
+    slug: string,
+    sceneId: string,
+    body: {
+      body_html: string;
+      title?: string;
+      git_commit?: boolean;
+      summary?: string;
+    }
+  ) =>
+    request<CheckpointResult>(
+      `/api/projects/${encodeSlug(slug)}/scenes/${sceneId}/checkpoint`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      }
+    ),
+
+  appendWalSteps: (
+    slug: string,
+    sceneId: string,
+    steps: unknown[],
+    parentCheckpoint?: string | null
+  ) =>
+    request(`/api/projects/${encodeSlug(slug)}/scenes/${sceneId}/wal/steps`, {
+      method: "POST",
+      body: JSON.stringify({
+        steps,
+        parent_checkpoint: parentCheckpoint ?? null,
+      }),
+    }),
+
+  getTree: (slug: string) =>
+    request<ManuscriptTree>(`/api/projects/${encodeSlug(slug)}/tree`),
+
+  reorder: (slug: string, folderRelpath: string, order: string[]) =>
+    request(`/api/projects/${encodeSlug(slug)}/tree/reorder`, {
+      method: "PUT",
+      body: JSON.stringify({ folder_relpath: folderRelpath, order }),
+    }),
+
+  createTreeNode: (
+    slug: string,
+    body: {
+      kind: "section" | "chapter" | "scene";
+      parent_relpath: string;
+      after_id?: string | null;
+      title?: string;
+    }
+  ) =>
+    request<{ node: TreeNode; parent_order: string[] }>(
+      `/api/projects/${encodeSlug(slug)}/tree/nodes`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      }
+    ),
+
+  moveTreeNode: (
+    slug: string,
+    body: {
+      kind: "section" | "chapter" | "scene";
+      id: string;
+      from_parent_relpath: string;
+      to_parent_relpath: string;
+      after_id?: string | null;
+    }
+  ) =>
+    request<{
+      kind: string;
+      id: string;
+      from_parent_order: string[];
+      to_parent_order: string[];
+      from_parent_relpath: string;
+      to_parent_relpath: string;
+    }>(`/api/projects/${encodeSlug(slug)}/tree/move`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  deleteTreeNode: (
+    slug: string,
+    body: {
+      kind: "section" | "chapter" | "scene";
+      id: string;
+      section_id?: string;
+      parent_relpath?: string;
+    }
+  ) =>
+    request<{ trashed?: unknown[]; trashed_scenes?: unknown[] }>(
+      `/api/projects/${encodeSlug(slug)}/tree/delete`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      }
+    ),
+
+  listTrash: (slug: string) =>
+    request<{ items: TrashItem[] }>(`/api/projects/${encodeSlug(slug)}/trash`),
+
+  restoreTrashItem: (slug: string, itemId: string) =>
+    request<{ type: string; item: unknown }>(
+      `/api/projects/${encodeSlug(slug)}/trash/${itemId}/restore`,
+      { method: "POST" }
+    ),
+
+  emptyTrash: (slug: string) =>
+    request<{ removed: number }>(
+      `/api/projects/${encodeSlug(slug)}/trash?confirm=true`,
+      { method: "DELETE" }
+    ),
+
+  renameFolder: (slug: string, folderRelpath: string, title: string) =>
+    request<{ folder: Record<string, unknown> }>(
+      `/api/projects/${encodeSlug(slug)}/tree/folder`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ folder_relpath: folderRelpath, title }),
+      }
+    ),
+
+  patchSceneMeta: (
+    slug: string,
+    sceneId: string,
+    meta: Partial<SceneMeta>
+  ) =>
+    request<{ meta: SceneMeta }>(
+      `/api/projects/${encodeSlug(slug)}/scenes/${sceneId}/meta`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(meta),
+      }
+    ),
+
+  listLore: (slug: string, opts?: { category?: LoreCategory; trashed?: boolean }) => {
+    const params = new URLSearchParams();
+    if (opts?.category) params.set("category", opts.category);
+    if (opts?.trashed) params.set("trashed", "true");
+    const q = params.toString();
+    return request<{ cards: LoreCard[] }>(
+      `/api/projects/${encodeSlug(slug)}/lore${q ? `?${q}` : ""}`
+    );
+  },
+
+  getLore: (slug: string, cardId: string) =>
+    request<{ card: LoreCard }>(
+      `/api/projects/${encodeSlug(slug)}/lore/${cardId}`
+    ),
+
+  createLore: (
+    slug: string,
+    body: Partial<LoreCard> & { name: string; category: LoreCategory }
+  ) =>
+    request<{ card: LoreCard }>(`/api/projects/${encodeSlug(slug)}/lore`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  patchLore: (slug: string, cardId: string, body: Partial<LoreCard>) =>
+    request<{ card: LoreCard }>(
+      `/api/projects/${encodeSlug(slug)}/lore/${cardId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }
+    ),
+
+  deleteLore: (slug: string, cardId: string) =>
+    request<{ card: LoreCard }>(
+      `/api/projects/${encodeSlug(slug)}/lore/${cardId}`,
+      { method: "DELETE" }
+    ),
+
+  restoreLore: (slug: string, cardId: string) =>
+    request<{ card: LoreCard }>(
+      `/api/projects/${encodeSlug(slug)}/lore/${cardId}/restore`,
+      { method: "POST" }
+    ),
+
+  loreContext: (slug: string, sceneId: string) =>
+    request<LoreContextResult>(
+      `/api/projects/${encodeSlug(slug)}/lore/context?scene_id=${encodeURIComponent(sceneId)}`
+    ),
+
+  spellcheck: (slug: string, words: string[]) =>
+    request<SpellcheckResult>(
+      `/api/projects/${encodeSlug(slug)}/spellcheck`,
+      {
+        method: "POST",
+        body: JSON.stringify({ words }),
+      }
+    ),
+
+  addToDictionary: (slug: string, word: string) =>
+    request<{ word: string }>(
+      `/api/projects/${encodeSlug(slug)}/spellcheck/dictionary`,
+      {
+        method: "POST",
+        body: JSON.stringify({ word }),
+      }
+    ),
+
+  getProjectConfig: (slug: string) =>
+    request<{ project: ProjectConfig }>(
+      `/api/projects/${encodeSlug(slug)}/config`
+    ),
+
+  patchProjectConfig: (
+    slug: string,
+    body: {
+      custom_styles?: CustomStyles;
+      project_fonts?: ProjectFont[];
+      footnote_placement?: string;
+      footnote_marker_style?: "ordinal" | "symbol" | "id";
+      export_font_colors?: boolean;
+      html_profile?: "book" | "blog";
+      emoji_font_mono?: string;
+      emoji_font_color?: string;
+      emoji_export?: "auto" | "color" | "mono";
+      book_title?: string;
+      content_note?: string;
+      dedication?: string;
+      copyright?: string;
+      imprint_name?: string;
+      imprint_logo?: string | null;
+      cover_image?: string | null;
+      compile_targets?: string[];
+      author?: string;
+      shared?: boolean;
+      title?: string;
+      typography?: {
+        builtin?: TypographyBuiltinToggles;
+        custom?: CustomSubstitutionRule[];
+      };
+    }
+  ) =>
+    request<{ project: ProjectConfig }>(
+      `/api/projects/${encodeSlug(slug)}/config`,
+      { method: "PATCH", body: JSON.stringify(body) }
+    ),
+
+  getPreferences: () =>
+    request<{ preferences: UserPreferences }>("/api/preferences"),
+
+  patchPreferences: (body: { typography?: UserPreferences["typography"] }) =>
+    request<{ preferences: UserPreferences }>("/api/preferences", {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+
+  startCompile: (
+    slug: string,
+    body: {
+      targets?: string[];
+      profile?: string;
+      include_ids?: string[];
+      overrides?: {
+        book_title?: string;
+        content_note?: string;
+        dedication?: string;
+        copyright?: string;
+        imprint_name?: string;
+        imprint_logo?: string | null;
+        cover_image?: string | null;
+      };
+    } = { targets: ["html"] }
+  ) =>
+    request<{ job_id: string; job: CompileJob }>(
+      `/api/projects/${encodeSlug(slug)}/compile`,
+      { method: "POST", body: JSON.stringify(body) }
+    ),
+
+  resetEpubFrontMatter: (slug: string) =>
+    request<{ ok: boolean; path: string }>(
+      `/api/projects/${encodeSlug(slug)}/compile/reset-epub-front-matter`,
+      { method: "POST", body: "{}" }
+    ),
+
+  getCompileJob: (slug: string, jobId: string) =>
+    request<{ job: CompileJob }>(
+      `/api/projects/${encodeSlug(slug)}/compile/${encodeURIComponent(jobId)}`
+    ),
+
+  downloadCompile: async (slug: string, jobId: string) => {
+    const res = await fetch(
+      `/api/projects/${encodeSlug(slug)}/compile/${encodeURIComponent(jobId)}/download`
+    );
+    if (!res.ok) {
+      let detail = res.statusText;
+      try {
+        const body = await res.json();
+        detail =
+          typeof body.detail === "string"
+            ? body.detail
+            : JSON.stringify(body.detail ?? body);
+      } catch {
+        /* ignore */
+      }
+      throw new Error(`Download failed: ${detail}`);
+    }
+    const blob = await res.blob();
+    const cd = res.headers.get("content-disposition") || "";
+    const match = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(cd);
+    let filename: string | undefined;
+    if (match?.[1]) {
+      try {
+        filename = decodeURIComponent(match[1]);
+      } catch {
+        filename = match[1];
+      }
+    } else if (match?.[2]) {
+      filename = match[2];
+    }
+    return { blob, filename: filename || "manuscript-html.zip" };
+  },
+
+  listImages: (slug: string) =>
+    request<{ images: AssetImage[] }>(
+      `/api/projects/${encodeSlug(slug)}/assets/images`
+    ),
+
+  uploadImage: async (slug: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch(
+      `/api/projects/${encodeSlug(slug)}/assets/images`,
+      { method: "POST", body: form }
+    );
+    if (!res.ok) {
+      let detail = res.statusText;
+      try {
+        const body = await res.json();
+        detail =
+          typeof body.detail === "string"
+            ? body.detail
+            : JSON.stringify(body.detail ?? body);
+      } catch {
+        /* ignore */
+      }
+      throw new Error(detail || `HTTP ${res.status}`);
+    }
+    return res.json() as Promise<{ image: AssetImage }>;
+  },
+
+  imageUrl: (slug: string, name: string) =>
+    `/api/projects/${encodeSlug(slug)}/assets/images/${encodeURIComponent(name)}`,
+
+  listProjectFonts: (slug: string) =>
+    request<{ core: CoreFont[]; project_fonts: ProjectFont[] }>(
+      `/api/projects/${encodeSlug(slug)}/fonts`
+    ),
+
+  addGoogleFont: (slug: string, family: string, weights?: number[]) =>
+    request<{ font: ProjectFont; project_fonts: ProjectFont[] }>(
+      `/api/projects/${encodeSlug(slug)}/fonts/google`,
+      {
+        method: "POST",
+        body: JSON.stringify({ family, weights: weights ?? [400, 700] }),
+      }
+    ),
+
+  deleteProjectFont: (slug: string, fontId: string) =>
+    request<{ deleted: boolean; project_fonts: ProjectFont[] }>(
+      `/api/projects/${encodeSlug(slug)}/fonts/${encodeURIComponent(fontId)}`,
+      { method: "DELETE" }
+    ),
+
+  searchGoogleFonts: (q: string, limit = 25) =>
+    request<{
+      results: {
+        id: string;
+        family: string;
+        category?: string;
+        variants?: number[];
+      }[];
+    }>(
+      `/api/fonts/google/search?q=${encodeURIComponent(q)}&limit=${limit}`
+    ),
+
+  coreFonts: () => request<{ fonts: CoreFont[] }>("/api/fonts/core"),
+
+  patchFolder: (
+    slug: string,
+    body: {
+      folder_relpath: string;
+      title?: string;
+      header_image?: string | null;
+      clear_header_image?: boolean;
+    }
+  ) =>
+    request<{ folder: Record<string, unknown> }>(
+      `/api/projects/${encodeSlug(slug)}/tree/folder`,
+      { method: "PATCH", body: JSON.stringify(body) }
+    ),
+
+  listRestorePoints: (slug: string) =>
+    request<{ restore_points: RestorePoint[] }>(
+      `/api/projects/${encodeSlug(slug)}/restore-points`
+    ),
+
+  createRestorePoint: (
+    slug: string,
+    body: {
+      reason: RestoreReason;
+      scene_id?: string;
+      body_html?: string;
+      title?: string;
+      label?: string | null;
+    }
+  ) =>
+    request<{ restore_point: RestorePoint }>(
+      `/api/projects/${encodeSlug(slug)}/restore-points`,
+      { method: "POST", body: JSON.stringify(body) }
+    ),
+
+  getSceneAtRestorePoint: (slug: string, rpId: string, sceneId: string) =>
+    request<SceneAtRestorePoint>(
+      `/api/projects/${encodeSlug(slug)}/restore-points/${encodeURIComponent(rpId)}/scenes/${sceneId}`
+    ),
+
+  restoreSceneFromPoint: (slug: string, rpId: string, sceneId: string) =>
+    request<RestoreSceneResult>(
+      `/api/projects/${encodeSlug(slug)}/restore-points/${encodeURIComponent(rpId)}/scenes/${sceneId}/restore`,
+      { method: "POST", body: "{}" }
+    ),
+};
+
+export type WsHandlers = {
+  onOpen?: () => void;
+  onMessage?: (data: Record<string, unknown>) => void;
+  onClose?: () => void;
+  onError?: (ev: Event) => void;
+};
+
+export function connectProjectSocket(
+  slug: string,
+  handlers: WsHandlers = {}
+): WebSocket {
+  const proto = window.location.protocol === "https:" ? "wss" : "ws";
+  const url = `${proto}://${window.location.host}/ws/projects/${encodeSlug(slug)}`;
+  const ws = new WebSocket(url);
+  ws.onopen = () => handlers.onOpen?.();
+  ws.onclose = () => handlers.onClose?.();
+  ws.onerror = (ev) => handlers.onError?.(ev);
+  ws.onmessage = (ev) => {
+    try {
+      handlers.onMessage?.(JSON.parse(ev.data as string));
+    } catch {
+      /* ignore */
+    }
+  };
+  return ws;
+}

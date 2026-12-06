@@ -1,0 +1,142 @@
+.. _help_editor:
+
+Editor
+======
+
+The center pane is a WYSIWYG rich-text canvas (TipTap). Scenes are stored as
+clean HTML on disk — not Markdown. The toolbar sits above the page; a bubble
+menu appears when you select text.
+
+Toolbar tabs
+------------
+
+The fixed toolbar uses tabs:
+
+**Project**
+  New, Open, Close, Save, Backup, Restore, Compile, Revision Compare,
+  Rename, Delete.
+  **Save** and **Close** create a :ref:`Restore Point <help_restore_points>` (and Close
+  releases the write lock). Opening another project closes the current one
+  the same way. Compile opens the compile dialog (:ref:`help_compile`).
+  Backup and archive restore are covered in :ref:`help_backup`.
+  Revision Compare is described below.
+
+**Home**
+  Paragraph and character style pickers, paintbrush (opens Styles in project
+  settings), inline marks (bold, italic, underline, and related), alignment,
+  indent, and blockquote.
+
+**Lists**
+  Unordered and ordered list galleries, nest/unnest, restart or continue
+  numbering.
+
+**Table**
+  Insert an N×M table; add or delete rows and columns; header row; cell
+  alignment. Cell merge/split is not available yet.
+
+**Insert**
+  Scene break, footnote, comment, image, and heading shortcuts.
+
+.. _help_restore_points:
+
+Restore Points and Revision Compare
+-----------------------------------
+
+While you write, RubyQuill continuously protects your work (keystroke journal
+and periodic HTML flushes). Those durability writes are **not** the same as
+**Restore Points** — the intentional revision markers you use to ask “what
+changed?” and to roll a scene back.
+
+**When Restore Points are created**
+
+* **Save** (toolbar or :kbd:`Ctrl+S` / :kbd:`Cmd+S`)
+* **Close** (including leaving the project to open or create another)
+* Entering **Revision Compare** (a tip point is created first so compare has
+  a stable “now”)
+* After **Restore scene to base** from the compare bar
+
+Each point records who created it and when. Times are stored in UTC and shown
+in your local timezone in the UI.
+
+**Revision Compare**
+
+1. Open a scene, then choose **Revision Compare** on the Project ribbon
+   (history icon).
+2. RubyQuill creates a tip Restore Point, then compares the open scene to an
+   earlier point (pick another base from the bar if you like).
+3. Differences appear in the canvas:
+
+   * **Removed** text — red with strikethrough
+   * **Added** text — green with a wavy underline
+   * A replacement is one linked change: click either half to revert both
+
+4. **Restore scene to base** replaces the live scene with the selected older
+   snapshot (and records a new Restore Point).
+5. **Done** leaves compare mode. Your tip document (including any one-click
+   reverts you already applied) stays in the editor; use Save if you want
+   another named boundary.
+
+Compare is **scene-scoped** in this release (the scene you have open). It does
+not roll back the whole binder or project layout. Diff marks are display-only;
+they are never written into the scene HTML on disk.
+
+.. _help_styles_in_editor:
+
+Named styles and color
+----------------------
+
+Paragraph and character styles come from the project’s style set
+(:ref:`help_settings_styles`). Pick a style from the Home tab rather than
+hand-tuning fonts for every paragraph.
+
+Ad-hoc text color uses named theme tokens (red, green, blue, …) or a custom
+hex color. Colors adapt to light and dark editor pages; compile emits a
+print-oriented palette for HTML export.
+
+Fonts
+-----
+
+Style faces are limited to **bundled core fonts** plus any **project fonts**
+you add under Fonts settings. Operating-system fonts are not listed in the
+style picker: many system faces have restricted licenses that make them a
+poor fit for published manuscripts. Project fonts come from Google Fonts,
+which curates families with very generous licensing suitable for
+distribution. Default Normal style uses Source Serif 4.
+
+Emoji rendering (mono vs color, export preference) is configured under
+:ref:`help_settings_emoji`. HTML compile can embed color emoji; EPUB
+currently embeds mono emoji for reader compatibility.
+
+.. _help_footnotes:
+
+Footnotes
+---------
+
+Insert a footnote from the Insert tab. Markers appear inline; note bodies
+live at the end of the scene as rich text. Marker style
+(``ordinal``, ``symbol``, or ``id``) and placement preference are project
+settings — see :ref:`help_settings_footnotes`.
+
+Comments
+--------
+
+Comments are authoring annotations in the canvas. They are **stripped at
+compile** and do not appear in the HTML zip or EPUB.
+
+Images
+------
+
+Insert Image opens the asset picker for files under the project’s image
+assets. Chapter header images use the same library. The binder **Images**
+folder lists the same assets: click a row (with a scene open) or drag it
+onto the editor to insert a figure at the caret or drop position. Masters
+stay in color in the editor; greyscale/black-and-white variants at compile
+are planned for later.
+
+Live metrics
+------------
+
+The inspector reports word and page estimates for the open scene, its
+chapter, and the manuscript (front/back matter excluded from manuscript
+totals). Session deltas are measured from when you opened the project.
+A rough token estimate is shown for the open scene.

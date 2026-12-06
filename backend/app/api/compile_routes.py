@@ -1,0 +1,133 @@
+"""Compile / export job endpoints."""
+
+from __future__ import annotations
+
+from typing import Any, Optional
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field
+
+from app.compile.jobs import (
+    CompileBusyError,
+    SUPPORTED_TARGETS,
+    artifact_path_for_job,
+    get_job,
+    start_compile,
+)
+from app.compile.seed import ensure_export_layout, reset_epub_front_matter_templates
+from app.fs.paths import normalize_api_slug, resolve_project
+from app.fs.project import ProjectService
+
+router = APIRouter(prefix="/api/projects/{slug}/compile", tags=["compile"])
+
+
+class CompileOverrides(BaseModel):
+    book_title: Optional[str] = None
+    content_note: Optional[str] = None
+    dedication: Optional[str] = None
+    copyright: Optional[str] = None
+    imprint_name: Optional[str] = None
+    imprint_logo: Optional[str] = None
+    cover_image: Optional[str] = None
+
+
+class CompileStartBody(BaseModel):
+    targets: list[str] = Field(default_factory=lambda: ["html"])
+    profile: Optional[str] = "book"
+    include_ids: Optional[list[str]] = None
+    overrides: Optional[CompileOverrides] = None
+
+
+def _slug_param(raw: str) -> str:
+    try:
+        return normalize_api_slug(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("")
+def start_compile_route(slug: str, body: CompileStartBody) -> JSONResponse:
+    project_slug = _slug_param(slug)
+    try:
+        ProjectService().get(project_slug)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    targets = [t.lower().strip() for t in (body.targets or ["html"])]
+    unsupported = [t for t in targets if t not in SUPPORTED_TARGETS]
+    if unsupported:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Unsupported compile targets: {unsupported}. "
+                f"Supported: {sorted(SUPPORTED_TARGETS)}."
+            ),
+        )
+
+    overrides = body.overrides.model_dump(exclude_unset=True) if body.overrides else None
+
+    try:
+        job = start_compile(
+            project_slug,
+            targets=targets,
+            profile=body.profile or "book",
+            include_ids=body.include_ids,
+            overrides=overrides,
+        )
+    except CompileBusyError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"message": str(exc), "job_id": exc.job_id},
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    return JSONResponse(
+        status_code=202,
+        content={"job_id": job["id"], "job": job},
+    )
+
+
+@router.post("/reset-epub-front-matter")
+def reset_epub_front_matter(slug: str) -> dict[str, Any]:
+    project_slug = _slug_param(slug)
+    try:
+        ProjectService().get(project_slug)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    root = resolve_project(project_slug)
+    ensure_export_layout(root)
+    reset_epub_front_matter_templates(project_slug)
+    return {
+        "ok": True,
+        "path": str(root / "front_matter" / "epub"),
+    }
+
+
+@router.get("/{job_id}")
+def compile_job_status(slug: str, job_id: str) -> dict[str, Any]:
+    project_slug = _slug_param(slug)
+    try:
+        job = get_job(project_slug, job_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"job": job}
+
+
+@router.get("/{job_id}/download")
+def compile_job_download(slug: str, job_id: str) -> FileResponse:
+    project_slug = _slug_param(slug)
+    try:
+        job = get_job(project_slug, job_id)
+        path = artifact_path_for_job(project_slug, job_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    name = job.get("artifact_name") or path.name
+    media = "application/epub+zip" if str(name).endswith(".epub") else "application/zip"
+    return FileResponse(path, filename=name, media_type=media)

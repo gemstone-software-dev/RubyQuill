@@ -1,0 +1,232 @@
+/* RubyQuill book profile — base chrome; style rules appended at compile. */
+
+:root {
+  --rq-page-bg: #faf8f5;
+  --rq-ink: #1a1a1a;
+  --rq-muted: #5c5c5c;
+  --rq-max-width: 42rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body.rq-book {
+  margin: 0;
+  padding: 2rem 1.25rem 4rem;
+  background: var(--rq-page-bg);
+  color: var(--rq-ink);
+  font-family: "Source Serif 4", "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", "Noto Emoji", Georgia, serif;
+  line-height: 1.75;
+}
+
+.rq-front,
+.rq-chapter {
+  max-width: var(--rq-max-width);
+  margin: 0 auto;
+}
+
+.rq-title-block {
+  text-align: center;
+  margin-bottom: 2.5rem;
+}
+
+.rq-book-title {
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0 0 0.75rem;
+}
+
+.rq-book-author {
+  font-size: 1.15rem;
+  color: var(--rq-muted);
+  margin: 0;
+}
+
+.rq-content-note {
+  margin: 1.5rem 0;
+  font-style: italic;
+  color: var(--rq-muted);
+  text-align: center;
+}
+
+.rq-front-matter {
+  margin: 2rem 0;
+}
+
+.rq-toc {
+  margin: 2.5rem 0;
+}
+
+.rq-toc h2 {
+  font-size: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.rq-toc-root {
+  list-style: none;
+  padding-left: 0;
+  margin: 0;
+}
+
+.rq-toc-root > li {
+  margin: 0.85rem 0;
+}
+
+.rq-toc-section-name {
+  font-size: 1.2em;
+  font-weight: 600;
+}
+
+/* Nested chapter lists only — do not zero padding or both UL levels flatten. */
+.rq-toc-root > li > ol,
+.rq-toc-root > li > ul.rq-toc-plain {
+  margin: 0.35rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.rq-toc-root > li > ul.rq-toc-plain {
+  list-style: none;
+}
+
+.rq-toc li {
+  margin: 0.35rem 0;
+}
+
+.rq-toc a {
+  color: var(--rq-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.rq-colophon {
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #ddd;
+  text-align: center;
+  color: var(--rq-muted);
+  font-size: 0.95rem;
+}
+
+.rq-copyright,
+.rq-imprint-name {
+  text-align: center;
+}
+
+.rq-imprint-logo {
+  width: 64px;
+  max-height: 128px;
+  height: auto;
+  margin: 0.75rem auto;
+  display: block;
+  object-fit: contain;
+}
+
+.rq-page-nav {
+  max-width: var(--rq-max-width);
+  margin: 0 auto 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.9rem;
+}
+
+.rq-page-nav a {
+  color: var(--rq-muted);
+}
+
+.rq-page-nav-footer {
+  margin-top: 3rem;
+}
+
+.rq-chapter-header {
+  margin-bottom: 1.75rem;
+  text-align: center;
+}
+
+.rq-chapter-header-image {
+  max-width: 100%;
+  height: auto;
+  margin-bottom: 1rem;
+}
+
+.rq-chapter-title {
+  font-size: 1.75rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.rq-chapter-body p {
+  margin: 0 0 0.85em;
+}
+
+.rq-chapter-body hr[data-rq-break] {
+  border: none;
+  margin-top: 2rem;
+  margin-bottom: 2rem;
+}
+
+.rq-footnotes {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #ddd;
+  font-size: 0.92rem;
+}
+
+.rq-footnote-aside {
+  margin: 0.65em 0;
+}
+
+.rq-footnote-aside p {
+  display: inline;
+  text-indent: 0;
+  margin: 0;
+}
+
+.rq-fn-marker {
+  font-weight: 600;
+  margin-right: 0.25em;
+}
+
+.rq-fn-marker a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.rq-figure {
+  display: flex;
+  flex-direction: column;
+  margin: 1.5rem 0;
+  text-indent: 0;
+}
+
+.rq-figure-left {
+  align-items: flex-start;
+}
+
+.rq-figure-center {
+  align-items: center;
+  text-align: center;
+}
+
+.rq-figure-right {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.rq-figure img {
+  max-width: 180px;
+  height: auto;
+  display: block;
+}
+
+.rq-figure [data-rq-caption] {
+  margin-top: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--rq-muted);
+}
+
+.rq-empty {
+  display: none;
+}

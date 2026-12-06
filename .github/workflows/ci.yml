@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install backend deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+          pip install pytest
+
+      - name: Download EPUBCheck
+        env:
+          EPUBCHECK_VERSION: "5.4.0"
+        run: |
+          set -euo pipefail
+          mkdir -p tools/epubcheck
+          curl -fsSL -o /tmp/epubcheck.zip \
+            "https://github.com/w3c/epubcheck/releases/download/v${EPUBCHECK_VERSION}/epubcheck-${EPUBCHECK_VERSION}.zip"
+          rm -rf /tmp/epubcheck
+          unzip -q /tmp/epubcheck.zip -d /tmp/epubcheck
+          # Distro is epubcheck-<ver>/{epubcheck.jar,lib/...}; java -jar needs lib/ beside the jar.
+          DIST=$(find /tmp/epubcheck -maxdepth 2 -type d -name 'epubcheck-*' | head -n1)
+          test -n "$DIST"
+          test -f "$DIST/epubcheck.jar"
+          test -d "$DIST/lib"
+          cp -a "$DIST/epubcheck.jar" "$DIST/lib" tools/epubcheck/
+          echo "RQ_EPUBCHECK_JAR=$PWD/tools/epubcheck/epubcheck.jar" >> "$GITHUB_ENV"
+
+      - name: Pytest
+        working-directory: backend
+        run: python -m pytest -q

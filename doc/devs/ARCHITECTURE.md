@@ -1,0 +1,145 @@
+# RubyQuill — System Architecture
+
+**Publisher:** Gemstone Software (`gemstone.software`) · Site: [rubyquill.org](https://rubyquill.org)
+
+On-disk layouts and schemas: [`SPEC.md`](./SPEC.md). HTTP/WebSocket contracts: [`API.md`](./API.md). End-user setup: [`../../INSTALL.md`](../../INSTALL.md).
+
+---
+
+## 1. Core philosophy & non-goals
+
+1. **Pure structured HTML ground truth (no Markdown editing):** Authors write in a WYSIWYG rich-text canvas (TipTap/ProseMirror). Scenes persist as clean, human-readable, paragraph-formatted `.html` files. Markdown is never the primary editing format (only as an input converter for pasted AI text in v2).
+2. **Crash-proof local filesystem first:** Zero opaque binary databases. Flat HTML and JSON with UUIDv7 identifiers, append-only WAL, atomic renames, session locking, and automated Git commits.
+3. **Story IDE vs. final print typesetter:** RubyQuill drafts, organizes, and worldbuilds. It compiles a static **HTML site zip** and **EPUB 3** (book profile; blog later) with `<$placeholder>` templates; `.docx` follows later for Vellum/Atticus or direct use.
+
+---
+
+## 2. System components
+
+| Layer | Stack | Owns |
+|-------|--------|------|
+| **Frontend SPA** | React 18 + TypeScript + Vite 8 + Tailwind; TipTap 3; shadcn/ui (Radix); `react-resizable-panels`; DnD binder | Editor UI, binder, inspector, metrics, WS/HTTP clients |
+| **Backend** | Python 3.12+ / FastAPI / WebSockets; Dulwich for Git checkpoints | All filesystem I/O, WAL, locks, Git, spellcheck, assets/fonts, (future) compile |
+| **Storage** | Flat HTML + JSON under configurable `projects_dir` | Canonical manuscript + Story Bible |
+
+**IDE layout:** Binder (~22%) | Editor (~50%) | Story Bible Inspector (~28%, collapsible via toolbar or `Ctrl+\`).
+
+---
+
+## 3. Session & exclusive tab lock
+
+- Browser cookie `rq_session` (HttpOnly, SameSite=Lax) identifies the browser; each tab keeps a distinct `tab_id` in `sessionStorage`. Cookie lifetime is independent of lock stale.
+- App-wide session store under XDG (see SPEC). `GET`/`POST` `/api/session` ensures cookie + store; lazy GC by `session_store_ttl`; `PATCH` refreshes `last_seen_at` and optional tab/project fields.
+- Local identity: `config.toml` `user_name` / `machine_name`. Project **`owner`** gates rename/delete/overwrite; edit lock does not transfer ownership (transfer is future work).
+- On project open, backend verifies `.rq.lock`. **One writer only** — ownership by `tab_id`. Same-tab reload resumes write; a second tab opens **read-only**.
+- **Default or custom path with `shared: false`:** “Force Acquire Lock.”
+- **Custom path + `shared: true`:** Request/Yield/Deny via `.rq.lock.req`; force only after sync-warning or stale; `lock_id` fencing; Dulwich `_meta/rq-git.bundle` on RP/yield.
+- Heartbeat / WS send `{ session_id, tab_id, active? }`. Shared mode rewrites disk `heartbeat_at` only when active (throttled). Lock is **stale** after `lock_stale` (default 30m).
+- **Close / switch:** checkpoint (git on explicit Save/Close), `POST .../lock/release`, tear down WS, clear app session project. `beforeunload` best-effort beacon flush when holding the lock.
+
+Lock file shape: [`SPEC.md`](./SPEC.md#8-lock-files-rqlock--rqlockreq).
+
+---
+
+## 4. WAL, checkpoints, crash recovery & Git
+
+1. **Keystroke streaming:** On TipTap `onTransaction` where `docChanged`, serialize ProseMirror steps and stream over WebSocket (or REST) into `_wal/<scene_uuid7>.ndjson`.
+2. **Atomic HTML checkpoints:** Every ~30s if dirty, on scene switch, or explicit Save — write `*.html.tmp`, fsync, atomic rename; append a checkpoint marker to the WAL.
+3. **Crash recovery (scenes):** On scene load, if trailing `"steps"` entries exist after the last checkpoint, replay via `Step.fromJSON` so keystrokes (and undo history) are not lost.
+4. **Ops WAL (structure):** Multi-step binder/trash/lore mutations append `intent`/`confirm` (or `abort`) lines to `_wal/ops.ndjson`. No duplicated trash metadata — FS is authoritative. On project open, incomplete intents are finished idempotently.
+5. **Git auto-commit (Dulwich):** Every `git_auto_commit` interval of active editing, on manual checkpoint, or clean project close: stage all and commit as `local_admin <local@rubyquill.org>` (no system `git` binary required).
+6. **Restore Points:** Intentional revision boundaries written to `_meta/restore_points.json` on Save, Close (including Open-of-another-project via close-current), entering Revision Compare, and after whole-scene restore. Dirty → HTML checkpoint + Git commit (`restore point: <reason>`); clean → RP points at current HEAD. Periodic WAL flushes are not RPs. `created_at` is UTC `Z`; UI shows locale local time. `created_by` carries `user_id` for multi-author.
+7. **Revision Compare (open scene):** Entering compare creates an RP tip, loads an older RP’s scene HTML from Git, runs a document-level (block → inline) diff, and paints ephemeral TipTap decorations — `del` red+strikethrough, `ins` green+wavy underline, linked by `change_id` for one-click revert of a replacement pair. Marks are never persisted into scene HTML.
+
+WAL line formats: [`SPEC.md`](./SPEC.md#10-wal). Restore Points: [`SPEC.md`](./SPEC.md#9-restore-points-_meta_restore_pointsjson).
+
+---
+
+## 5. Editor
+
+### Chrome
+
+- Fixed toolbar (tabs: **Project | Home | Lists | Table | Insert**) plus TipTap **BubbleMenu** on non-empty selection.
+- **Project** (icon ribbon): New / Open / Close (flush+release), Save (checkpoint+git), Backup (`.zip` + `RubyQuill-backup;v1` comment + recovery kit), Restore (overwrite or restore-as; legacy `.rquill` ok), Compile, Rename, Delete.
+- **Project settings** (binder gear or Home paintbrush → Styles): Thunderbird-style sidebar dialog — General, Export, Styles, Fonts, Footnotes (`lore_bfs` deferred).
+- Home: style pickers + paintbrush (opens Styles settings), inline marks, align/indent/blockquote. Insert: Scene Break, Footnote, Comment, Image, heading shortcuts.
+
+### Named styles & fonts
+
+- Paragraph/character styles in `custom_styles` (SPEC). Milestone 4 consumes `export` maps — no second style model.
+- **Ad-hoc font color** is not a second style model: spans use `theme_<name>` / `custom_color_<6hex>` classes only. The editor remaps named tokens via `--rq-fg-*`; compile uses the light/print hex table in SPEC.
+- **Core fonts (bundled WOFF2, 9):** Source Serif 4, Libre Baskerville, EB Garamond, Crimson Pro, Source Sans 3, IBM Plex Sans, Open Sans, Source Code Pro, IBM Plex Mono. Default Normal: **Source Serif 4**. No OS/system fonts in the style picker.
+- **Emoji fonts (fallback only, not style faces):** Mono **Noto Emoji** + color **Noto Color Emoji** (COLRv1 WOFF2). Project settings choose mono/color families and `emoji_export` (`auto`|`color`|`mono`). Editor stacks always append the color emoji face (plus system color names and mono). HTML embed subsets COLRv1 to used emoji clusters; mono is the B&W/print fallback. EPUB color-as-images (blackrenderer) is parked in TODO.
+- **Project fonts:** Google Fonts → WOFF2 under `assets/fonts/` + `project_fonts` entries. Style picker = core ∪ project-added. App chrome uses bundled Plex Sans + Source Serif (no CDN).
+
+### Lists, tables, images
+
+- Lists: unordered / ordered style galleries; nest/unnest; restart/continue numbering.
+- Tables: insert N×M; add/delete row/col; header row; cell align. **Merge/split deferred.**
+- Shared **AssetPicker** for `assets/images/` (scene Insert Image + chapter `header_image`). Color master in editor; greyscale/bw at compile (Milestone 4). Clipboard paste deferred.
+
+### Custom nodes & marks
+
+Typography (smart quotes, em-dashes, ellipses); scene markers; footnotes (inline `data-rq-fn-ref` + scene-end `data-rq-footnotes` asides with rich text; marker style `ordinal|symbol|id`); comments (stripped at compile); underline; text align; template pills (`span data-rq-var`, displayed as `<$…>`); context menu with spellcheck, Add to Dictionary, Create Lore Card, insert helpers.
+
+### Live metrics
+
+Single-pass counter (strip tags/comments/annotations, unescape entities, em-dashes as word boundaries):
+
+- Whitespace words + pages for **scene / chapter / manuscript**, each with a **project-session** Δ (baselines frozen at project open; scene switches do not reset)
+- Manuscript totals exclude front/back matter; chapter row is hidden for matter scenes
+- Publishing page estimate: `(chars including spaces / 6) / 250` (sum characters per scope, then convert)
+- Token estimate: `~chars / 4` shown for the open scene only; `word_count` / `character_count` / `token_count` cached on scene sidecars (and lore cards for tokens)
+
+---
+
+## 6. Story Bible & lore graph
+
+- CRUD for Characters / Locations / Lore under `story_bible/` (card schema in SPEC).
+- TipTap decoration plugin highlights whole-word name/alias matches (including possessives); HoverCard on hover.
+- Lore cards form a directed graph. BFS context for a scene uses `lore_bfs.max_depth` and `max_token_budget` from project config (Depth 0 = mentioned in scene; deeper = referenced by shallower cards).
+- Auto-glossaries at compile from `include_in_glossary` cards (`<$glossary.characters>`, etc.).
+
+---
+
+## 7. Compiler & export (Milestone 4)
+
+### HTML book zip + EPUB (shipped)
+
+1. Job API (`POST /api/projects/{slug}/compile`) builds a profile-agnostic **page IR** off the event loop (thread); status under `_exports/jobs/`. Optional `include_ids` (binder selection) and per-job `overrides` for export fields.
+2. Walk manuscript sections → chapters → scenes; concatenate scenes per chapter (no scene titles by default; keep scene breaks).
+3. Strip comments; expand closed `<$…>` / `data-rq-var` placeholders; inject glossaries.
+4. **HTML book profile:** generated `index.html` from editable `export/templates/book/` — title, author, content note, **inlined binder front_matter**, TOC, copyright/imprint; one HTML file per chapter; **back_matter scenes as pages after chapters**.
+5. **EPUB 3 profile (hand-rolled, no EbookLib):** editable `export/templates/epub/` with paper-book `front_matter/` pages (cover, title, copyright/colophon, dedication, content note — vertically + horizontally centered where appropriate); `nav.xhtml` + OPF spine; mono emoji fonts; color CSS only when `export_font_colors`.
+6. Package assets into HTML site zip and/or `.epub` (both → wrapper zip). EPUBCheck runs in CI on a fixture compile, not at runtime.
+
+TOC: section headings only when more than one section; `<ol>` when chapters have real titles, plain `<ul>` when labels are generic “Chapter N”.
+
+### Later targets
+
+- `.docx` writer (no ODT). Image greyscale/bw variants deferred. EPUB color-emoji via blackrenderer parked in TODO.
+
+### Font colors at compile
+
+- Scan used `theme_*` / `custom_color_*` classes (and named-style `attrs.color`).
+- **HTML (always):** emit color-only CSS — `.theme_red { color: #b42318; }`, `.custom_color_a1b2c3 { color: #a1b2c3; }` (print palette from SPEC).
+- **epub / docx:** include color only when `export_font_colors` is `true`.
+
+---
+
+## 8. Future hooks
+
+- **Auth:** Routes inject `get_current_user()` (today `{"id": "local_admin", "role": "owner"}`). Paths and WAL already carry `user_id`.
+- **v2 AI assistant:** Multi-provider LLM client; Full Story Bible vs BFS lore context; parameter drawer; Markdown→HTML sanitization for LLM paste.
+
+---
+
+## 9. Implementation milestones
+
+| Milestone | Status | Scope |
+|-----------|--------|--------|
+| **1** | Done | Scaffolding, filesystem engine, UUIDv7, `_folder.json` tree, `.rq.lock`, atomic checkpoint + WAL, Git auto-commit, XDG config, backup/restore |
+| **2** | Done | 3-pane IDE, DnD binder, live metrics, custom nodes (breaks, footnotes, comments) |
+| **2.5** | Done | Toolbar + bubble menu; named styles + export maps; core + Google fonts; lists; tables; asset picker; figure+caption |
+| **3** | Done | Story Bible CRUD, lore highlighting + HoverCards, BFS context, Hunspell (`spylls`) + project dictionary |
+| **4** | Partial (0.5.0) | HTML book zip + EPUB compile shipped (IR, `<$placeholders>`, jobs, book/epub template packs, compile options + binder include, export metadata UI). **1.0:** DOCX + Windows installer; glossaries polish; image greyscale/bw variants |

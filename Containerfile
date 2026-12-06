@@ -1,0 +1,31 @@
+# RubyQuill — multi-stage image (Podman / Docker)
+# Build:  podman build -t rubyquill -f Containerfile .
+# Run:    podman run --rm -p 8000:8000 -v rubyquill-data:/data rubyquill
+
+FROM node:26-slim AS frontend
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM python:3.14-slim AS docs
+WORKDIR /src/docs
+COPY docs/requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY docs/ ./
+RUN sphinx-build -b html . _build/html
+
+FROM python:3.14-slim
+WORKDIR /app
+COPY backend/requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY backend/app ./app
+COPY --from=frontend /src/frontend/dist ./static
+COPY --from=docs /src/docs/_build/html ./static/help
+ENV XDG_CONFIG_HOME=/data/config \
+    XDG_DATA_HOME=/data \
+    RUBYQUILL_STATIC_DIR=/app/static \
+    PYTHONUNBUFFERED=1
+EXPOSE 8000
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--app-dir", "."]
