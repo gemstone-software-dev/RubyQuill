@@ -188,7 +188,7 @@ Images are published to `ghcr.io/gemstone-software-dev/rubyquill`:
 | Tag | When |
 |-----|------|
 | `edge` | Manual **Container edge** workflow (`workflow_dispatch`) |
-| `devel` + `VERSION` | GitHub **prerelease** (tag `v0.5.0` → image `0.5.0`) |
+| `devel` + `VERSION` | GitHub **prerelease** (tag `v0.5.1` → image `0.5.1`) |
 | `latest` + `VERSION` | GitHub **release** (same version tagging) |
 
 ```bash

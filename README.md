@@ -41,7 +41,7 @@ cd backend && source .venv/bin/activate && pytest -q
 ## Docs
 
 - **User manual** (Sphinx + Furo): sources in [`docs/`](./docs/); build with `make html` there (see [`docs/README.md`](./docs/README.md)). Container images serve the built HTML at **`/help/`**.
-- [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) — public release notes (current: **0.5.0**)
+- [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) — public release notes (current: **0.5.1**)
 - [`INSTALL.md`](./INSTALL.md) — prerequisites, config, first session, troubleshooting
 - [`doc/devs/ARCHITECTURE.md`](./doc/devs/ARCHITECTURE.md) — design, pipelines, milestones
 - [`doc/devs/SPEC.md`](./doc/devs/SPEC.md) — on-disk layout and file formats
