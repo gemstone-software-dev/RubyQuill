@@ -242,6 +242,13 @@ export type AppConfig = {
   machine_name: string;
   lock_stale?: string | number;
   lock_stale_seconds?: number;
+  wal_checkpoint_interval?: string | number;
+  wal_idle_flush?: string | number;
+  wal_max_flush?: string | number;
+  lock_request_timeout?: string | number;
+  lock_sync_wait?: string | number;
+  lock_heartbeat_disk?: string | number;
+  /** Resolved seconds (API still returns these for runtime consumers). */
   wal_checkpoint_interval_seconds?: number;
   wal_idle_flush_seconds?: number;
   wal_max_flush_seconds?: number;

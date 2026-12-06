@@ -59,7 +59,7 @@ def build_backup(output_dir: Path) -> Path:
                 "session_cookie_max_age": "30d",
                 "session_store_ttl": "5w",
                 "git_auto_commit": "10m",
-                "wal_checkpoint_interval_seconds": 30,
+                "wal_checkpoint_interval": "30s",
             }
         )
         settings = reload_settings()

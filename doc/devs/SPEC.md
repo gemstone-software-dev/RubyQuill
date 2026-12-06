@@ -21,19 +21,21 @@ Durations use a shared parser: bare seconds or `30m` / `12h` / `7d` / `2w` / `1y
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `projects_dir` | `$XDG_DATA_HOME/RubyQuill` | Where project folders live (machine-local roots) |
+| `projects_dir` | `$XDG_DATA_HOME/RubyQuill` | Default project dir (machine-local roots) |
 | `user_name` | OS username or `local_admin` | Local actor id (locks, RPs, git) |
 | `machine_name` | hostname | Displayed in lock negotiation |
 | `lock_stale` | `30m` | Edit lock abandoned without heartbeat |
 | `session_cookie_max_age` | `30d` | Browser `rq_session` cookie lifetime |
 | `session_store_ttl` | `5w` | GC session JSON when `last_seen_at` older |
 | `git_auto_commit` | `10m` | Periodic git auto-checkpoint interval |
-| `wal_checkpoint_interval_seconds` | `30` | Non-shared dirty-scene HTML flush interval |
-| `wal_idle_flush_seconds` | `45` | Shared: flush after typing stops |
-| `wal_max_flush_seconds` | `180` | Shared: max flush while continuously dirty |
-| `lock_request_timeout_seconds` | `45` | Shared: idle auto-yield countdown |
-| `lock_sync_wait_seconds` | `90` | Shared: wait before sync-warning force |
-| `lock_heartbeat_disk_seconds` | `120` | Shared: min interval to rewrite `.rq.lock` on disk |
+| `wal_checkpoint_interval` | `30s` | Non-shared dirty-scene HTML flush interval |
+| `wal_idle_flush` | `45s` | Shared: flush after typing stops |
+| `wal_max_flush` | `3m` | Shared: max flush while continuously dirty |
+| `lock_request_timeout` | `45s` | Shared: idle auto-yield countdown |
+| `lock_sync_wait` | `90s` | Shared: wait before sync-warning force |
+| `lock_heartbeat_disk` | `2m` | Shared: min interval to rewrite `.rq.lock` on disk |
+
+Duration values are stored as suffixed strings and round-trip that way on save. Legacy `*_seconds` integer keys are still accepted on read. Resolved integer seconds are exposed in the API/config dict alongside the display keys for runtime use.
 
 ### Session store payload
 

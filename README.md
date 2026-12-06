@@ -16,7 +16,22 @@ export (HTML site zip and EPUB 3).
 
 ## Quick start
 
-Full prerequisites, config, first session, and troubleshooting: **[`INSTALL.md`](./INSTALL.md)**.
+**Writers (recommended):** pull the prebuilt image — details in the in-app
+manual at **`/help/install.html`** (sources: [`docs/install.rst`](./docs/install.rst)).
+
+```bash
+podman pull ghcr.io/gemstone-software-dev/rubyquill:latest
+podman run --rm -p 8000:8000 \
+  -v rubyquill-data:/data \
+  -v '/mnt/dropbox:/shared' \
+  ghcr.io/gemstone-software-dev/rubyquill:latest
+```
+
+Omit the `/shared` mount if you are not using a host cloud folder. App:
+http://127.0.0.1:8000 — manual: http://127.0.0.1:8000/help/
+
+**From source / developers:** full prerequisites, Vite/uvicorn, tests, and
+troubleshooting in **[`INSTALL.md`](./INSTALL.md)**.
 
 ```bash
 # Backend (terminal 1)
@@ -40,9 +55,9 @@ cd backend && source .venv/bin/activate && pytest -q
 
 ## Docs
 
-- **User manual** (Sphinx + Furo): sources in [`docs/`](./docs/); build with `make html` there (see [`docs/README.md`](./docs/README.md)). Container images serve the built HTML at **`/help/`**.
+- **User manual** (Sphinx + Furo): sources in [`docs/`](./docs/); build with `make html` there (see [`docs/README.md`](./docs/README.md)). Container images serve the built HTML at **`/help/`** (install + app settings included).
 - [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) — public release notes (current: **0.5.1**)
-- [`INSTALL.md`](./INSTALL.md) — prerequisites, config, first session, troubleshooting
+- [`INSTALL.md`](./INSTALL.md) — from-source / contributor install and troubleshooting
 - [`doc/devs/ARCHITECTURE.md`](./doc/devs/ARCHITECTURE.md) — design, pipelines, milestones
 - [`doc/devs/SPEC.md`](./doc/devs/SPEC.md) — on-disk layout and file formats
 - [`doc/devs/API.md`](./doc/devs/API.md) — HTTP & WebSocket routes

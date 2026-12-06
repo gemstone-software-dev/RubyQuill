@@ -3,8 +3,9 @@
 Troubleshooting
 ===============
 
-User-facing fixes for common problems while running the app. For install,
-ports, and environment variables, use the repository ``INSTALL.md``.
+User-facing fixes for common problems while running the app. For container
+install and cloud volume mounts, see :ref:`help_install`. From-source /
+developer troubleshooting is in repository ``INSTALL.md``.
 
 ===============================  ===========================================
 Symptom                          What to try
@@ -39,11 +40,11 @@ Compile fails                    Check the compile dialog error text; fix
 Backup/restore conflict          Choose overwrite vs restore-as when the slug
                                  already exists. Overwrite requires owner.
                                  See :ref:`help_backup`.
-Unexpected project location      Check ``XDG_DATA_HOME`` / ``projects_dir`` in
-                                 App Config or ``config.toml`` (``INSTALL.md``).
-                                 Custom-path projects still use local XDG
-                                 space for WAL and git — see
-                                 :ref:`help_cloud_shared`.
+Unexpected project location      Check **Default project dir** in App Config
+                                 or ``projects_dir`` in ``config.toml``
+                                 (:ref:`help_app_settings`). Custom-path
+                                 projects still use local XDG space for WAL
+                                 and git — see :ref:`help_cloud_shared`.
 Cannot enable Shared             Shared requires a **custom project path**.
                                  Create with a custom path or **Link existing
                                  folder**, then toggle Shared in General
@@ -53,7 +54,8 @@ Cannot enable Shared             Shared requires a **custom project path**.
 Still stuck?
 ------------
 
-* Review ``INSTALL.md`` troubleshooting for LAN access, ports, and Dulwich
-  / Git project folder issues.
-* Developer-oriented design notes live under ``doc/devs/`` in the repository
-  (not required for normal writing).
+* Confirm the container or backend is reachable and ``/help/`` loads
+  (:ref:`help_install`).
+* Developer-oriented design notes and from-source troubleshooting live under
+  ``INSTALL.md`` / ``doc/devs/`` in the repository (not required for normal
+  writing).

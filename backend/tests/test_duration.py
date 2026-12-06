@@ -5,18 +5,27 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import tomllib
 
 from app.app_config import (
     DEFAULT_GIT_AUTO_COMMIT_SECONDS,
     DEFAULT_LOCK_STALE_SECONDS,
     DEFAULT_SESSION_COOKIE_MAX_AGE_SECONDS,
     DEFAULT_SESSION_STORE_TTL_SECONDS,
+    app_config_path,
     default_config_toml_text,
     load_app_config,
     resolve_app_config,
+    save_app_config,
+    update_app_config,
 )
 from app.config import Settings
-from app.duration import DurationError, MAX_DURATION_SECONDS, parse_duration
+from app.duration import (
+    DurationError,
+    MAX_DURATION_SECONDS,
+    format_duration,
+    parse_duration,
+)
 
 
 @pytest.mark.parametrize(
@@ -51,6 +60,24 @@ def test_parse_duration_rejects_garbage():
         parse_duration(True)  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize(
+    "seconds,expected",
+    [
+        (0, "0s"),
+        (45, "45s"),
+        (180, "3m"),
+        (120, "2m"),
+        (3600, "1h"),
+        (86400, "1d"),
+        (7 * 86400, "1w"),
+        (MAX_DURATION_SECONDS, "1y"),
+    ],
+)
+def test_format_duration(seconds, expected):
+    assert format_duration(seconds) == expected
+    assert parse_duration(expected) == seconds
+
+
 def test_resolve_defaults_and_legacy_seconds():
     resolved = resolve_app_config({"projects_dir": "/tmp/rq"})
     assert resolved["lock_stale_seconds"] == DEFAULT_LOCK_STALE_SECONDS
@@ -60,11 +87,20 @@ def test_resolve_defaults_and_legacy_seconds():
         == DEFAULT_SESSION_COOKIE_MAX_AGE_SECONDS
     )
     assert resolved["session_store_ttl_seconds"] == DEFAULT_SESSION_STORE_TTL_SECONDS
+    assert resolved["wal_max_flush"] == "3m"
+    assert resolved["wal_max_flush_seconds"] == 180
 
     legacy = resolve_app_config(
         {"projects_dir": "/tmp/rq", "lock_stale_seconds": 900}
     )
     assert legacy["lock_stale_seconds"] == 900
+    assert legacy["lock_stale"] == "15m"
+
+    legacy_wal = resolve_app_config(
+        {"projects_dir": "/tmp/rq", "wal_max_flush_seconds": 180}
+    )
+    assert legacy_wal["wal_max_flush"] == "3m"
+    assert legacy_wal["wal_max_flush_seconds"] == 180
 
 
 def test_default_toml_comments_out_durations():
@@ -74,12 +110,42 @@ def test_default_toml_comments_out_durations():
     assert '# session_cookie_max_age = "30d"' in text
     assert '# session_store_ttl = "5w"' in text
     assert '# git_auto_commit = "10m"' in text
+    assert '# wal_max_flush = "3m"' in text
+    assert '# lock_heartbeat_disk = "2m"' in text
     live = [
         line
         for line in text.splitlines()
         if line.strip() and not line.strip().startswith("#")
     ]
     assert live == ['projects_dir = "/tmp/RubyQuill"']
+
+
+def test_duration_round_trip_preserves_suffix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    xdg_config = tmp_path / "config"
+    xdg_data = tmp_path / "data"
+    xdg_config.mkdir()
+    xdg_data.mkdir()
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_config))
+    monkeypatch.setenv("XDG_DATA_HOME", str(xdg_data))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    (tmp_path / "home").mkdir()
+
+    save_app_config(
+        {
+            "projects_dir": str(xdg_data / "RubyQuill"),
+            "wal_max_flush": "3m",
+            "lock_request_timeout": "45s",
+        }
+    )
+    updated = update_app_config({"wal_max_flush": "3m", "wal_idle_flush": "45s"})
+    assert updated["wal_max_flush"] == "3m"
+    assert updated["wal_max_flush_seconds"] == 180
+    assert updated["wal_idle_flush"] == "45s"
+
+    on_disk = tomllib.loads(app_config_path().read_text(encoding="utf-8"))
+    assert on_disk["wal_max_flush"] == "3m"
+    assert on_disk["wal_idle_flush"] == "45s"
+    assert "wal_max_flush_seconds" not in on_disk
 
 
 def test_settings_include_session_ttls(settings: Settings):

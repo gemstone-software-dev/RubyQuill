@@ -2,7 +2,7 @@
 
 **Publisher:** Gemstone Software (`gemstone.software`) · Site: [rubyquill.org](https://rubyquill.org)
 
-On-disk layouts and schemas: [`SPEC.md`](./SPEC.md). HTTP/WebSocket contracts: [`API.md`](./API.md). End-user setup: [`../../INSTALL.md`](../../INSTALL.md).
+On-disk layouts and schemas: [`SPEC.md`](./SPEC.md). HTTP/WebSocket contracts: [`API.md`](./API.md). End-user install: [`../../docs/install.rst`](../../docs/install.rst) (served at `/help/install.html`). From-source setup: [`../../INSTALL.md`](../../INSTALL.md).
 
 ---
 

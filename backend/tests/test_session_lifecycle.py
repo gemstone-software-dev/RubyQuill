@@ -130,15 +130,19 @@ def test_config_duration_put(
             "session_cookie_max_age": "14d",
             "session_store_ttl": "5w",
             "git_auto_commit": "15m",
+            "wal_max_flush": "3m",
             "projects_dir": str(settings.projects_dir),
         },
     )
     assert put.status_code == 200
     cfg = put.json()["config"]
+    assert cfg["lock_stale"] == "45m"
     assert cfg["lock_stale_seconds"] == 45 * 60
     assert cfg["session_cookie_max_age_seconds"] == 14 * 24 * 3600
     assert cfg["session_store_ttl_seconds"] == 5 * 7 * 24 * 3600
     assert cfg["git_auto_commit_interval_seconds"] == 15 * 60
+    assert cfg["wal_max_flush"] == "3m"
+    assert cfg["wal_max_flush_seconds"] == 180
 
 
 def test_two_tabs_second_readonly_same_tab_resumes(

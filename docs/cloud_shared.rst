@@ -36,8 +36,8 @@ What lives where (XDG space is still required)
 ----------------------------------------------
 
 Every computer that opens the project still needs space under your local
-projects directory (default ``$XDG_DATA_HOME/RubyQuill``, or ``projects_dir``
-in App Config / ``config.toml``).
+**default project dir** (``$XDG_DATA_HOME/RubyQuill``, or ``projects_dir`` in
+App Config / ``config.toml`` — see :ref:`help_app_settings`).
 
 ===========================  ==================================================
 Location                     Contents
@@ -72,11 +72,13 @@ syncing revision history via a git bundle in the project’s ``_meta/`` folder.
 Setup on a second computer
 --------------------------
 
-1. Install and run RubyQuill on that machine.
+1. Install and run RubyQuill on that machine (:ref:`help_install`). In a
+   container, mount the same cloud host folder (for example
+   ``-v '/mnt/dropbox:/shared'``) so the path is visible inside the app.
 2. Set **User name** / **Machine name** in App Config (use a distinct machine
    name).
 3. On the home screen, choose **Link existing folder** and enter the path to
-   the same cloud-synced project directory.
+   the same cloud-synced project directory (for example ``/shared/My Novel``).
 4. Open the project. Linking does **not** change project **owner**. If Shared
    was already enabled on the first computer, that setting syncs with the
    project config.

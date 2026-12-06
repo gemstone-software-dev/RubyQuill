@@ -58,3 +58,24 @@ def parse_duration(value: DurationInput) -> int:
     if total > MAX_DURATION_SECONDS:
         raise DurationError("duration exceeds maximum of 1y (365d)")
     return total
+
+
+def format_duration(seconds: int) -> str:
+    """Format whole seconds as a compact unit string (``3m``, ``12h``, …).
+
+    Prefers the largest unit that divides evenly. Bare seconds use a trailing
+    ``s`` so TOML round-trips stay unambiguous next to integer fields.
+    """
+    if isinstance(seconds, bool) or not isinstance(seconds, int):
+        raise DurationError("format_duration expects whole seconds (int)")
+    if seconds < 0:
+        raise DurationError("duration must be non-negative")
+    if seconds > MAX_DURATION_SECONDS:
+        raise DurationError("duration exceeds maximum of 1y (365d)")
+    if seconds == 0:
+        return "0s"
+    for unit in ("y", "w", "d", "h", "m"):
+        size = _UNIT_SECONDS[unit]
+        if seconds % size == 0:
+            return f"{seconds // size}{unit}"
+    return f"{seconds}s"

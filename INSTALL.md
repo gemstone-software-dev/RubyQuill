@@ -1,4 +1,8 @@
-# Install & Quick Start
+# Install & Quick Start (developers)
+
+**End users:** prefer the prebuilt container and in-app manual — see **`/help/install.html`** (Sphinx sources: [`docs/install.rst`](./docs/install.rst)), including the Dropbox/cloud volume example (`-v '/mnt/dropbox:/shared'`). App-wide settings: **`/help/app_settings.html`**.
+
+This file is the **from-source / contributor** guide: local venv, Vite, tests, and building the image yourself.
 
 RubyQuill is a local story IDE: a Python FastAPI backend owns the filesystem, and a Vite/React frontend talks to it over HTTP and WebSockets.
 
@@ -177,13 +181,22 @@ podman run --rm -p 8000:8000 -v rubyquill-data:/data rubyquill
 - API docs (OpenAPI): http://127.0.0.1:8000/docs  
 - Persist `/data` for projects (`$XDG_DATA_HOME`) and config (`$XDG_CONFIG_HOME`)
 
+Mount a host cloud folder when testing Shared / custom paths (example Dropbox):
+
+```bash
+podman run --rm -p 8000:8000 \
+  -v rubyquill-data:/data \
+  -v '/mnt/dropbox:/shared' \
+  rubyquill
+```
+
 Local manual builds (separate docs venv, not the backend): see [`docs/README.md`](./docs/README.md).
 
 Docker works the same with `docker build` / `docker run` if you prefer.
 
 ### Prebuilt images (GHCR)
 
-Images are published to `ghcr.io/gemstone-software-dev/rubyquill`:
+**Writers:** start here (also documented in `/help/install.html`). Images are published to `ghcr.io/gemstone-software-dev/rubyquill`:
 
 | Tag | When |
 |-----|------|
@@ -193,8 +206,13 @@ Images are published to `ghcr.io/gemstone-software-dev/rubyquill`:
 
 ```bash
 podman pull ghcr.io/gemstone-software-dev/rubyquill:latest
-podman run --rm -p 8000:8000 -v rubyquill-data:/data ghcr.io/gemstone-software-dev/rubyquill:latest
+podman run --rm -p 8000:8000 \
+  -v rubyquill-data:/data \
+  -v '/mnt/dropbox:/shared' \
+  ghcr.io/gemstone-software-dev/rubyquill:latest
 ```
+
+Omit the `/shared` mount if you are not using a host cloud folder. Custom project paths inside the container should then use `/shared/…`.
 
 - **Edge:** Actions → **Container edge** → Run workflow  
 - **Release:** create a GitHub Release (check *Set as a pre-release* for `devel`); the **Container release** workflow publishes automatically  
@@ -225,31 +243,31 @@ projects_dir = "/home/you/.local/share/RubyQuill"
 # session_store_ttl = "5w"
 # git_auto_commit = "10m"
 
-# wal_checkpoint_interval_seconds = 30
-# wal_idle_flush_seconds = 45
-# wal_max_flush_seconds = 180
-# lock_request_timeout_seconds = 45
-# lock_sync_wait_seconds = 90
-# lock_heartbeat_disk_seconds = 120
+# wal_checkpoint_interval = "30s"
+# wal_idle_flush = "45s"
+# wal_max_flush = "3m"
+# lock_request_timeout = "45s"
+# lock_sync_wait = "90s"
+# lock_heartbeat_disk = "2m"
 ```
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `projects_dir` | `$XDG_DATA_HOME/RubyQuill` | Machine-local project roots (always used; see below) |
+| `projects_dir` | `$XDG_DATA_HOME/RubyQuill` | Default project dir (machine-local roots; always used — see below) |
 | `user_name` | OS username or `local_admin` | Local actor id (locks, Restore Points, git) |
 | `machine_name` | hostname | Shown in lock negotiation dialogs |
 | `lock_stale` | `30m` | When a project edit lock is considered abandoned |
 | `session_cookie_max_age` | `30d` | Browser `rq_session` cookie lifetime (independent of lock) |
 | `session_store_ttl` | `5w` | Delete idle XDG session store files |
 | `git_auto_commit` | `10m` | Periodic git auto-checkpoint interval |
-| `wal_checkpoint_interval_seconds` | `30` | Non-shared dirty-scene HTML flush interval (plain seconds) |
-| `wal_idle_flush_seconds` | `45` | Shared: flush after typing stops |
-| `wal_max_flush_seconds` | `180` | Shared: max flush while continuously dirty |
-| `lock_request_timeout_seconds` | `45` | Shared: idle auto-yield countdown |
-| `lock_sync_wait_seconds` | `90` | Shared: wait before sync-warning force |
-| `lock_heartbeat_disk_seconds` | `120` | Shared: min interval to rewrite `.rq.lock` on disk |
+| `wal_checkpoint_interval` | `30s` | Non-shared dirty-scene HTML flush interval |
+| `wal_idle_flush` | `45s` | Shared: flush after typing stops |
+| `wal_max_flush` | `3m` | Shared: max flush while continuously dirty |
+| `lock_request_timeout` | `45s` | Shared: idle auto-yield countdown |
+| `lock_sync_wait` | `90s` | Shared: wait before sync-warning force |
+| `lock_heartbeat_disk` | `2m` | Shared: min interval to rewrite `.rq.lock` on disk |
 
-Durations accept bare seconds or `m` / `h` / `d` / `w` / `1y` (365d max). You can also change these via **App Config** in the UI or `GET` / `PUT` `/api/config`.
+Durations accept bare seconds or `s` / `m` / `h` / `d` / `w` / `1y` (365d max) and are **round-tripped** to TOML in that suffixed form. Legacy `*_seconds` integer keys are still read, then rewritten as human keys on save. Change via **App Config** in the UI or `GET` / `PUT` `/api/config`. End-user prose: `/help/app_settings.html`.
 
 Projects are addressed by a **URL-encoded slug** of the title (e.g. `My Novel` → `My%20Novel`). By default the full tree lives under `projects_dir/<slug>/`. With a **custom path** (cloud folder), manuscript content lives at that path while `projects_dir/<slug>/` still holds `_wal/`, the path pointer, and local git — **XDG / `projects_dir` disk space is always required** on each machine that opens the project.
 

@@ -5,7 +5,9 @@ End-user HTML manual built with [Sphinx](https://www.sphinx-doc.org/) and
 (`docs/_build/`). In the container image the build is copied to
 `/app/static/help` and served at **`/help/`**.
 
-Developer and install docs stay outside this tree (`INSTALL.md`, `doc/devs/`).
+End-user install and app settings live in this tree (`install.rst`,
+`app_settings.rst`). From-source / contributor setup stays in repository
+`INSTALL.md` and `doc/devs/`.
 
 ## Local build
 

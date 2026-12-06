@@ -45,7 +45,7 @@ If the writer stops heartbeating (closed laptop, crashed tab), the lock
 becomes **stale** after the configured timeout (default on the order of
 thirty minutes). Another tab or machine can then take the lock without a
 full request dance. Exact timing comes from server / App Config — see
-``INSTALL.md``.
+:ref:`help_app_settings`.
 
 Closing cleanly
 ---------------

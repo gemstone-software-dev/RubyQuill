@@ -25,15 +25,23 @@ class UpdateConfigBody(BaseModel):
     session_cookie_max_age: Optional[DurationValue] = None
     session_store_ttl: Optional[DurationValue] = None
     git_auto_commit: Optional[DurationValue] = None
-    wal_checkpoint_interval_seconds: Optional[int] = Field(default=None, ge=5)
-    wal_idle_flush_seconds: Optional[int] = Field(default=None, ge=5)
-    wal_max_flush_seconds: Optional[int] = Field(default=None, ge=30)
-    lock_request_timeout_seconds: Optional[int] = Field(default=None, ge=10)
-    lock_sync_wait_seconds: Optional[int] = Field(default=None, ge=30)
-    lock_heartbeat_disk_seconds: Optional[int] = Field(default=None, ge=30)
-    # Legacy aliases (still accepted)
-    lock_stale_seconds: Optional[int] = Field(default=None, ge=60)
-    git_auto_commit_interval_seconds: Optional[int] = Field(default=None, ge=60)
+    wal_checkpoint_interval: Optional[DurationValue] = None
+    wal_idle_flush: Optional[DurationValue] = None
+    wal_max_flush: Optional[DurationValue] = None
+    lock_request_timeout: Optional[DurationValue] = None
+    lock_sync_wait: Optional[DurationValue] = None
+    lock_heartbeat_disk: Optional[DurationValue] = None
+    # Legacy aliases (still accepted; stored as human duration keys)
+    lock_stale_seconds: Optional[DurationValue] = None
+    git_auto_commit_interval_seconds: Optional[DurationValue] = None
+    session_cookie_max_age_seconds: Optional[DurationValue] = None
+    session_store_ttl_seconds: Optional[DurationValue] = None
+    wal_checkpoint_interval_seconds: Optional[DurationValue] = None
+    wal_idle_flush_seconds: Optional[DurationValue] = None
+    wal_max_flush_seconds: Optional[DurationValue] = None
+    lock_request_timeout_seconds: Optional[DurationValue] = None
+    lock_sync_wait_seconds: Optional[DurationValue] = None
+    lock_heartbeat_disk_seconds: Optional[DurationValue] = None
 
 
 @router.get("")

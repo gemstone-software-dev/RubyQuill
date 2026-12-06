@@ -14,6 +14,8 @@ export type HelpTopic =
   | "footnotes"
   | "story_bible"
   | "spellcheck"
+  | "app_settings"
+  | "install"
   | "settings"
   | "settings_general"
   | "settings_export"
@@ -40,6 +42,8 @@ const HELP_MAP: Record<HelpTopic, string> = {
   footnotes: "/help/editor.html#help-footnotes",
   story_bible: "/help/story_bible.html#help-story-bible",
   spellcheck: "/help/spellcheck.html#help-spellcheck",
+  app_settings: "/help/app_settings.html#help-app-settings",
+  install: "/help/install.html#help-install",
   settings: "/help/project_settings.html#help-settings",
   settings_general: "/help/project_settings.html#help-settings-general",
   settings_export: "/help/project_settings.html#help-settings-export",

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api } from "@/api/client";
 import type { AppConfig } from "@/api/types";
+import { HelpButton } from "@/components/HelpButton";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -32,19 +33,15 @@ export function AppConfigDialog({ open, onOpenChange }: Props) {
         projects_dir: config.projects_dir,
         user_name: config.user_name,
         machine_name: config.machine_name,
-        wal_checkpoint_interval_seconds: Number(
-          config.wal_checkpoint_interval_seconds ?? 30
+        wal_checkpoint_interval: String(
+          config.wal_checkpoint_interval ?? "30s"
         ),
-        wal_idle_flush_seconds: Number(config.wal_idle_flush_seconds ?? 45),
-        wal_max_flush_seconds: Number(config.wal_max_flush_seconds ?? 180),
-        lock_request_timeout_seconds: Number(
-          config.lock_request_timeout_seconds ?? 45
-        ),
-        lock_sync_wait_seconds: Number(config.lock_sync_wait_seconds ?? 90),
-        lock_heartbeat_disk_seconds: Number(
-          config.lock_heartbeat_disk_seconds ?? 120
-        ),
-        lock_stale: config.lock_stale,
+        wal_idle_flush: String(config.wal_idle_flush ?? "45s"),
+        wal_max_flush: String(config.wal_max_flush ?? "3m"),
+        lock_request_timeout: String(config.lock_request_timeout ?? "45s"),
+        lock_sync_wait: String(config.lock_sync_wait ?? "90s"),
+        lock_heartbeat_disk: String(config.lock_heartbeat_disk ?? "2m"),
+        lock_stale: config.lock_stale != null ? String(config.lock_stale) : undefined,
       });
       setConfig(res.config);
       onOpenChange(false);
@@ -58,28 +55,26 @@ export function AppConfigDialog({ open, onOpenChange }: Props) {
   const field = (
     key: keyof AppConfig,
     label: string,
-    type: "text" | "number" = "text"
+    hint?: string
   ) => (
     <label className="flex flex-col gap-1 text-sm">
       <span className="text-ink-700">{label}</span>
       <input
         className="rounded border border-ink-200 bg-paper px-2 py-1.5"
-        type={type}
+        type="text"
         value={String(config?.[key] ?? "")}
         onChange={(e) =>
           setConfig((c) =>
             c
               ? {
                   ...c,
-                  [key]:
-                    type === "number"
-                      ? Number(e.target.value)
-                      : e.target.value,
+                  [key]: e.target.value,
                 }
               : c
           )
         }
       />
+      {hint ? <span className="text-xs text-ink-500">{hint}</span> : null}
     </label>
   );
 
@@ -88,39 +83,46 @@ export function AppConfigDialog({ open, onOpenChange }: Props) {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[min(32rem,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg border border-ink-200 bg-paper shadow-lg">
-          <Dialog.Title className="border-b border-ink-200 px-4 py-3 text-base font-semibold text-ink-800">
-            App Config
-          </Dialog.Title>
+          <div className="flex items-center justify-between border-b border-ink-200 px-4 py-3">
+            <Dialog.Title className="text-base font-semibold text-ink-800">
+              App Config
+            </Dialog.Title>
+            <HelpButton topic="app_settings" title="Help: App settings" />
+          </div>
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
             {config ? (
               <>
                 {field("user_name", "User name")}
                 {field("machine_name", "Machine name")}
-                {field("projects_dir", "Projects directory")}
                 {field(
-                  "wal_checkpoint_interval_seconds",
-                  "WAL flush (non-shared, seconds)",
-                  "number"
+                  "projects_dir",
+                  "Default project dir",
+                  "Where new projects are stored unless you choose a custom path"
                 )}
                 {field(
-                  "wal_idle_flush_seconds",
-                  "Shared idle flush (seconds)",
-                  "number"
+                  "wal_checkpoint_interval",
+                  "WAL flush (non-shared)",
+                  "e.g. 30s — durations: 45s, 3m, 12h, 7d"
                 )}
                 {field(
-                  "wal_max_flush_seconds",
-                  "Shared max flush (seconds)",
-                  "number"
+                  "wal_idle_flush",
+                  "Shared idle flush",
+                  "e.g. 45s"
                 )}
                 {field(
-                  "lock_request_timeout_seconds",
-                  "Lock request timeout (seconds)",
-                  "number"
+                  "wal_max_flush",
+                  "Shared max flush",
+                  "e.g. 3m"
                 )}
                 {field(
-                  "lock_sync_wait_seconds",
-                  "Lock sync wait (seconds)",
-                  "number"
+                  "lock_request_timeout",
+                  "Lock request timeout",
+                  "e.g. 45s"
+                )}
+                {field(
+                  "lock_sync_wait",
+                  "Lock sync wait",
+                  "e.g. 90s"
                 )}
               </>
             ) : (

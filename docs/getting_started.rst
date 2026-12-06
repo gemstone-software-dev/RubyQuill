@@ -3,8 +3,8 @@
 Getting started
 ===============
 
-This page assumes RubyQuill is already running (local backend + frontend, or
-the container image). Setup details live in the repository ``INSTALL.md``.
+This page assumes RubyQuill is already running. To install the prebuilt
+container (recommended) or mount a cloud folder, see :ref:`help_install`.
 
 Home screen
 -----------
@@ -18,10 +18,10 @@ When you open the app you land on the **home** screen:
   in a cloud-synced directory (typical second-computer setup), or
 * Restore a backup archive (see :ref:`help_backup`).
 
-Use **App Config** to set your **user name**, **machine name**, projects
-directory, and related intervals. Use the theme control to choose **System**,
-**Light**, or **Dark** chrome. On dark chrome you can also pick a light
-(cream) or dark editor page.
+Use **App Config** to set your **user name**, **machine name**, **default
+project dir**, and related intervals (:ref:`help_app_settings`). Use the
+theme control to choose **System**, **Light**, or **Dark** chrome. On dark
+chrome you can also pick a light (cream) or dark editor page.
 
 Projects can live in a cloud-synced folder so you can move between computers
 or hand off to a collaborator. Turn on **Shared** only for those projects
