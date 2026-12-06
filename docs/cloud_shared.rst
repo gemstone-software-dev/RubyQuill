@@ -74,7 +74,8 @@ Setup on a second computer
 
 1. Install and run RubyQuill on that machine (:ref:`help_install`). In a
    container, mount the same cloud host folder (for example
-   ``-v '/mnt/dropbox:/shared'``) so the path is visible inside the app.
+   ``-v "$HOME/DropBox/RubyQuill:/shared:Z"``) so the path is visible
+   inside the app.
 2. Set **User name** / **Machine name** in App Config (use a distinct machine
    name).
 3. On the home screen, choose **Link existing folder** and enter the path to

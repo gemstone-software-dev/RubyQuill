@@ -73,7 +73,7 @@ Container images: `ghcr.io/gemstone-software-dev/rubyquill:0.5.0` and `:latest`
 ## Requirements
 
 - **Source run:** Python 3.12+, Node 20.19+ or 22.12+
-- **Container:** [docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html) (prebuilt GHCR + optional `-v '/mnt/dropbox:/shared'`); from-source [INSTALL.md](./INSTALL.md)
+- **Container:** [docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html) (prebuilt GHCR + optional `-v "$HOME/DropBox/RubyQuill:/shared:Z"`); from-source [INSTALL.md](./INSTALL.md)
 - Default data: `$XDG_DATA_HOME/RubyQuill`  
   Config: `$XDG_CONFIG_HOME/RubyQuill/config.toml`
 

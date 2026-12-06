@@ -1,6 +1,6 @@
 # Install & Quick Start (developers)
 
-**End users:** prefer the prebuilt container — see **[docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html)** (Sphinx sources: [`docs/install.rst`](./docs/install.rst)), including the Dropbox/cloud volume example (`-v '/mnt/dropbox:/shared'`). App-wide settings: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html). Once the app is running, the same manual is also at `/help/`.
+**End users:** prefer the prebuilt container — see **[docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html)** (Sphinx sources: [`docs/install.rst`](./docs/install.rst)), including the Dropbox/cloud volume example (`-v "$HOME/DropBox/RubyQuill:/shared:Z"`). App-wide settings: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html). Once the app is running, the same manual is also at `/help/`.
 
 This file is the **from-source / contributor** guide: local venv, Vite, tests, and building the image yourself.
 
@@ -18,7 +18,7 @@ Optional:
 
 - **Git** (CLI) — not required to run RubyQuill; checkpoints use embedded [Dulwich](https://www.dulwich.io/). Install only if you want to inspect project repos from a shell.
 - **Cloud / shared folders** — create or link a project with a custom path, then enable **Shared** in Project Settings → General for multi-machine or multi-collaborator *handoff* (still one writer at a time; history syncs via `_meta/rq-git.bundle`). Each machine still needs local space under `projects_dir` for `_wal/` and git. User manual: [Cloud drives and shared projects](https://docs.rubyquill.org/cloud_shared.html).
-- **Podman** (or Docker) — single-container deploy via [`Containerfile`](./Containerfile)
+- **Docker** (or Podman) — single-container deploy via [`Containerfile`](./Containerfile)
 
 HTML manuscript export and EPUB 3 compile are built into the backend (no Pandoc, no EbookLib). DOCX comes later. CI validates fixture EPUBs with EPUBCheck (BSD-3-Clause; not a runtime dependency).
 
@@ -167,13 +167,15 @@ CORS already allows `localhost` / `127.0.0.1` on ports **5173** and **4173**. LA
 
 ---
 
-## 2b. Podman / container (optional)
+## 2b. Docker / container (optional)
 
-Multi-stage build: `node:26-slim` compiles the frontend; a Sphinx stage builds the user manual; `python:3.14-slim` runs uvicorn + Dulwich and serves the SPA (and manual) on port **8000**.
+Multi-stage build: `node:26-slim` compiles the frontend; a Sphinx stage builds the user manual; `python:3.14-slim` runs uvicorn + Dulwich and serves the SPA (and manual) on port **8000**. Examples use **Docker**; **Podman** is fine — substitute `podman` for `docker`. Prefer `-p 127.0.0.1:8000:8000` (localhost only). Volume `:Z` is for SELinux hosts.
 
 ```bash
-podman build -t rubyquill -f Containerfile .
-podman run --rm -p 8000:8000 -v rubyquill-data:/data rubyquill
+docker build -t rubyquill -f Containerfile .
+docker run --rm -p 127.0.0.1:8000:8000 \
+  -v rubyquill-data:/data:Z \
+  rubyquill
 ```
 
 - App: http://127.0.0.1:8000  
@@ -184,15 +186,13 @@ podman run --rm -p 8000:8000 -v rubyquill-data:/data rubyquill
 Mount a host cloud folder when testing Shared / custom paths (example Dropbox):
 
 ```bash
-podman run --rm -p 8000:8000 \
-  -v rubyquill-data:/data \
-  -v '/mnt/dropbox:/shared' \
+docker run --rm -p 127.0.0.1:8000:8000 \
+  -v rubyquill-data:/data:Z \
+  -v "$HOME/DropBox/RubyQuill:/shared:Z" \
   rubyquill
 ```
 
 Local manual builds (separate docs venv, not the backend): see [`docs/README.md`](./docs/README.md).
-
-Docker works the same with `docker build` / `docker run` if you prefer.
 
 ### Prebuilt images (GHCR)
 
@@ -205,14 +205,16 @@ Docker works the same with `docker build` / `docker run` if you prefer.
 | `latest` + `VERSION` | GitHub **release** (same version tagging) |
 
 ```bash
-podman pull ghcr.io/gemstone-software-dev/rubyquill:latest
-podman run --rm -p 8000:8000 \
-  -v rubyquill-data:/data \
-  -v '/mnt/dropbox:/shared' \
+docker pull ghcr.io/gemstone-software-dev/rubyquill:latest
+docker run --rm -p 127.0.0.1:8000:8000 \
+  -v rubyquill-data:/data:Z \
+  -v "$HOME/DropBox/RubyQuill:/shared:Z" \
   ghcr.io/gemstone-software-dev/rubyquill:latest
 ```
 
 Omit the `/shared` mount if you are not using a host cloud folder. Custom project paths inside the container should then use `/shared/…`.
+
+**Here Be Dragons — LAN bind:** `-p 8000:8000` (no `127.0.0.1`) exposes the app on the local network with no auth in front of your manuscripts. **If you don't know why this is dangerous to your manuscript, just don't.** See [docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html).
 
 - **Edge:** Actions → **Container edge** → Run workflow  
 - **Release:** create a GitHub Release (check *Set as a pre-release* for `devel`); the **Container release** workflow publishes automatically  

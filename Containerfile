@@ -1,6 +1,6 @@
-# RubyQuill — multi-stage image (Podman / Docker)
-# Build:  podman build -t rubyquill -f Containerfile .
-# Run:    podman run --rm -p 8000:8000 -v rubyquill-data:/data rubyquill
+# RubyQuill — multi-stage image (Docker; Podman works the same)
+# Build:  docker build -t rubyquill -f Containerfile .
+# Run:    docker run --rm -p 127.0.0.1:8000:8000 -v rubyquill-data:/data:Z rubyquill
 
 FROM node:26-slim AS frontend
 WORKDIR /src/frontend

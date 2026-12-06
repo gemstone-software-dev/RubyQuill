@@ -7,6 +7,9 @@ This page is for running RubyQuill as a writer. For building from source,
 contributing, or local Vite/uvicorn development, see ``INSTALL.md`` in the
 repository (developer guide).
 
+Examples below use **Docker**. **Podman** works the same way — substitute
+``podman`` for ``docker`` if that is what you use.
+
 Recommended: prebuilt container
 -------------------------------
 
@@ -20,13 +23,15 @@ devel    Pre-release
 edge     Manual container-edge workflow
 =======  ========================================================
 
-Pull and run (Podman or Docker):
+Bind the published port to **localhost only**
+(``-p 127.0.0.1:8000:8000``). Volume ``:Z`` labels are for SELinux hosts
+(harmless elsewhere).
 
 .. code-block:: bash
 
-   podman pull ghcr.io/gemstone-software-dev/rubyquill:latest
-   podman run --rm -p 8000:8000 \
-     -v rubyquill-data:/data \
+   docker pull ghcr.io/gemstone-software-dev/rubyquill:latest
+   docker run --rm -p 127.0.0.1:8000:8000 \
+     -v rubyquill-data:/data:Z \
      ghcr.io/gemstone-software-dev/rubyquill:latest
 
 * App: http://127.0.0.1:8000
@@ -38,14 +43,14 @@ Cloud / Dropbox folder (optional)
 ---------------------------------
 
 Manuscripts on a cloud-synced host folder need a **second** volume so that
-path is visible inside the container. Example mounting a host Dropbox tree
-at ``/shared``:
+path is visible inside the container. Example mounting a Dropbox tree at
+``/shared``:
 
 .. code-block:: bash
 
-   podman run --rm -p 8000:8000 \
-     -v rubyquill-data:/data \
-     -v '/mnt/dropbox:/shared' \
+   docker run --rm -p 127.0.0.1:8000:8000 \
+     -v rubyquill-data:/data:Z \
+     -v "$HOME/DropBox/RubyQuill:/shared:Z" \
      ghcr.io/gemstone-software-dev/rubyquill:latest
 
 Then create or **Link** a project with a custom path under ``/shared/…``
@@ -55,6 +60,8 @@ protection and revision history stay under the default projects directory
 even when the manuscript lives on ``/shared``. Full walkthrough:
 :ref:`help_cloud_shared`.
 
+Omit the ``/shared`` mount if you are not using a host cloud folder.
+
 After first launch
 ------------------
 
@@ -63,6 +70,27 @@ After first launch
 2. Create a project, or link an existing folder on a cloud volume.
 3. See :ref:`help_getting_started` for the home screen and IDE layout.
 
+Opening to the local network
+----------------------------
+
+.. warning::
+
+   **Here Be Dragons.** Publishing the port on all interfaces
+   (``-p 8000:8000``) exposes RubyQuill to every machine that can reach
+   yours on the LAN. There is no authentication wall in front of your
+   manuscripts. **If you don't know why this is dangerous to your
+   manuscript, just don't.**
+
+Prefer the localhost bind above unless you deliberately understand the
+risk. The hazardous form looks like:
+
+.. code-block:: bash
+
+   docker run --rm -p 8000:8000 \
+     -v rubyquill-data:/data:Z \
+     -v "$HOME/DropBox/RubyQuill:/shared:Z" \
+     ghcr.io/gemstone-software-dev/rubyquill:latest
+
 Building the image yourself (optional)
 --------------------------------------
 
@@ -70,7 +98,9 @@ If you prefer to build locally instead of pulling from GHCR:
 
 .. code-block:: bash
 
-   podman build -t rubyquill -f Containerfile .
-   podman run --rm -p 8000:8000 -v rubyquill-data:/data rubyquill
+   docker build -t rubyquill -f Containerfile .
+   docker run --rm -p 127.0.0.1:8000:8000 \
+     -v rubyquill-data:/data:Z \
+     rubyquill
 
 From-source and contributor setup remains in repository ``INSTALL.md``.

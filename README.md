@@ -21,16 +21,19 @@ export (HTML site zip and EPUB 3).
 (sources: [`docs/install.rst`](./docs/install.rst)).
 
 ```bash
-podman pull ghcr.io/gemstone-software-dev/rubyquill:latest
-podman run --rm -p 8000:8000 \
-  -v rubyquill-data:/data \
-  -v '/mnt/dropbox:/shared' \
+docker pull ghcr.io/gemstone-software-dev/rubyquill:latest
+docker run --rm -p 127.0.0.1:8000:8000 \
+  -v rubyquill-data:/data:Z \
+  -v "$HOME/DropBox/RubyQuill:/shared:Z" \
   ghcr.io/gemstone-software-dev/rubyquill:latest
 ```
 
-Omit the `/shared` mount if you are not using a host cloud folder. App:
-http://127.0.0.1:8000 — once running, the same manual is also at
-http://127.0.0.1:8000/help/
+(Podman works the same — use `podman` instead of `docker`.) Omit the
+`/shared` mount if you are not using a host cloud folder. Prefer
+`-p 127.0.0.1:8000:8000` (localhost only); see
+[docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html)
+before binding `-p 8000:8000` to the LAN. App: http://127.0.0.1:8000 —
+once running, the same manual is also at http://127.0.0.1:8000/help/
 
 **From source / developers:** full prerequisites, Vite/uvicorn, tests, and
 troubleshooting in **[`INSTALL.md`](./INSTALL.md)**.
