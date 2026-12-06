@@ -16,8 +16,9 @@ export (HTML site zip and EPUB 3).
 
 ## Quick start
 
-**Writers (recommended):** pull the prebuilt image — details in the in-app
-manual at **`/help/install.html`** (sources: [`docs/install.rst`](./docs/install.rst)).
+**Writers (recommended):** pull the prebuilt image — details at
+**[docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html)**
+(sources: [`docs/install.rst`](./docs/install.rst)).
 
 ```bash
 podman pull ghcr.io/gemstone-software-dev/rubyquill:latest
@@ -28,7 +29,8 @@ podman run --rm -p 8000:8000 \
 ```
 
 Omit the `/shared` mount if you are not using a host cloud folder. App:
-http://127.0.0.1:8000 — manual: http://127.0.0.1:8000/help/
+http://127.0.0.1:8000 — once running, the same manual is also at
+http://127.0.0.1:8000/help/
 
 **From source / developers:** full prerequisites, Vite/uvicorn, tests, and
 troubleshooting in **[`INSTALL.md`](./INSTALL.md)**.
@@ -55,7 +57,7 @@ cd backend && source .venv/bin/activate && pytest -q
 
 ## Docs
 
-- **User manual** (Sphinx + Furo): sources in [`docs/`](./docs/); build with `make html` there (see [`docs/README.md`](./docs/README.md)). Container images serve the built HTML at **`/help/`** (install + app settings included).
+- **User manual** — public: [docs.rubyquill.org](https://docs.rubyquill.org); sources in [`docs/`](./docs/) (see [`docs/README.md`](./docs/README.md)). Running instances also serve it at **`/help/`**.
 - [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) — public release notes (current: **0.5.1**)
 - [`INSTALL.md`](./INSTALL.md) — from-source / contributor install and troubleshooting
 - [`doc/devs/ARCHITECTURE.md`](./doc/devs/ARCHITECTURE.md) — design, pipelines, milestones

@@ -13,7 +13,7 @@ want a Scrivener-like binder workflow with plain HTML on disk, crash-safe
 editing, and compile to a static HTML book site and/or EPUB 3.
 
 Container images: `ghcr.io/gemstone-software-dev/rubyquill:0.5.0` and `:latest`  
-(end users: in-app `/help/install.html`; from-source: [INSTALL.md](./INSTALL.md)).
+(end users: [docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html); from-source: [INSTALL.md](./INSTALL.md)).
 
 ---
 
@@ -65,7 +65,7 @@ Container images: `ghcr.io/gemstone-software-dev/rubyquill:0.5.0` and `:latest`
 
 ### Backup, docs, and packaging
 - Project backup / restore as `.zip` (legacy `.rquill` still accepted)
-- Sphinx user manual served at `/help/` (F1 and in-app Help)
+- Sphinx user manual at [docs.rubyquill.org](https://docs.rubyquill.org); also served at `/help/` (F1 and in-app Help)
 - Multi-stage container image; optional custom / cloud-synced project paths
 
 ---
@@ -73,7 +73,7 @@ Container images: `ghcr.io/gemstone-software-dev/rubyquill:0.5.0` and `:latest`
 ## Requirements
 
 - **Source run:** Python 3.12+, Node 20.19+ or 22.12+
-- **Container:** `/help/install.html` (prebuilt GHCR + optional `-v '/mnt/dropbox:/shared'`); from-source [INSTALL.md](./INSTALL.md)
+- **Container:** [docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html) (prebuilt GHCR + optional `-v '/mnt/dropbox:/shared'`); from-source [INSTALL.md](./INSTALL.md)
 - Default data: `$XDG_DATA_HOME/RubyQuill`  
   Config: `$XDG_CONFIG_HOME/RubyQuill/config.toml`
 

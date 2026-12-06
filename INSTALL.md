@@ -1,6 +1,6 @@
 # Install & Quick Start (developers)
 
-**End users:** prefer the prebuilt container and in-app manual — see **`/help/install.html`** (Sphinx sources: [`docs/install.rst`](./docs/install.rst)), including the Dropbox/cloud volume example (`-v '/mnt/dropbox:/shared'`). App-wide settings: **`/help/app_settings.html`**.
+**End users:** prefer the prebuilt container — see **[docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html)** (Sphinx sources: [`docs/install.rst`](./docs/install.rst)), including the Dropbox/cloud volume example (`-v '/mnt/dropbox:/shared'`). App-wide settings: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html). Once the app is running, the same manual is also at `/help/`.
 
 This file is the **from-source / contributor** guide: local venv, Vite, tests, and building the image yourself.
 
@@ -17,7 +17,7 @@ RubyQuill is a local story IDE: a Python FastAPI backend owns the filesystem, an
 Optional:
 
 - **Git** (CLI) — not required to run RubyQuill; checkpoints use embedded [Dulwich](https://www.dulwich.io/). Install only if you want to inspect project repos from a shell.
-- **Cloud / shared folders** — create or link a project with a custom path, then enable **Shared** in Project Settings → General for multi-machine or multi-collaborator *handoff* (still one writer at a time; history syncs via `_meta/rq-git.bundle`). Each machine still needs local space under `projects_dir` for `_wal/` and git. User manual: `/help/` → *Cloud drives and shared projects*.
+- **Cloud / shared folders** — create or link a project with a custom path, then enable **Shared** in Project Settings → General for multi-machine or multi-collaborator *handoff* (still one writer at a time; history syncs via `_meta/rq-git.bundle`). Each machine still needs local space under `projects_dir` for `_wal/` and git. User manual: [Cloud drives and shared projects](https://docs.rubyquill.org/cloud_shared.html).
 - **Podman** (or Docker) — single-container deploy via [`Containerfile`](./Containerfile)
 
 HTML manuscript export and EPUB 3 compile are built into the backend (no Pandoc, no EbookLib). DOCX comes later. CI validates fixture EPUBs with EPUBCheck (BSD-3-Clause; not a runtime dependency).
@@ -196,7 +196,7 @@ Docker works the same with `docker build` / `docker run` if you prefer.
 
 ### Prebuilt images (GHCR)
 
-**Writers:** start here (also documented in `/help/install.html`). Images are published to `ghcr.io/gemstone-software-dev/rubyquill`:
+**Writers:** start here (also [docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html)). Images are published to `ghcr.io/gemstone-software-dev/rubyquill`:
 
 | Tag | When |
 |-----|------|
@@ -267,7 +267,7 @@ projects_dir = "/home/you/.local/share/RubyQuill"
 | `lock_sync_wait` | `90s` | Shared: wait before sync-warning force |
 | `lock_heartbeat_disk` | `2m` | Shared: min interval to rewrite `.rq.lock` on disk |
 
-Durations accept bare seconds or `s` / `m` / `h` / `d` / `w` / `1y` (365d max) and are **round-tripped** to TOML in that suffixed form. Legacy `*_seconds` integer keys are still read, then rewritten as human keys on save. Change via **App Config** in the UI or `GET` / `PUT` `/api/config`. End-user prose: `/help/app_settings.html`.
+Durations accept bare seconds or `s` / `m` / `h` / `d` / `w` / `1y` (365d max) and are **round-tripped** to TOML in that suffixed form. Legacy `*_seconds` integer keys are still read, then rewritten as human keys on save. Change via **App Config** in the UI or `GET` / `PUT` `/api/config`. End-user prose: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html).
 
 Projects are addressed by a **URL-encoded slug** of the title (e.g. `My Novel` → `My%20Novel`). By default the full tree lives under `projects_dir/<slug>/`. With a **custom path** (cloud folder), manuscript content lives at that path while `projects_dir/<slug>/` still holds `_wal/`, the path pointer, and local git — **XDG / `projects_dir` disk space is always required** on each machine that opens the project.
 
@@ -285,9 +285,9 @@ Projects are addressed by a **URL-encoded slug** of the title (e.g. `My Novel` �
 5. Edit in the TipTap canvas — steps stream to the local WAL; checkpoints write HTML on an interval (or on save / scene switch). Shared projects use a slower idle/max flush so cloud sync is not flooded.
 6. Open the **Story Bible** inspector tab to add Characters / Locations / Lore. Names and aliases highlight in the editor (hover for a summary). Right-click the editor for spellcheck suggestions, **Add to Dictionary**, or **Create Lore Card from Selection**.
 7. Closing cleanly (or waiting for the git interval) creates auto-checkpoint commits in that project’s git store.
-8. **Compile** (Project ribbon) builds an HTML site zip and/or EPUB 3 ebook. Export metadata and cover live under Project Settings → Export; details in the in-app manual at `/help/` → *Compile and export*.
+8. **Compile** (Project ribbon) builds an HTML site zip and/or EPUB 3 ebook. Export metadata and cover live under Project Settings → Export; details: [Compile and export](https://docs.rubyquill.org/compile_export.html).
 
-Session locking: the first tab that opens a project holds `.rq.lock`. A second tab opens **read-only** until you force-acquire (non-shared) or **Request Edit Lock** (Shared), or the lock goes stale. Shared handoff is still one writer at a time — see `/help/` → *Cloud drives and shared projects*.
+Session locking: the first tab that opens a project holds `.rq.lock`. A second tab opens **read-only** until you force-acquire (non-shared) or **Request Edit Lock** (Shared), or the lock goes stale. Shared handoff is still one writer at a time — see [Cloud drives and shared projects](https://docs.rubyquill.org/cloud_shared.html).
 
 ---
 
@@ -323,7 +323,7 @@ Archives must contain `rq.project_config.json`. New backups carry a `RubyQuill-b
 ## Related docs
 
 - [`README.md`](./README.md) — overview and quick start  
-- [`docs/`](./docs/) — user manual (Sphinx); served at `/help/` in the container  
+- [`docs/`](./docs/) — user manual (Sphinx); public at [docs.rubyquill.org](https://docs.rubyquill.org); also served at `/help/` in the container
 - [`doc/devs/ARCHITECTURE.md`](./doc/devs/ARCHITECTURE.md) — design, pipelines, milestones  
 - [`doc/devs/SPEC.md`](./doc/devs/SPEC.md) — on-disk layout and file formats  
 - [`doc/devs/API.md`](./doc/devs/API.md) — HTTP & WebSocket routes  

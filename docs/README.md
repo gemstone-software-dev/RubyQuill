@@ -6,8 +6,9 @@ End-user HTML manual built with [Sphinx](https://www.sphinx-doc.org/) and
 `/app/static/help` and served at **`/help/`**.
 
 End-user install and app settings live in this tree (`install.rst`,
-`app_settings.rst`). From-source / contributor setup stays in repository
-`INSTALL.md` and `doc/devs/`.
+`app_settings.rst`). Public site: [docs.rubyquill.org](https://docs.rubyquill.org).
+From-source / contributor setup stays in repository `INSTALL.md` and
+`doc/devs/`.
 
 ## Local build
 
