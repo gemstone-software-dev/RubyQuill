@@ -9,7 +9,7 @@ and manuscript export. This is the first public release aimed at authors who
 want a Scrivener-like binder workflow with plain HTML on disk, crash-safe
 editing, and compile to a static HTML book site and/or EPUB 3.
 
-Container images: `ghcr.io/cdbunch72/rubyquill:0.5.0` and `:latest`  
+Container images: `ghcr.io/gemstone-software-dev/rubyquill:0.5.0` and `:latest`  
 (see [INSTALL.md](./INSTALL.md)).
 
 ---

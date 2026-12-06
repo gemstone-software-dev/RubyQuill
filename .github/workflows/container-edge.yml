@@ -8,7 +8,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE: ghcr.io/cdbunch72/rubyquill
+  IMAGE: ghcr.io/gemstone-software-dev/rubyquill
 
 jobs:
   build-push:

@@ -183,7 +183,7 @@ Docker works the same with `docker build` / `docker run` if you prefer.
 
 ### Prebuilt images (GHCR)
 
-Images are published to `ghcr.io/cdbunch72/rubyquill`:
+Images are published to `ghcr.io/gemstone-software-dev/rubyquill`:
 
 | Tag | When |
 |-----|------|
@@ -192,8 +192,8 @@ Images are published to `ghcr.io/cdbunch72/rubyquill`:
 | `latest` + `VERSION` | GitHub **release** (same version tagging) |
 
 ```bash
-podman pull ghcr.io/cdbunch72/rubyquill:latest
-podman run --rm -p 8000:8000 -v rubyquill-data:/data ghcr.io/cdbunch72/rubyquill:latest
+podman pull ghcr.io/gemstone-software-dev/rubyquill:latest
+podman run --rm -p 8000:8000 -v rubyquill-data:/data ghcr.io/gemstone-software-dev/rubyquill:latest
 ```
 
 - **Edge:** Actions → **Container edge** → Run workflow  
