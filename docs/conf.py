@@ -17,6 +17,7 @@ html_theme = "furo"
 html_title = "RubyQuill Manual"
 html_short_title = "RubyQuill"
 html_logo = "_static/RubyQuill_still_life.jpg"
+html_show_sourcelink = False
 html_favicon = None
 html_static_path = ["_static"]
 html_css_files = ["custom.css"]
@@ -29,6 +30,7 @@ html_theme_options = {
     "light_css_variables": {
         "color-brand-primary": "#b42318",
         "color-brand-content": "#b42318",
+        "color-background-primary": "#faf8f5",
         "color-highlight-on-target": "transparent",
         "color-sidebar-background": "#c62828",
         "color-sidebar-background-border": "#a61f1f",
