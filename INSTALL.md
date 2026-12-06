@@ -1,6 +1,6 @@
 # Install & Quick Start (developers)
 
-**End users:** prefer the prebuilt container — see **[docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html)** (Sphinx sources: [`docs/install.rst`](./docs/install.rst)), including the Dropbox/cloud volume example (`-v "$HOME/DropBox/RubyQuill:/shared:Z"`). App-wide settings: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html). Once the app is running, the same manual is also at `/help/`.
+**End users:** prefer the prebuilt container — see **[docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html)** (Sphinx sources: [`docs/install.rst`](./docs/install.rst)), including the Dropbox/cloud volume example (`-v "$HOME/Dropbox/RubyQuill:/shared:Z"`). App-wide settings: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html). Once the app is running, the same manual is also at `/help/`.
 
 This file is the **from-source / contributor** guide: local venv, Vite, tests, and building the image yourself.
 
@@ -188,7 +188,7 @@ Mount a host cloud folder when testing Shared / custom paths (example Dropbox):
 ```bash
 docker run --rm -p 127.0.0.1:8000:8000 \
   -v rubyquill-data:/data:Z \
-  -v "$HOME/DropBox/RubyQuill:/shared:Z" \
+  -v "$HOME/Dropbox/RubyQuill:/shared:Z" \
   rubyquill
 ```
 
@@ -208,7 +208,7 @@ Local manual builds (separate docs venv, not the backend): see [`docs/README.md`
 docker pull ghcr.io/gemstone-software-dev/rubyquill:latest
 docker run --rm -p 127.0.0.1:8000:8000 \
   -v rubyquill-data:/data:Z \
-  -v "$HOME/DropBox/RubyQuill:/shared:Z" \
+  -v "$HOME/Dropbox/RubyQuill:/shared:Z" \
   ghcr.io/gemstone-software-dev/rubyquill:latest
 ```
 
