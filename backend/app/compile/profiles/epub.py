@@ -529,11 +529,12 @@ def render_epub(
         add_xhtml(file_id, fname, content)
 
     # CSS + fonts + remaining images to manifest
+    # IDs must include path dirs: core families share names like 400-normal-5.woff2.
     manifest.append(("css-book", "css/book.css", "text/css"))
     for font_path in sorted(fonts_dir.rglob("*")):
         if font_path.is_file():
             rel = font_path.relative_to(epub_root).as_posix()
-            fid = "font-" + re.sub(r"[^a-zA-Z0-9_-]", "-", font_path.name)
+            fid = "font-" + re.sub(r"[^a-zA-Z0-9_-]", "-", rel)
             manifest.append((fid, rel, _media_type(font_path)))
     for img_path in sorted(images_dir.rglob("*")):
         if not img_path.is_file():
@@ -541,7 +542,7 @@ def render_epub(
         rel = img_path.relative_to(epub_root).as_posix()
         if any(m[1] == rel for m in manifest):
             continue
-        fid = "img-" + re.sub(r"[^a-zA-Z0-9_-]", "-", img_path.name)
+        fid = "img-" + re.sub(r"[^a-zA-Z0-9_-]", "-", rel)
         manifest.append((fid, rel, _media_type(img_path)))
 
     # Dedupe spine (nav may have been added twice via broken logic) — rebuild cleanly
