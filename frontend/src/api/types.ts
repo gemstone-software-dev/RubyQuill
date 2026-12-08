@@ -400,3 +400,29 @@ export type SpellcheckMiss = {
 export type SpellcheckResult = {
   misspelled: SpellcheckMiss[];
 };
+
+export type AnnotationAnchor = {
+  from: number;
+  to: number;
+  quote: string;
+  prefix: string;
+  suffix: string;
+};
+
+export type Annotation = {
+  version: number;
+  id: string;
+  review_id: string | null;
+  scene_id: string;
+  kind: string;
+  author_id: string;
+  author_display: string;
+  created_at: string;
+  updated_at: string;
+  body: string;
+  resolved: boolean;
+  resolved_at: string | null;
+  resolved_by: string | null;
+  parent_id: string | null;
+  anchor: AnnotationAnchor;
+};

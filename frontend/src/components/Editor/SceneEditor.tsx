@@ -33,11 +33,12 @@ import {
 } from "@/lib/footnotes";
 import { SceneBreak } from "./extensions/sceneBreak";
 import { footnoteExtensions } from "./extensions/footnote";
-import { Comment } from "./extensions/comment";
+import { AnnotationHighlight } from "./extensions/annotationHighlight";
 import {
   LoreHighlight,
   refreshLoreHighlight,
 } from "./extensions/loreHighlight";
+import { loadSceneAnnotations } from "@/lib/annotations";
 import {
   RevisionDiff,
   setRevisionDiff,
@@ -90,6 +91,7 @@ type Props = {
   editable: boolean;
   loreCards?: LoreCard[];
   projectSlug?: string;
+  sceneId?: string;
   customStyles?: CustomStyles;
   projectFonts?: ProjectFont[];
   emojiFontColor?: string;
@@ -116,6 +118,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
     editable,
     loreCards = [],
     projectSlug,
+    sceneId,
     customStyles,
     projectFonts = [],
     emojiFontColor,
@@ -192,7 +195,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
         placeholder: "Begin the scene…",
       }),
       SceneBreak,
-      Comment,
+      AnnotationHighlight,
       LoreHighlight,
       RevisionDiff,
       ParagraphStyle,
@@ -331,6 +334,13 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
   }, [editor, loreCards]);
 
   useEffect(() => {
+    if (!editor || !projectSlug || !sceneId) return;
+    void loadSceneAnnotations(editor, projectSlug, sceneId).catch(
+      console.error
+    );
+  }, [editor, projectSlug, sceneId]);
+
+  useEffect(() => {
     if (!editor) return;
     if (!compareBaseHtml) {
       clearRevisionDiff(editor);
@@ -388,6 +398,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
       editor={editor}
       editable={editable}
       projectSlug={projectSlug}
+      sceneId={sceneId}
       onLoreCreated={onLoreCreated}
       onInsertImage={() => setPickerOpen(true)}
     >
@@ -401,6 +412,8 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
             editable={editable}
             styles={styles}
             fileActions={fileActions}
+            projectSlug={projectSlug}
+            sceneId={sceneId}
             onManageStyles={() => onManageStyles?.()}
             onInsertImage={() => setPickerOpen(true)}
           />

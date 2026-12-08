@@ -5,6 +5,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
+import { getAnnotationHighlights } from "./extensions/annotationHighlight";
 
 type Props = {
   editor: Editor;
@@ -22,13 +23,18 @@ export function CommentHoverOverlay({ editor }: Props) {
     const root = editor.view.dom;
     const onMove = (e: MouseEvent) => {
       const el = (e.target as HTMLElement | null)?.closest?.(
-        "mark.rq-comment, mark[data-rq-comment]"
+        "[data-annotation-id], mark.rq-comment, .rq-comment"
       ) as HTMLElement | null;
       if (!el) {
         setAnchor(null);
         return;
       }
-      const note = (el.getAttribute("data-rq-comment") || "").trim();
+      const id = el.getAttribute("data-annotation-id");
+      let note = (el.getAttribute("title") || "").trim();
+      if (id) {
+        const hit = getAnnotationHighlights(editor).find((a) => a.id === id);
+        if (hit?.body) note = hit.body;
+      }
       if (!note) {
         setAnchor(null);
         return;

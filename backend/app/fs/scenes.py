@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from app.config import Settings, get_settings
+from app.fs import annotations as ann_fs
 from app.fs.atomic import atomic_write_text, pretty_print_scene_html
 from app.fs.gitops import auto_commit
 from app.fs.metrics import compute_metrics
@@ -53,6 +54,31 @@ class SceneService:
         title, body = _split_scene(raw, scene_id)
         meta = _read_json(meta_path)
         title = meta.get("title", title)
+
+        # Migrate legacy <mark data-rq-comment> into _annotations/ once.
+        if "data-rq-comment" in body:
+            cleaned_body, _created = ann_fs.migrate_marks_from_html(
+                project_slug,
+                scene_id,
+                body,
+                settings=self.settings,
+            )
+            if cleaned_body != body:
+                body = cleaned_body
+                meta_name = meta_path.name
+                formatted = pretty_print_scene_html(
+                    scene_id=scene_id,
+                    title=title,
+                    meta_filename=meta_name,
+                    body_html=body,
+                )
+                atomic_write_text(html_path, formatted)
+                raw = formatted
+                meta["updated_at"] = _now_iso()
+                atomic_write_text(
+                    meta_path,
+                    json.dumps(meta, indent=2, ensure_ascii=False) + "\n",
+                )
 
         recovery = self.wal.recovery_payload(
             project_slug,

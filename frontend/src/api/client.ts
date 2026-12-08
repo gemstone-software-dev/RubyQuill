@@ -1,4 +1,6 @@
 import type {
+  Annotation,
+  AnnotationAnchor,
   AssetImage,
   CheckpointResult,
   CompileJob,
@@ -564,6 +566,54 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ word }),
       }
+    ),
+
+  listAnnotations: (slug: string, sceneId: string) =>
+    request<{ annotations: Annotation[] }>(
+      `/api/projects/${encodeSlug(slug)}/scenes/${encodeURIComponent(sceneId)}/annotations`
+    ),
+
+  createAnnotation: (
+    slug: string,
+    sceneId: string,
+    body: {
+      body: string;
+      from: number;
+      to: number;
+      quote?: string;
+      prefix?: string;
+      suffix?: string;
+    }
+  ) =>
+    request<{ annotation: Annotation }>(
+      `/api/projects/${encodeSlug(slug)}/scenes/${encodeURIComponent(sceneId)}/annotations`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      }
+    ),
+
+  patchAnnotation: (
+    slug: string,
+    annotationId: string,
+    body: {
+      body?: string;
+      resolved?: boolean;
+      anchor?: Partial<AnnotationAnchor>;
+    }
+  ) =>
+    request<{ annotation: Annotation }>(
+      `/api/projects/${encodeSlug(slug)}/annotations/${encodeURIComponent(annotationId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }
+    ),
+
+  deleteAnnotation: (slug: string, annotationId: string) =>
+    request<{ ok: boolean; id: string }>(
+      `/api/projects/${encodeSlug(slug)}/annotations/${encodeURIComponent(annotationId)}`,
+      { method: "DELETE" }
     ),
 
   getProjectConfig: (slug: string) =>

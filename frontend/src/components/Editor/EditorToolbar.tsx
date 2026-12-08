@@ -43,6 +43,7 @@ import {
   type ListStyleId,
 } from "./extensions/listStyle";
 import { TEMPLATE_VARS } from "@/lib/templateVars";
+import { createCommentFromSelection } from "@/lib/annotations";
 
 type TabId = "project" | "home" | "lists" | "table" | "insert";
 
@@ -70,6 +71,8 @@ type Props = {
   onManageStyles: () => void;
   onInsertImage: () => void;
   fileActions?: ProjectTabActions;
+  projectSlug?: string;
+  sceneId?: string;
 };
 
 const TABS: { id: TabId; label: string }[] = [
@@ -136,6 +139,8 @@ export function EditorToolbar({
   onManageStyles,
   onInsertImage,
   fileActions,
+  projectSlug,
+  sceneId,
 }: Props) {
   const [tab, setTab] = useState<TabId>("home");
 
@@ -636,6 +641,10 @@ export function EditorToolbar({
                 e.preventDefault();
               }}
               onClick={() => {
+                if (!projectSlug || !sceneId) {
+                  window.alert("Open a scene before adding a comment.");
+                  return;
+                }
                 if (editor.state.selection.empty) {
                   window.alert(
                     "Select the text you want to annotate, then choose Comment again."
@@ -644,11 +653,12 @@ export function EditorToolbar({
                 }
                 const note = window.prompt("Comment note", "note");
                 if (note == null) return;
-                editor
-                  .chain()
-                  .focus()
-                  .setComment(note.trim() || "note")
-                  .run();
+                void createCommentFromSelection(
+                  editor,
+                  projectSlug,
+                  sceneId,
+                  note.trim() || "note"
+                ).catch((e: Error) => window.alert(e.message));
               }}
             >
               Comment

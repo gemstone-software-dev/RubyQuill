@@ -154,6 +154,22 @@ Prefix: `/api/projects/{slug}/spellcheck`
 
 ---
 
+## Annotations
+
+Comments live under `_annotations/<uuid7>.json` (not in scene HTML).
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/projects/{slug}/scenes/{scene_id}/annotations` | List annotations for a scene |
+| POST | `/api/projects/{slug}/scenes/{scene_id}/annotations` | Create (`body`, `from`, `to`, optional `quote`/`prefix`/`suffix`) |
+| PATCH | `/api/projects/{slug}/annotations/{id}` | Update body, resolved, and/or anchor |
+| DELETE | `/api/projects/{slug}/annotations/{id}` | Delete annotation file |
+
+Scene `GET` migrates any legacy `data-rq-comment` marks into this store and
+rewrites cleaned HTML.
+
+---
+
 ## WebSocket
 
 `WS /ws/projects/{slug}`

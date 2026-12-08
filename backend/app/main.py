@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.api import (
+    annotations,
     assets,
     compile_routes,
     config_routes,
@@ -75,6 +76,7 @@ app.include_router(projects.router)
 app.include_router(assets.router)
 app.include_router(fonts_routes.router)
 app.include_router(scenes.router)
+app.include_router(annotations.router)
 app.include_router(lore.router)
 app.include_router(spellcheck.router)
 app.include_router(compile_routes.router)

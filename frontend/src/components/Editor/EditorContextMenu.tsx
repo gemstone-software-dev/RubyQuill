@@ -3,12 +3,17 @@ import type { Editor } from "@tiptap/react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { api } from "@/api/client";
 import type { LoreCategory } from "@/api/types";
+import {
+  createCommentFromSelection,
+  removeCommentAtSelection,
+} from "@/lib/annotations";
 import { cn } from "@/lib/utils";
 
 type Props = {
   editor: Editor;
   editable: boolean;
   projectSlug?: string;
+  sceneId?: string;
   onLoreCreated?: () => void;
   onInsertImage?: () => void;
   children: ReactNode;
@@ -54,6 +59,7 @@ export function EditorContextMenu({
   editor,
   editable,
   projectSlug,
+  sceneId,
   onLoreCreated,
   onInsertImage,
   children,
@@ -223,23 +229,45 @@ export function EditorContextMenu({
           {item("Insert Footnote", () => {
             editor.chain().focus().insertFootnote().run();
           })}
-          {item("Mark as Comment", () => {
-            if (editor.state.selection.empty) {
-              window.alert(
-                "Select the text you want to annotate, then choose Mark as Comment again."
-              );
-              return;
-            }
-            const note = window.prompt("Comment note", "note");
-            if (note == null) return;
-            editor
-              .chain()
-              .focus()
-              .setComment(note.trim() || "note")
-              .run();
-          })}
-          {item("Remove Comment", () =>
-            editor.chain().focus().unsetComment().run()
+          {item(
+            "Mark as Comment",
+            () => {
+              if (!projectSlug || !sceneId) {
+                window.alert("Open a scene before adding a comment.");
+                return;
+              }
+              if (editor.state.selection.empty) {
+                window.alert(
+                  "Select the text you want to annotate, then choose Mark as Comment again."
+                );
+                return;
+              }
+              const note = window.prompt("Comment note", "note");
+              if (note == null) return;
+              void createCommentFromSelection(
+                editor,
+                projectSlug,
+                sceneId,
+                note.trim() || "note"
+              ).catch((e: Error) => window.alert(e.message));
+            },
+            !editable || !projectSlug || !sceneId
+          )}
+          {item(
+            "Remove Comment",
+            () => {
+              if (!projectSlug) return;
+              void removeCommentAtSelection(editor, projectSlug)
+                .then((ok) => {
+                  if (!ok) {
+                    window.alert(
+                      "Place the caret in a highlighted comment to remove it."
+                    );
+                  }
+                })
+                .catch((e: Error) => window.alert(e.message));
+            },
+            !editable || !projectSlug
           )}
           {item("Insert Image…", () => onInsertImage?.(), !onInsertImage)}
           {item("Insert Table", () =>

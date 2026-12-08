@@ -1811,6 +1811,7 @@ export function IdeShell({
               editable={!readOnly}
               loreCards={loreCards}
               projectSlug={projectSlug}
+              sceneId={sceneId ?? undefined}
               customStyles={customStyles}
               projectFonts={projectFonts}
               emojiFontColor={projectConfig?.emoji_font_color}

@@ -96,6 +96,8 @@ Default (content = local):
 │   └── _folder.json
 ├── _spell/
 │   └── project.dic                 # Hunspell-style custom word list (one word per line)
+├── _annotations/
+│   └── <uuid7>.json                # One file per annotation (not embedded in scene HTML)
 ├── manuscript/                     # Section → Chapter → Scene
 │   ├── _folder.json                # Root ordering of Sections
 │   └── 0195f8a1-.../               # Section folder
@@ -147,7 +149,9 @@ Default (content = local):
    </div>
    ```
    Ids are user-assignable slugs matching `[A-Za-z0-9_-]+` (default next integer). Multiple refs may share one id. Deleting the last ref removes its aside (no orphans).
-8. **Comments:** `<mark data-rq-comment="...">`.
+8. **Annotations (comments):** Not embedded in scene HTML. Each note is
+   `_annotations/<uuid7>.json` (see §12a). Legacy `<mark data-rq-comment="…">`
+   marks are migrated out of HTML on scene load.
 
 ---
 
@@ -454,6 +458,55 @@ Soft-deleted cards move under `_trash/` (never hard-unlinked).
 ## 12. Spell dictionary
 
 `_spell/project.dic` — comment header plus one word per line. Lore card names/aliases are accepted at runtime without being written here.
+
+---
+
+## 12a. Annotations (`_annotations/<uuid7>.json`)
+
+One file per annotation. Live author notes use `review_id: null` and
+`scene_id` of the open scene. A future Review RP flow may set `review_id`
+without changing this shape.
+
+```json
+{
+  "version": 1,
+  "id": "0195f8d0-…",
+  "review_id": null,
+  "scene_id": "0195f8a3-…",
+  "kind": "comment",
+  "author_id": "local_admin",
+  "author_display": "local_admin",
+  "created_at": "2026-12-08T02:00:00Z",
+  "updated_at": "2026-12-08T02:00:00Z",
+  "body": "Is the mule still limping here?",
+  "resolved": false,
+  "resolved_at": null,
+  "resolved_by": null,
+  "parent_id": null,
+  "anchor": {
+    "from": 580,
+    "to": 603,
+    "quote": "vast silhouette blotted",
+    "prefix": "the ",
+    "suffix": " out the"
+  }
+}
+```
+
+| Field | Notes |
+|-------|--------|
+| `id` | UUIDv7; filename stem |
+| `review_id` | `null` for live notes; reserved for future review snapshots |
+| `scene_id` | Scene UUIDv7 |
+| `kind` | `comment` (room for later kinds) |
+| `author_id` / `author_display` | From `get_current_user()` |
+| `created_at` / `updated_at` | UTC ISO-8601 with `Z` |
+| `anchor.from` / `to` | ProseMirror positions at create/last sync |
+| `anchor.quote` + `prefix` / `suffix` | Reattach after edits |
+
+Annotations are included in project backups and never written into scene HTML.
+Compile ignores the annotation store. Legacy `<mark data-rq-comment>` HTML is
+migrated into this store on scene load.
 
 ---
 

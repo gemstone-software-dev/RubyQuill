@@ -85,6 +85,7 @@ def _seed_content_tree(content: Path, title: str) -> tuple[str, str, str]:
         content / "assets" / "images",
         content / "assets" / "fonts",
         content / "_spell",
+        content / "_annotations",
         content / "_exports" / "jobs",
     ]
     for d in dirs:
