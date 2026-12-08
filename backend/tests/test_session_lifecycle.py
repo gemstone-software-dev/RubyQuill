@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from urllib.parse import quote
 
@@ -229,6 +230,13 @@ def test_restore_as_new_title(
 ):
     root = create_project_layout(user_id, title="Source Novel", settings=settings)
     slug = root.name
+    # Simulate a backup from another machine/user so restore-as must reassign owner.
+    cfg_path = root / PROJECT_CONFIG_NAME
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    cfg["owner"] = "Other Author"
+    cfg_path.write_text(
+        json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     archive = backup_project(slug, settings=settings)
 
     result = restore_project(
@@ -237,10 +245,14 @@ def test_restore_as_new_title(
     assert result.slug == quote("Fresh Copy", safe="")
     assert result.title == "Fresh Copy"
     assert result.overwritten is False
+    assert result.config["owner"] == settings.user_name
     assert (settings.projects_dir / slug / PROJECT_CONFIG_NAME).is_file()
-    assert (
-        settings.projects_dir / result.slug / PROJECT_CONFIG_NAME
-    ).is_file()
+    restored_cfg = json.loads(
+        (settings.projects_dir / result.slug / PROJECT_CONFIG_NAME).read_text(
+            encoding="utf-8"
+        )
+    )
+    assert restored_cfg["owner"] == settings.user_name
 
 
 def test_api_rename_delete(

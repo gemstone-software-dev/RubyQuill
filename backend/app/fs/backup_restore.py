@@ -224,7 +224,10 @@ def restore_project(
         config["slug"] = slug
         config["title"] = title
         config["shared"] = False
-        if not config.get("owner"):
+        if new_title and new_title.strip():
+            # Restore-as is a new project: current install becomes owner.
+            config["owner"] = settings.user_name
+        elif not config.get("owner"):
             config["owner"] = str(config.get("author") or settings.user_name)
         config_path = project_src / PROJECT_CONFIG_NAME
         config_path.write_text(
