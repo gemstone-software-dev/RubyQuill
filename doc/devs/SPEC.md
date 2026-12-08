@@ -179,7 +179,7 @@ Manuscript root uses `"id": "manuscript-root"` and `type`/`order` for sections. 
 
 ## 6. Scene sidecar (`<scene_id>.json`)
 
-Typical fields written alongside the scene HTML (status, POV, setting, notes, and related metadata). The HTML header’s `meta=` attribute points at this filename.
+Typical fields written alongside the scene HTML (status, POV, setting, notes, summary, and related metadata). The HTML header’s `meta=` attribute points at this filename.
 
 ---
 

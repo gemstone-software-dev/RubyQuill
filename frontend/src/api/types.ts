@@ -274,6 +274,7 @@ export type SceneMeta = {
   pov?: string | null;
   setting?: string | null;
   notes?: string;
+  summary?: string;
   checkpoint_id?: string | null;
   word_count?: number;
   character_count?: number;
