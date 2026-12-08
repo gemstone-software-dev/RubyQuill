@@ -11,9 +11,18 @@ from app.app_config import APP_NAME, xdg_data_home
 from app.auth import get_current_user
 from app.config import get_settings
 from app.fs.atomic import atomic_write_text
+from app.fs.instance import get_or_create_instance_id
 from app.uuid7 import uuid7_str
 
-COOKIE_NAME = "rq_session"
+LEGACY_COOKIE_NAME = "rq_session"
+
+
+def session_cookie_name(instance_id: str) -> str:
+    return f"rq_{instance_id}_session"
+
+
+def current_session_cookie_name() -> str:
+    return session_cookie_name(get_or_create_instance_id())
 
 
 def sessions_root() -> Path:

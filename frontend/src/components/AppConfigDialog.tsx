@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { RefreshCw } from "lucide-react";
 import { api } from "@/api/client";
 import type { AppConfig } from "@/api/types";
 import { HelpButton } from "@/components/HelpButton";
@@ -14,6 +15,7 @@ export function AppConfigDialog({ open, onOpenChange }: Props) {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -49,6 +51,22 @@ export function AppConfigDialog({ open, onOpenChange }: Props) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const regenerateInstanceId = async () => {
+    if (!window.confirm("Regenerate instance id and rotate the session cookie?")) {
+      return;
+    }
+    setRegenerating(true);
+    setError(null);
+    try {
+      const res = await api.regenerateInstanceId();
+      setConfig(res.config);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRegenerating(false);
     }
   };
 
@@ -94,6 +112,29 @@ export function AppConfigDialog({ open, onOpenChange }: Props) {
               <>
                 {field("user_name", "User name")}
                 {field("machine_name", "Machine name")}
+                <div className="rounded border border-ink-200 bg-ink-50 p-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm text-ink-700">Instance ID</p>
+                      <p className="text-xs text-ink-900">
+                        {config.instance_id ?? "Unavailable"}
+                      </p>
+                      <p className="text-[11px] text-ink-500">
+                        Cookie: {config.session_cookie_name ?? "Unavailable"}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      title="Regenerate instance id"
+                      disabled={regenerating}
+                      onClick={() => void regenerateInstanceId()}
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
                 {field(
                   "projects_dir",
                   "Default project dir",

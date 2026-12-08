@@ -13,6 +13,7 @@ This document is the canonical reference for paths, file naming, and on-disk JSO
 |------|---------|
 | `$XDG_CONFIG_HOME/RubyQuill/config.toml` | App config (fallback `~/.config/RubyQuill/config.toml`) |
 | `$XDG_DATA_HOME/RubyQuill/` | Default `projects_dir` (fallback `~/.local/share/RubyQuill/`) |
+| `$XDG_DATA_HOME/RubyQuill/instance_id.json` | Stable per-data-dir instance id used to namespace the session cookie |
 | `$XDG_DATA_HOME/RubyQuill/sessions/<session_id>.json` | App-wide session store files |
 
 ### `config.toml` keys
@@ -25,7 +26,7 @@ Durations use a shared parser: bare seconds or `30m` / `12h` / `7d` / `2w` / `1y
 | `user_name` | OS username or `local_admin` | Local actor id (locks, RPs, git) |
 | `machine_name` | hostname | Displayed in lock negotiation |
 | `lock_stale` | `30m` | Edit lock abandoned without heartbeat |
-| `session_cookie_max_age` | `30d` | Browser `rq_session` cookie lifetime |
+| `session_cookie_max_age` | `30d` | Browser `rq_<instance_id>_session` cookie lifetime |
 | `session_store_ttl` | `5w` | GC session JSON when `last_seen_at` older |
 | `git_auto_commit` | `10m` | Periodic git auto-checkpoint interval |
 | `wal_checkpoint_interval` | `30s` | Non-shared dirty-scene HTML flush interval |
@@ -36,6 +37,15 @@ Durations use a shared parser: bare seconds or `30m` / `12h` / `7d` / `2w` / `1y
 | `lock_heartbeat_disk` | `2m` | Shared: min interval to rewrite `.rq.lock` on disk |
 
 Duration values are stored as suffixed strings and round-trip that way on save. Legacy `*_seconds` integer keys are still accepted on read. Resolved integer seconds are exposed in the API/config dict alongside the display keys for runtime use.
+
+`instance_id.json` is machine-managed JSON (not a TOML key). Shape:
+
+```json
+{
+  "instance_id": "k7m2xq",
+  "created_at": "<iso8601>"
+}
+```
 
 ### Session store payload
 

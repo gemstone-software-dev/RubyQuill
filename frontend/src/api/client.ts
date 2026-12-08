@@ -178,6 +178,12 @@ export const api = {
       body: JSON.stringify(patch),
     }),
 
+  regenerateInstanceId: () =>
+    request<{ config: AppConfig; session: { session_id: string } }>(
+      "/api/config/instance-id/regenerate",
+      { method: "POST", body: "{}" }
+    ),
+
   createProject: (
     title: string,
     opts?: { custom_path?: string; shared?: boolean }

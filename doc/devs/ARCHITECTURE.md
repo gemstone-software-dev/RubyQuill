@@ -28,7 +28,7 @@ On-disk layouts and schemas: [`SPEC.md`](./SPEC.md). HTTP/WebSocket contracts: [
 
 ## 3. Session & exclusive tab lock
 
-- Browser cookie `rq_session` (HttpOnly, SameSite=Lax) identifies the browser; each tab keeps a distinct `tab_id` in `sessionStorage`. Cookie lifetime is independent of lock stale.
+- Browser cookie `rq_<instance_id>_session` (HttpOnly, SameSite=Lax) identifies the browser; `instance_id` is a stable app-data id stored in `instance_id.json` so multiple localhost instances do not collide. Each tab keeps a distinct `tab_id` in `sessionStorage`. Cookie lifetime is independent of lock stale.
 - App-wide session store under XDG (see SPEC). `GET`/`POST` `/api/session` ensures cookie + store; lazy GC by `session_store_ttl`; `PATCH` refreshes `last_seen_at` and optional tab/project fields.
 - Local identity: `config.toml` `user_name` / `machine_name`. Project **`owner`** gates rename/delete/overwrite; edit lock does not transfer ownership (transfer is future work).
 - On project open, backend verifies `.rq.lock`. **One writer only** — ownership by `tab_id`. Same-tab reload resumes write; a second tab opens **read-only**.

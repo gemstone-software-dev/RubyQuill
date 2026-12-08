@@ -6,7 +6,7 @@ On-disk paths and schemas: [`SPEC.md`](./SPEC.md). Design overview: [`ARCHITECTU
 
 Base URL (dev): `http://127.0.0.1:8000`. Vite proxies `/api` and `/ws` from the frontend origin.
 
-Auth today: `get_current_user()` returns `{ id: user_name, machine: machine_name, role }` from `config.toml` (`role` is `owner`/`editor` per project `owner`). Cookie `rq_session` identifies the browser session store.
+Auth today: `get_current_user()` returns `{ id: user_name, machine: machine_name, role }` from `config.toml` (`role` is `owner`/`editor` per project `owner`). Cookie `rq_<instance_id>_session` identifies the browser session store.
 
 ---
 
@@ -25,12 +25,13 @@ Auth today: `get_current_user()` returns `{ id: user_name, machine: machine_name
 |--------|------|---------|
 | GET | `/api/config` | Read app TOML settings |
 | PUT | `/api/config` | Update settings (`projects_dir`, `user_name`, `machine_name`, `lock_stale`, flush/lock timeouts, …) |
+| POST | `/api/config/instance-id/regenerate` | Rotate app `instance_id` (in data dir) and session cookie namespace |
 
 ---
 
 ## Session
 
-Prefix: `/api/session`. Cookie name: `rq_session`.
+Prefix: `/api/session`. Cookie name: `rq_<instance_id>_session` (legacy `rq_session` is migrated once).
 
 | Method | Path | Purpose |
 |--------|------|---------|

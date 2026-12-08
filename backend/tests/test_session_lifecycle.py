@@ -15,10 +15,12 @@ from app.fs.lock import LockService
 from app.fs.paths import PROJECT_CONFIG_NAME
 from app.fs.project import ProjectService, create_project_layout
 from app.fs.sessions import (
-    COOKIE_NAME,
+    LEGACY_COOKIE_NAME,
+    current_session_cookie_name,
     purge_expired_sessions,
     read_session,
     session_path,
+    session_cookie_name,
     write_session,
 )
 from app.main import app
@@ -37,6 +39,8 @@ def _patch_settings(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None
         "app.fs.lock",
         "app.fs.sessions",
         "app.fs.backup_restore",
+        "app.fs.tree",
+        "app.fs.epub_matter",
         "app.main",
         "app.api.projects",
         "app.api.session_routes",
@@ -58,8 +62,9 @@ def test_session_ensure_creates_store_and_cookie(
     body = resp.json()["session"]
     sid = body["session_id"]
     assert sid
-    assert COOKIE_NAME in resp.cookies
-    assert resp.cookies[COOKIE_NAME] == sid
+    cookie_name = current_session_cookie_name()
+    assert cookie_name in resp.cookies
+    assert resp.cookies[cookie_name] == sid
     assert session_path(sid).is_file()
     stored = read_session(sid)
     assert stored is not None
@@ -68,6 +73,31 @@ def test_session_ensure_creates_store_and_cookie(
     again = client.get("/api/session")
     assert again.status_code == 200
     assert again.json()["session"]["session_id"] == sid
+
+
+def test_session_legacy_cookie_migrates_to_instance_cookie(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+):
+    _patch_settings(settings, monkeypatch)
+    client = TestClient(app)
+    sid = "legacy-session-id"
+    write_session(
+        {
+            "session_id": sid,
+            "user_id": "local_admin",
+            "created_at": "2026-01-01T00:00:00+00:00",
+            "last_seen_at": "2026-01-01T00:00:00+00:00",
+            "active_tab_id": None,
+            "open_project_slug": None,
+        }
+    )
+    client.cookies.set(LEGACY_COOKIE_NAME, sid)
+
+    resp = client.get("/api/session")
+    assert resp.status_code == 200
+    cookie_name = current_session_cookie_name()
+    assert resp.cookies[cookie_name] == sid
+    assert resp.cookies.get(LEGACY_COOKIE_NAME) is None
 
 
 def test_session_patch_tab_and_project(
@@ -144,6 +174,39 @@ def test_config_duration_put(
     assert cfg["git_auto_commit_interval_seconds"] == 15 * 60
     assert cfg["wal_max_flush"] == "3m"
     assert cfg["wal_max_flush_seconds"] == 180
+
+
+def test_config_includes_instance_fields(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+):
+    _patch_settings(settings, monkeypatch)
+    client = TestClient(app)
+    got = client.get("/api/config")
+    assert got.status_code == 200
+    cfg = got.json()["config"]
+    assert isinstance(cfg.get("instance_id"), str)
+    assert cfg["session_cookie_name"] == session_cookie_name(cfg["instance_id"])
+
+
+def test_regenerate_instance_id_rotates_cookie_name(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+):
+    _patch_settings(settings, monkeypatch)
+    client = TestClient(app)
+    created = client.post("/api/session")
+    assert created.status_code == 200
+    old_cookie = current_session_cookie_name()
+    sid = created.json()["session"]["session_id"]
+    assert created.cookies[old_cookie] == sid
+
+    regen = client.post("/api/config/instance-id/regenerate")
+    assert regen.status_code == 200
+    cfg = regen.json()["config"]
+    new_cookie = cfg["session_cookie_name"]
+    assert new_cookie != old_cookie
+    assert regen.cookies[new_cookie] == sid
+    assert client.cookies.get(new_cookie) == sid
+    assert client.cookies.get(old_cookie) is None
 
 
 def test_two_tabs_second_readonly_same_tab_resumes(

@@ -259,7 +259,7 @@ projects_dir = "/home/you/.local/share/RubyQuill"
 | `user_name` | OS username or `local_admin` | Local actor id (locks, Restore Points, git) |
 | `machine_name` | hostname | Shown in lock negotiation dialogs |
 | `lock_stale` | `30m` | When a project edit lock is considered abandoned |
-| `session_cookie_max_age` | `30d` | Browser `rq_session` cookie lifetime (independent of lock) |
+| `session_cookie_max_age` | `30d` | Browser `rq_<instance_id>_session` cookie lifetime (independent of lock) |
 | `session_store_ttl` | `5w` | Delete idle XDG session store files |
 | `git_auto_commit` | `10m` | Periodic git auto-checkpoint interval |
 | `wal_checkpoint_interval` | `30s` | Non-shared dirty-scene HTML flush interval |
@@ -289,7 +289,7 @@ Projects are addressed by a **URL-encoded slug** of the title (e.g. `My Novel` �
 7. Closing cleanly (or waiting for the git interval) creates auto-checkpoint commits in that project’s git store.
 8. **Compile** (Project ribbon) builds an HTML site zip and/or EPUB 3 ebook. Export metadata and cover live under Project Settings → Export; details: [Compile and export](https://docs.rubyquill.org/compile_export.html).
 
-Session locking: the first tab that opens a project holds `.rq.lock`. A second tab opens **read-only** until you force-acquire (non-shared) or **Request Edit Lock** (Shared), or the lock goes stale. Shared handoff is still one writer at a time — see [Cloud drives and shared projects](https://docs.rubyquill.org/cloud_shared.html).
+Session locking: the first tab that opens a project holds `.rq.lock`. A second tab opens **read-only** until you force-acquire (non-shared) or **Request Edit Lock** (Shared), or the lock goes stale. Session cookie names are namespaced per app data dir (`rq_<instance_id>_session`) so multiple localhost instances can run without cookie collisions. Shared handoff is still one writer at a time — see [Cloud drives and shared projects](https://docs.rubyquill.org/cloud_shared.html).
 
 ---
 

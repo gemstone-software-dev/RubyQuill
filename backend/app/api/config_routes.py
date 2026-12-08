@@ -5,12 +5,18 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Optional, Union
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from app.app_config import load_app_config, update_app_config
-from app.config import reload_settings
+from app.config import get_settings, reload_settings
 from app.duration import DurationError
+from app.fs.instance import get_or_create_instance_id, regenerate_instance_id
+from app.fs.sessions import (
+    LEGACY_COOKIE_NAME,
+    ensure_session,
+    session_cookie_name,
+)
 
 router = APIRouter(prefix="/api/config", tags=["config"])
 
@@ -44,10 +50,30 @@ class UpdateConfigBody(BaseModel):
     lock_heartbeat_disk_seconds: Optional[DurationValue] = None
 
 
+def _set_session_cookie(response: Response, cookie_name: str, session_id: str) -> None:
+    max_age = get_settings().session_cookie_max_age_seconds
+    response.set_cookie(
+        key=cookie_name,
+        value=session_id,
+        httponly=True,
+        samesite="lax",
+        path="/",
+        max_age=max_age,
+    )
+
+
+def _with_instance_fields(cfg: dict[str, Any]) -> dict[str, Any]:
+    inst = get_or_create_instance_id()
+    out = dict(cfg)
+    out["instance_id"] = inst
+    out["session_cookie_name"] = session_cookie_name(inst)
+    return out
+
+
 @router.get("")
 def get_config() -> dict[str, Any]:
     cfg = load_app_config(create_if_missing=True)
-    return {"config": cfg}
+    return {"config": _with_instance_fields(cfg)}
 
 
 @router.put("")
@@ -64,4 +90,29 @@ def put_config(body: UpdateConfigBody) -> dict[str, Any]:
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     reload_settings()
-    return {"config": cfg}
+    return {"config": _with_instance_fields(cfg)}
+
+
+@router.post("/instance-id/regenerate")
+def post_regenerate_instance_id(
+    request: Request, response: Response
+) -> dict[str, Any]:
+    try:
+        old_id, new_id = regenerate_instance_id()
+        old_cookie = session_cookie_name(old_id)
+        new_cookie = session_cookie_name(new_id)
+        sid = (
+            request.cookies.get(old_cookie)
+            or request.cookies.get(new_cookie)
+            or request.cookies.get(LEGACY_COOKIE_NAME)
+        )
+        doc = ensure_session(sid)
+        _set_session_cookie(response, new_cookie, doc["session_id"])
+        if old_cookie != new_cookie:
+            response.delete_cookie(key=old_cookie, path="/")
+        if LEGACY_COOKIE_NAME != new_cookie:
+            response.delete_cookie(key=LEGACY_COOKIE_NAME, path="/")
+        cfg = _with_instance_fields(load_app_config(create_if_missing=True))
+        return {"config": cfg, "session": doc}
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc

@@ -240,6 +240,8 @@ export type AppConfig = {
   projects_dir: string;
   user_name: string;
   machine_name: string;
+  instance_id?: string;
+  session_cookie_name?: string;
   lock_stale?: string | number;
   lock_stale_seconds?: number;
   wal_checkpoint_interval?: string | number;

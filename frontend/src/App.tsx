@@ -82,9 +82,8 @@ export default function App() {
           </p>
           <p className="text-sm text-quill-600">{bootError}</p>
           <p className="text-xs text-ink-500">
-            Try again. If it keeps failing, clear cookies for this site
-            (or remove the <code className="text-ink-700">rq_session</code>{" "}
-            cookie) and reload.
+            Try again. If it keeps failing, clear cookies for this site and
+            reload.
           </p>
           <button
             type="button"
