@@ -82,6 +82,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
         "app.fs.ops_wal",
         "app.fs.ops_recover",
         "app.fs.restore_points",
+        "app.fs.epub_matter",
         "app.main",
         "app.api.projects",
         "app.api.scenes",
