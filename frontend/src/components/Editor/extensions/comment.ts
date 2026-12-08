@@ -50,8 +50,10 @@ export const Comment = Mark.create({
           commands.setMark(this.name, { note }),
       unsetComment:
         () =>
-        ({ commands }) =>
-          commands.unsetMark(this.name),
+        ({ chain }) =>
+          // Expand to the whole comment mark so caret/partial selections
+          // remove the full highlight instead of splitting it.
+          chain().extendMarkRange(this.name).unsetMark(this.name).run(),
     };
   },
 });

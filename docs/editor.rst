@@ -122,8 +122,9 @@ Comments
 
 Select text in the scene, then use **Insert → Comment** (or right-click
 **Mark as Comment**) and enter a note. Highlighted text shows a yellow mark;
-hover it to read the note. Comments are **stripped at compile** and do not
-appear in the HTML zip or EPUB.
+hover it to read the note. Place the caret in a comment (or select any part of
+it) and choose **Remove Comment** to clear the whole mark. Comments are
+**stripped at compile** and do not appear in the HTML zip or EPUB.
 
 Images
 ------
