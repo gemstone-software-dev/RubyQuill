@@ -198,7 +198,7 @@ class SceneService:
             raise FileNotFoundError(f"Scene not found: {scene_id}")
         _html_path, meta_path = paths
         meta = _read_json(meta_path)
-        allowed = {"title", "status", "pov", "setting", "notes"}
+        allowed = {"title", "status", "pov", "setting", "notes", "summary"}
         for key, value in patch.items():
             if key in allowed:
                 meta[key] = value

@@ -348,6 +348,7 @@ def _create_node_body(
             "pov": None,
             "setting": None,
             "notes": "",
+            "summary": "",
             "checkpoint_id": None,
             "word_count": 0,
             "character_count": 0,

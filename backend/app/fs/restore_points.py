@@ -264,7 +264,7 @@ class RestorePointService:
         hist_meta = snapshot.get("meta") or {}
         with open(meta_path, encoding="utf-8") as fh:
             live_meta = json.load(fh)
-        for key in ("status", "pov", "setting", "notes"):
+        for key in ("status", "pov", "setting", "notes", "summary"):
             if key in hist_meta:
                 live_meta[key] = hist_meta[key]
         live_meta["title"] = title

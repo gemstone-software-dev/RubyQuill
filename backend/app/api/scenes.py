@@ -32,6 +32,7 @@ class MetaBody(BaseModel):
     pov: Optional[str] = None
     setting: Optional[str] = None
     notes: Optional[str] = None
+    summary: Optional[str] = None
 
 
 def _slug_param(raw: str) -> str:

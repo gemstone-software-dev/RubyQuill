@@ -177,6 +177,7 @@ def _seed_content_tree(content: Path, title: str) -> tuple[str, str, str]:
             "pov": None,
             "setting": None,
             "notes": "",
+            "summary": "",
             "checkpoint_id": None,
             "word_count": 0,
             "character_count": 0,

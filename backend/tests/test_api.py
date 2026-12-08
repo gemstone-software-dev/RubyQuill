@@ -139,11 +139,17 @@ def test_project_open_checkpoint_flow(settings: Settings, monkeypatch):
 
     meta = client.patch(
         f"/api/projects/{slug}/scenes/{scene_id}/meta",
-        json={"status": "revised", "pov": "Kaelen", "notes": "tighten ending"},
+        json={
+            "status": "revised",
+            "pov": "Kaelen",
+            "notes": "tighten ending",
+            "summary": "Kaelen confronts the council",
+        },
     )
     assert meta.status_code == 200
     assert meta.json()["meta"]["status"] == "revised"
     assert meta.json()["meta"]["pov"] == "Kaelen"
+    assert meta.json()["meta"]["summary"] == "Kaelen confronts the council"
 
     section_path = f"manuscript/{section['id']}"
     renamed = client.patch(

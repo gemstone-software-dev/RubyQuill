@@ -132,6 +132,7 @@ def ensure_epub_front_matter(
             "pov": None,
             "setting": None,
             "notes": "",
+            "summary": "",
             "checkpoint_id": None,
             "word_count": 0,
             "character_count": 0,
