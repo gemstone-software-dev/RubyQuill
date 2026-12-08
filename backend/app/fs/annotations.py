@@ -1,9 +1,10 @@
-"""Per-annotation JSON store under ``_annotations/`` (not embedded in scene HTML)."""
+"""Per-annotation JSON beside each scene: ``<scene_id>.annotations/<anno_id>.json``."""
 
 from __future__ import annotations
 
 import json
 import re
+import shutil
 from datetime import datetime, timezone
 from html import unescape
 from pathlib import Path
@@ -13,6 +14,7 @@ from app.auth import get_current_user
 from app.config import Settings, get_settings
 from app.fs.atomic import atomic_write_text
 from app.fs.paths import resolve_project
+from app.fs.tree import find_scene_paths
 from app.uuid7 import uuid7_str
 
 _MARK_RE = re.compile(
@@ -32,19 +34,60 @@ def _now_iso() -> str:
     )
 
 
-def annotations_dir(
-    project_slug: str, settings: Settings | None = None
+def annotations_dir_for_scene(
+    project_slug: str,
+    scene_id: str,
+    *,
+    settings: Settings | None = None,
+    create: bool = True,
 ) -> Path:
-    root = resolve_project(project_slug, settings)
-    path = root / "_annotations"
-    path.mkdir(parents=True, exist_ok=True)
+    """Return ``…/<scene_id>.annotations/`` next to the scene HTML/JSON."""
+    del settings  # path resolution uses process settings via find_scene_paths
+    paths = find_scene_paths(project_slug, scene_id)
+    if paths is None:
+        raise FileNotFoundError(f"Scene not found: {scene_id}")
+    html_path, _meta_path = paths
+    path = html_path.parent / f"{scene_id}.annotations"
+    if create:
+        path.mkdir(parents=True, exist_ok=True)
     return path
 
 
-def _annotation_path(
-    project_slug: str, annotation_id: str, settings: Settings | None = None
+def _annotation_path_for_scene(
+    project_slug: str,
+    scene_id: str,
+    annotation_id: str,
+    *,
+    settings: Settings | None = None,
+    create_dir: bool = True,
 ) -> Path:
-    return annotations_dir(project_slug, settings) / f"{annotation_id}.json"
+    return (
+        annotations_dir_for_scene(
+            project_slug, scene_id, settings=settings, create=create_dir
+        )
+        / f"{annotation_id}.json"
+    )
+
+
+def _find_annotation_path(
+    project_slug: str,
+    annotation_id: str,
+    *,
+    settings: Settings | None = None,
+) -> Path | None:
+    """Locate ``*.annotations/<annotation_id>.json`` under the project."""
+    root = resolve_project(project_slug, settings)
+    # Prefer legacy project-root store if still present (pre-layout-fix).
+    legacy = root / "_annotations" / f"{annotation_id}.json"
+    if legacy.is_file():
+        return legacy
+    for directory in root.rglob("*.annotations"):
+        if not directory.is_dir():
+            continue
+        candidate = directory / f"{annotation_id}.json"
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -63,14 +106,53 @@ def _strip_tags(html: str) -> str:
     return unescape(_TAG_RE.sub("", html or "")).strip()
 
 
+def migrate_legacy_root_annotations(
+    project_slug: str, *, settings: Settings | None = None
+) -> int:
+    """Move project-root ``_annotations/*.json`` into per-scene dirs. Returns count."""
+    root = resolve_project(project_slug, settings)
+    legacy_dir = root / "_annotations"
+    if not legacy_dir.is_dir():
+        return 0
+    moved = 0
+    for path in list(legacy_dir.glob("*.json")):
+        try:
+            data = _read_json(path)
+        except (OSError, ValueError, json.JSONDecodeError):
+            continue
+        scene_id = str(data.get("scene_id") or "").strip()
+        ann_id = str(data.get("id") or path.stem).strip()
+        if not scene_id or not ann_id:
+            continue
+        try:
+            dest = _annotation_path_for_scene(
+                project_slug, scene_id, ann_id, settings=settings, create_dir=True
+            )
+        except FileNotFoundError:
+            continue
+        if not dest.exists():
+            shutil.move(str(path), str(dest))
+            moved += 1
+        else:
+            path.unlink(missing_ok=True)
+    # Remove empty legacy dir
+    try:
+        if legacy_dir.is_dir() and not any(legacy_dir.iterdir()):
+            legacy_dir.rmdir()
+    except OSError:
+        pass
+    return moved
+
+
 def get_annotation(
     project_slug: str,
     annotation_id: str,
     *,
     settings: Settings | None = None,
 ) -> dict[str, Any]:
-    path = _annotation_path(project_slug, annotation_id, settings)
-    if not path.is_file():
+    migrate_legacy_root_annotations(project_slug, settings=settings)
+    path = _find_annotation_path(project_slug, annotation_id, settings=settings)
+    if path is None:
         raise FileNotFoundError(f"Annotation not found: {annotation_id}")
     return _read_json(path)
 
@@ -81,14 +163,20 @@ def list_for_scene(
     *,
     settings: Settings | None = None,
 ) -> list[dict[str, Any]]:
-    directory = annotations_dir(project_slug, settings)
+    migrate_legacy_root_annotations(project_slug, settings=settings)
+    try:
+        directory = annotations_dir_for_scene(
+            project_slug, scene_id, settings=settings, create=False
+        )
+    except FileNotFoundError:
+        raise
     out: list[dict[str, Any]] = []
+    if not directory.is_dir():
+        return out
     for path in directory.glob("*.json"):
         try:
             data = _read_json(path)
         except (OSError, ValueError, json.JSONDecodeError):
-            continue
-        if data.get("scene_id") != scene_id:
             continue
         if data.get("deleted_at"):
             continue
@@ -139,7 +227,10 @@ def create_annotation(
             "suffix": suffix or "",
         },
     }
-    _write_json(_annotation_path(project_slug, annotation_id, settings), payload)
+    path = _annotation_path_for_scene(
+        project_slug, scene_id, annotation_id, settings=settings, create_dir=True
+    )
+    _write_json(path, payload)
     return payload
 
 
@@ -151,7 +242,10 @@ def update_annotation(
     settings: Settings | None = None,
 ) -> dict[str, Any]:
     settings = settings or get_settings()
-    data = get_annotation(project_slug, annotation_id, settings=settings)
+    path = _find_annotation_path(project_slug, annotation_id, settings=settings)
+    if path is None:
+        raise FileNotFoundError(f"Annotation not found: {annotation_id}")
+    data = _read_json(path)
     if "body" in patch and patch["body"] is not None:
         data["body"] = str(patch["body"]).strip() or "note"
     if "resolved" in patch and patch["resolved"] is not None:
@@ -171,7 +265,7 @@ def update_annotation(
                 anchor[key] = patch["anchor"][key]
         data["anchor"] = anchor
     data["updated_at"] = _now_iso()
-    _write_json(_annotation_path(project_slug, annotation_id, settings), data)
+    _write_json(path, data)
     return data
 
 
@@ -181,10 +275,79 @@ def delete_annotation(
     *,
     settings: Settings | None = None,
 ) -> None:
-    path = _annotation_path(project_slug, annotation_id, settings)
-    if not path.is_file():
+    path = _find_annotation_path(project_slug, annotation_id, settings=settings)
+    if path is None:
         raise FileNotFoundError(f"Annotation not found: {annotation_id}")
     path.unlink()
+    # Remove empty annotations dir
+    parent = path.parent
+    try:
+        if parent.is_dir() and parent.name.endswith(".annotations") and not any(
+            parent.iterdir()
+        ):
+            parent.rmdir()
+    except OSError:
+        pass
+
+
+def read_annotations_bundle(
+    project_slug: str,
+    scene_id: str,
+    *,
+    settings: Settings | None = None,
+) -> list[dict[str, Any]]:
+    """All annotation records for a scene (for trash packing)."""
+    try:
+        directory = annotations_dir_for_scene(
+            project_slug, scene_id, settings=settings, create=False
+        )
+    except FileNotFoundError:
+        return []
+    if not directory.is_dir():
+        return []
+    out: list[dict[str, Any]] = []
+    for path in directory.glob("*.json"):
+        try:
+            out.append(_read_json(path))
+        except (OSError, ValueError, json.JSONDecodeError):
+            continue
+    return out
+
+
+def write_annotations_bundle(
+    project_slug: str,
+    scene_id: str,
+    annotations: list[dict[str, Any]],
+    *,
+    settings: Settings | None = None,
+) -> None:
+    """Restore annotation files next to a scene (e.g. after trash restore)."""
+    if not annotations:
+        return
+    directory = annotations_dir_for_scene(
+        project_slug, scene_id, settings=settings, create=True
+    )
+    for data in annotations:
+        ann_id = str(data.get("id") or "").strip()
+        if not ann_id:
+            continue
+        _write_json(directory / f"{ann_id}.json", data)
+
+
+def remove_annotations_dir(
+    project_slug: str,
+    scene_id: str,
+    *,
+    settings: Settings | None = None,
+) -> None:
+    try:
+        directory = annotations_dir_for_scene(
+            project_slug, scene_id, settings=settings, create=False
+        )
+    except FileNotFoundError:
+        return
+    if directory.is_dir():
+        shutil.rmtree(directory, ignore_errors=True)
 
 
 def migrate_marks_from_html(
@@ -214,7 +377,6 @@ def migrate_marks_from_html(
             else ""
         ) or "note"
         quote = _strip_tags(inner)
-        # Approximate offsets from tag-stripped prefix (editor reattaches by quote).
         before = html[: match.start()]
         from_pos = len(re.sub(r"<[^>]+>", "", before))
         to_pos = from_pos + len(quote)

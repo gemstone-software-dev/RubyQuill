@@ -1,4 +1,4 @@
-"""Annotation REST endpoints (filesystem store under ``_annotations/``)."""
+"""Annotation REST endpoints (``<scene_id>.annotations/<id>.json`` beside scenes)."""
 
 from __future__ import annotations
 

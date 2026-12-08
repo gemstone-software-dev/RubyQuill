@@ -55,7 +55,7 @@ class SceneService:
         meta = _read_json(meta_path)
         title = meta.get("title", title)
 
-        # Migrate legacy <mark data-rq-comment> into _annotations/ once.
+        # Migrate legacy <mark data-rq-comment> into <scene_id>.annotations/ once.
         if "data-rq-comment" in body:
             cleaned_body, _created = ann_fs.migrate_marks_from_html(
                 project_slug,

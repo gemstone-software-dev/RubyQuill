@@ -96,8 +96,6 @@ Default (content = local):
 │   └── _folder.json
 ├── _spell/
 │   └── project.dic                 # Hunspell-style custom word list (one word per line)
-├── _annotations/
-│   └── <uuid7>.json                # One file per annotation (not embedded in scene HTML)
 ├── manuscript/                     # Section → Chapter → Scene
 │   ├── _folder.json                # Root ordering of Sections
 │   └── 0195f8a1-.../               # Section folder
@@ -105,7 +103,9 @@ Default (content = local):
 │       └── 0195f8a2-.../           # Chapter folder
 │           ├── _folder.json
 │           ├── 0195f8a3-....html   # Scene HTML (UUIDv7 named)
-│           └── 0195f8a3-....json   # Scene sidecar metadata
+│           ├── 0195f8a3-....json   # Scene sidecar metadata
+│           └── 0195f8a3-....annotations/  # One JSON file per annotation
+│               └── 0195f8d0-....json
 ├── story_bible/
 │   ├── characters/                 # <uuid7>.json (+ optional .html notes)
 │   ├── locations/
@@ -150,8 +150,8 @@ Default (content = local):
    ```
    Ids are user-assignable slugs matching `[A-Za-z0-9_-]+` (default next integer). Multiple refs may share one id. Deleting the last ref removes its aside (no orphans).
 8. **Annotations (comments):** Not embedded in scene HTML. Each note is
-   `_annotations/<uuid7>.json` (see §12a). Legacy `<mark data-rq-comment="…">`
-   marks are migrated out of HTML on scene load.
+   `<scene_id>.annotations/<uuid7>.json` beside the scene (see §12a). Legacy
+   `<mark data-rq-comment="…">` marks are migrated out of HTML on scene load.
 
 ---
 
@@ -461,11 +461,13 @@ Soft-deleted cards move under `_trash/` (never hard-unlinked).
 
 ---
 
-## 12a. Annotations (`_annotations/<uuid7>.json`)
+## 12a. Annotations (`<scene_id>.annotations/<uuid7>.json`)
 
-One file per annotation. Live author notes use `review_id: null` and
-`scene_id` of the open scene. A future Review RP flow may set `review_id`
-without changing this shape.
+One file per annotation, stored next to the scene HTML/JSON as
+``manuscript/<section>/<chapter>/<scene_id>.annotations/<anno_id>.json``
+(same sibling layout under front/back matter). Live author notes use
+`review_id: null`. A future Review RP flow may set `review_id` without
+changing this shape.
 
 ```json
 {
@@ -504,9 +506,10 @@ without changing this shape.
 | `anchor.from` / `to` | ProseMirror positions at create/last sync |
 | `anchor.quote` + `prefix` / `suffix` | Reattach after edits |
 
-Annotations are included in project backups and never written into scene HTML.
-Compile ignores the annotation store. Legacy `<mark data-rq-comment>` HTML is
-migrated into this store on scene load.
+Annotations move with the scene (binder move / trash restore pack the
+``.annotations`` directory). They are included in project backups and never
+written into scene HTML. Compile ignores the annotation store. Legacy
+`<mark data-rq-comment>` HTML is migrated into this store on scene load.
 
 ---
 

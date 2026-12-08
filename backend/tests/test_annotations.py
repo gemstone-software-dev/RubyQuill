@@ -69,6 +69,20 @@ def test_annotation_crud_and_migrate(settings: Settings, monkeypatch):
     assert ann["anchor"]["quote"] == "hello world"
     ann_id = ann["id"]
 
+    # On-disk: beside the scene, not project-root _annotations/
+    from pathlib import Path
+
+    from app.fs.paths import resolve_project
+    from app.fs.tree import find_scene_paths
+
+    paths = find_scene_paths(slug, scene_id)
+    assert paths
+    html_path, _meta = paths
+    ann_path = html_path.parent / f"{scene_id}.annotations" / f"{ann_id}.json"
+    assert ann_path.is_file()
+    legacy = resolve_project(slug) / "_annotations" / f"{ann_id}.json"
+    assert not legacy.exists()
+
     listed = client.get(f"/api/projects/{slug}/scenes/{scene_id}/annotations")
     assert listed.status_code == 200
     assert len(listed.json()["annotations"]) == 1
@@ -88,13 +102,7 @@ def test_annotation_crud_and_migrate(settings: Settings, monkeypatch):
 
     # Inject legacy marks into scene HTML then load → migrate
     import re
-    from pathlib import Path
 
-    from app.fs.tree import find_scene_paths
-
-    paths = find_scene_paths(slug, scene_id)
-    assert paths
-    html_path, _meta = paths
     raw = Path(html_path).read_text(encoding="utf-8")
     marked = re.sub(
         r"(<p[^>]*>)",

@@ -121,6 +121,7 @@ def _soft_delete_scene_body(
             meta = json.load(fh)
 
     from app.fs.epub_matter import is_epub_role_scene_meta
+    from app.fs import annotations as ann_fs
 
     if is_epub_role_scene_meta(meta) or loc.get("parent_relpath") == "front_matter/epub":
         raise ValueError("Cannot delete EPUB front matter role templates")
@@ -129,6 +130,9 @@ def _soft_delete_scene_body(
         {k: v for k, v in a.items() if k in ("kind", "title", "id")}
         for a in loc["ancestry"]
     ]
+    annotations = ann_fs.read_annotations_bundle(
+        project_slug, scene_id, settings=settings
+    )
     payload = {
         "trash_type": "scene",
         "original_relpath": str(html_path.relative_to(root)).replace("\\", "/"),
@@ -139,6 +143,7 @@ def _soft_delete_scene_body(
         "deleted_at": _now_iso(),
         "html": html,
         "meta": meta,
+        "annotations": annotations,
     }
     trash_path = _scene_trash_path(root, scene_id)
     atomic_write_text(
@@ -154,6 +159,7 @@ def _soft_delete_scene_body(
     write_folder_meta(parent, parent_meta)
     html_path.unlink(missing_ok=True)
     meta_path.unlink(missing_ok=True)
+    ann_fs.remove_annotations_dir(project_slug, scene_id, settings=settings)
 
     _append_trash_order(root, scene_id)
     return {
@@ -324,6 +330,15 @@ def _restore_scene_body(
     atomic_write_text(html_path, html if html.endswith("\n") else html + "\n")
     atomic_write_text(
         meta_path, json.dumps(meta, indent=2, ensure_ascii=False) + "\n"
+    )
+
+    from app.fs import annotations as ann_fs
+
+    ann_fs.write_annotations_bundle(
+        project_slug,
+        scene_id,
+        list(payload.get("annotations") or []),
+        settings=settings,
     )
 
     parent_meta = _read_folder(parent / "_folder.json")

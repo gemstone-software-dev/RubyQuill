@@ -156,7 +156,8 @@ Prefix: `/api/projects/{slug}/spellcheck`
 
 ## Annotations
 
-Comments live under `_annotations/<uuid7>.json` (not in scene HTML).
+Comments live under `<scene_id>.annotations/<uuid7>.json` beside the scene
+(not in scene HTML).
 
 | Method | Path | Purpose |
 |--------|------|---------|

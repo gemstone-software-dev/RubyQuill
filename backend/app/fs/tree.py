@@ -491,11 +491,19 @@ def _move_node_body(
                 raise ValueError("EPUB front matter role scenes cannot be moved")
         dest_html = to_parent / f"{node_id}.html"
         dest_meta = to_parent / f"{node_id}.json"
+        src_ann = from_parent / f"{node_id}.annotations"
+        dest_ann = to_parent / f"{node_id}.annotations"
         if dest_html.exists() or dest_meta.exists():
             raise FileExistsError(f"Scene already exists in destination: {node_id}")
+        if dest_ann.exists():
+            raise FileExistsError(
+                f"Scene annotations already exist in destination: {node_id}"
+            )
         shutil.move(str(src_html), str(dest_html))
         if src_meta.is_file():
             shutil.move(str(src_meta), str(dest_meta))
+        if src_ann.is_dir():
+            shutil.move(str(src_ann), str(dest_ann))
     else:
         src_dir = from_parent / node_id
         dest_dir = to_parent / node_id

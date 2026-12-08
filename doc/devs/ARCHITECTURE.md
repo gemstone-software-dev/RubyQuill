@@ -80,7 +80,7 @@ WAL line formats: [`SPEC.md`](./SPEC.md#10-wal). Restore Points: [`SPEC.md`](./S
 
 ### Custom nodes & marks
 
-Typography (smart quotes, em-dashes, ellipses); scene markers; footnotes (inline `data-rq-fn-ref` + scene-end `data-rq-footnotes` asides with rich text; marker style `ordinal|symbol|id`); annotations/comments stored under `_annotations/` (editor decorations; never inlined into scene HTML; compile ignores them); underline; text align; template pills (`span data-rq-var`, displayed as `<$…>`); context menu with spellcheck, Add to Dictionary, Create Lore Card, insert helpers.
+Typography (smart quotes, em-dashes, ellipses); scene markers; footnotes (inline `data-rq-fn-ref` + scene-end `data-rq-footnotes` asides with rich text; marker style `ordinal|symbol|id`); annotations/comments stored as `<scene_id>.annotations/*.json` beside each scene (editor decorations; never inlined into scene HTML; compile ignores them); underline; text align; template pills (`span data-rq-var`, displayed as `<$…>`); context menu with spellcheck, Add to Dictionary, Create Lore Card, insert helpers.
 
 ### Live metrics
 
@@ -108,7 +108,7 @@ Single-pass counter (strip tags/comments/annotations, unescape entities, em-dash
 
 1. Job API (`POST /api/projects/{slug}/compile`) builds a profile-agnostic **page IR** off the event loop (thread); status under `_exports/jobs/`. Optional `include_ids` (binder selection) and per-job `overrides` for export fields.
 2. Walk manuscript sections → chapters → scenes; concatenate scenes per chapter (no scene titles by default; keep scene breaks).
-3. Strip any legacy comment marks; expand closed `<$…>` / `data-rq-var` placeholders; inject glossaries. Annotations in `_annotations/` are never part of scene HTML.
+3. Strip any legacy comment marks; expand closed `<$…>` / `data-rq-var` placeholders; inject glossaries. Scene-adjacent `.annotations/` files are never part of scene HTML.
 4. **HTML book profile:** generated `index.html` from editable `export/templates/book/` — title, author, content note, **inlined binder front_matter**, TOC, copyright/imprint; one HTML file per chapter; **back_matter scenes as pages after chapters**.
 5. **EPUB 3 profile (hand-rolled, no EbookLib):** editable `export/templates/epub/` with paper-book `front_matter/` pages (cover, title, copyright/colophon, dedication, content note — vertically + horizontally centered where appropriate); `nav.xhtml` + OPF spine; mono emoji fonts; color CSS only when `export_font_colors`.
 6. Package assets into HTML site zip and/or `.epub` (both → wrapper zip). EPUBCheck runs in CI on a fixture compile, not at runtime.
