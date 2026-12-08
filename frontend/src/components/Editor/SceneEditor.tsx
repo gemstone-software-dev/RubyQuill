@@ -210,6 +210,9 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
           "font-prose text-[1.125rem] leading-[1.75]",
           "bg-[var(--rq-page-bg)] text-[var(--rq-page-fg)]"
         ),
+        // Browser spellcheck ignores lore/project dictionaries; RubyQuill
+        // spellcheck is handled via the context menu + backend API.
+        spellcheck: "false",
       },
       handleDrop: (view, event, _slice, moved) => {
         // Internal node moves (figures/footnotes) keep default behavior.
