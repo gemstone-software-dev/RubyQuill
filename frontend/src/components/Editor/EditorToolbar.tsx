@@ -630,9 +630,25 @@ export function EditorToolbar({
               variant="ghost"
               className="h-7 px-2 text-xs"
               disabled={disabled}
+              title="Mark selected text as a comment (hover the highlight to read it)"
+              onMouseDown={(e) => {
+                // Keep editor selection when clicking the toolbar control.
+                e.preventDefault();
+              }}
               onClick={() => {
-                const note = window.prompt("Comment note", "note") ?? "note";
-                editor.chain().focus().setComment(note).run();
+                if (editor.state.selection.empty) {
+                  window.alert(
+                    "Select the text you want to annotate, then choose Comment again."
+                  );
+                  return;
+                }
+                const note = window.prompt("Comment note", "note");
+                if (note == null) return;
+                editor
+                  .chain()
+                  .focus()
+                  .setComment(note.trim() || "note")
+                  .run();
               }}
             >
               Comment

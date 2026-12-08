@@ -224,8 +224,19 @@ export function EditorContextMenu({
             editor.chain().focus().insertFootnote().run();
           })}
           {item("Mark as Comment", () => {
-            const note = window.prompt("Comment note", "note") ?? "note";
-            editor.chain().focus().setComment(note).run();
+            if (editor.state.selection.empty) {
+              window.alert(
+                "Select the text you want to annotate, then choose Mark as Comment again."
+              );
+              return;
+            }
+            const note = window.prompt("Comment note", "note");
+            if (note == null) return;
+            editor
+              .chain()
+              .focus()
+              .setComment(note.trim() || "note")
+              .run();
           })}
           {item("Remove Comment", () =>
             editor.chain().focus().unsetComment().run()

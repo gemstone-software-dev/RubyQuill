@@ -120,8 +120,10 @@ settings — see :ref:`help_settings_footnotes`.
 Comments
 --------
 
-Comments are authoring annotations in the canvas. They are **stripped at
-compile** and do not appear in the HTML zip or EPUB.
+Select text in the scene, then use **Insert → Comment** (or right-click
+**Mark as Comment**) and enter a note. Highlighted text shows a yellow mark;
+hover it to read the note. Comments are **stripped at compile** and do not
+appear in the HTML zip or EPUB.
 
 Images
 ------

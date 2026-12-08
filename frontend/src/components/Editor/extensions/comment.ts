@@ -19,7 +19,13 @@ export const Comment = Mark.create({
       note: {
         default: "",
         parseHTML: (el) => el.getAttribute("data-rq-comment") || "",
-        renderHTML: (attrs) => ({ "data-rq-comment": attrs.note }),
+        renderHTML: (attrs) => {
+          const note = String(attrs.note || "");
+          return {
+            "data-rq-comment": note,
+            ...(note ? { title: note } : {}),
+          };
+        },
       },
     };
   },

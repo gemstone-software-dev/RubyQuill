@@ -59,6 +59,7 @@ import {
   type FontColorValue,
 } from "@/lib/fontColors";
 import { EditorContextMenu } from "./EditorContextMenu";
+import { CommentHoverOverlay } from "./CommentHoverOverlay";
 import { LoreHoverOverlay } from "./LoreHoverOverlay";
 import { EditorToolbar, type ProjectTabActions } from "./EditorToolbar";
 import { AssetPicker } from "./AssetPicker";
@@ -473,6 +474,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
           )}
           <EditorContent editor={editor} />
           <LoreHoverOverlay editor={editor} cards={loreCards} />
+          <CommentHoverOverlay editor={editor} />
         </div>
         {projectSlug && (
           <AssetPicker

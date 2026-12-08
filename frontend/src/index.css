@@ -286,6 +286,7 @@ body {
 .prose-editor .rq-comment {
   background: #fff3cd;
   border-bottom: 1px dashed #b08900;
+  cursor: help;
 }
 
 .prose-editor .rq-lore-hit {
