@@ -46,12 +46,22 @@ import { AssetPicker } from "@/components/Editor/AssetPicker";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { setImageDragData } from "@/lib/binderImageDnD";
 import { cn } from "@/lib/utils";
+import { QuillIcon } from "./QuillIcon";
 
-type NodeKind = "section" | "chapter" | "scene";
+type NodeKind = "section" | "chapter" | "scene" | "break";
 
 /** Tint Lucide icons; on selected rows inherit paper color instead. */
 function tintIcon(tint: string, selected?: boolean) {
   return cn("h-3.5 w-3.5 shrink-0", !selected && tint);
+}
+
+/** White quill on blue chip for binder major breaks. */
+function BreakBinderIcon() {
+  return (
+    <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm bg-blue-600 text-white">
+      <QuillIcon className="h-2.5 w-2.5" />
+    </span>
+  );
 }
 
 const SECTION_DROP_PREFIX = "drop:section:";
@@ -126,6 +136,7 @@ export type MoveNodeRequest = {
 
 export type DeleteNodeRequest =
   | { kind: "scene"; id: string }
+  | { kind: "break"; id: string }
   | { kind: "chapter"; id: string; sectionId: string }
   | { kind: "section"; id: string }
   | { kind: "lore"; id: string };
@@ -355,6 +366,7 @@ function SortableRow({
   onStartRename,
   onAddSibling,
   onAddChild,
+  onAddBreak,
   onDelete,
   onSetHeaderImage,
   onClearHeaderImage,
@@ -369,7 +381,7 @@ function SortableRow({
   onClick?: () => void;
   leading?: React.ReactNode;
   trailing?: React.ReactNode;
-  kind: "chapter" | "scene";
+  kind: "chapter" | "scene" | "break";
   editing: boolean;
   draft: string;
   onDraftChange: (v: string) => void;
@@ -378,6 +390,7 @@ function SortableRow({
   onStartRename: () => void;
   onAddSibling?: () => void;
   onAddChild?: () => void;
+  onAddBreak?: () => void;
   onDelete?: () => void;
   onSetHeaderImage?: () => void;
   onClearHeaderImage?: () => void;
@@ -454,7 +467,11 @@ function SortableRow({
               className={menuItemClass()}
               onSelect={() => onAddSibling()}
             >
-              {kind === "chapter" ? "Add Chapter" : "Add Scene"}
+              {kind === "chapter"
+                ? "Add Chapter"
+                : kind === "break"
+                  ? "Add Scene"
+                  : "Add Scene"}
             </ContextMenu.Item>
           )}
           {kind === "chapter" && onAddChild && (
@@ -466,6 +483,16 @@ function SortableRow({
               Add Scene
             </ContextMenu.Item>
           )}
+          {(kind === "chapter" || kind === "scene" || kind === "break") &&
+            onAddBreak && (
+              <ContextMenu.Item
+                disabled={disabled}
+                className={menuItemClass()}
+                onSelect={() => onAddBreak()}
+              >
+                Add Major Break
+              </ContextMenu.Item>
+            )}
           {onDelete && (
             <ContextMenu.Item
               disabled={disabled}
@@ -604,18 +631,24 @@ export function Binder({
   const sceneParentMap = useMemo(() => {
     const map = new Map<
       string,
-      { chapterPath: string; sectionId: string; chapterId: string }
+      {
+        chapterPath: string;
+        sectionId: string;
+        chapterId: string;
+        kind: "scene" | "break";
+      }
     >();
     for (const section of sections) {
       for (const chapter of section.children ?? []) {
         if (chapter.type !== "chapter") continue;
         const chapterPath = `manuscript/${section.id}/${chapter.id}`;
-        for (const scene of chapter.children ?? []) {
-          if (scene.type === "scene") {
-            map.set(scene.id, {
+        for (const leaf of chapter.children ?? []) {
+          if (leaf.type === "scene" || leaf.type === "break") {
+            map.set(leaf.id, {
               chapterPath,
               sectionId: section.id,
               chapterId: chapter.id,
+              kind: leaf.type,
             });
           }
         }
@@ -731,6 +764,21 @@ export function Binder({
           `${req.parentRelpath}/${node.id}`,
           node.title
         );
+      } else if (kind === "break") {
+        const parts = req.parentRelpath.split("/");
+        if (parts[0] === "manuscript") {
+          if (parts[1]) ensureOpen(parts[1]);
+          if (parts[2]) ensureOpen(parts[2]);
+        } else {
+          ensureOpen(`region:${parts[0]}`);
+        }
+        setSelection({
+          kind: "break",
+          id: node.id,
+          parentRelpath: req.parentRelpath,
+          renameRelpath: req.parentRelpath,
+        });
+        startRename("break", node.id, req.parentRelpath, node.title);
       } else {
         const parts = req.parentRelpath.split("/");
         if (parts[0] === "manuscript") {
@@ -779,7 +827,7 @@ export function Binder({
       });
       return;
     }
-    if (selection.kind === "scene") {
+    if (selection.kind === "scene" || selection.kind === "break") {
       if (selection.parentRelpath === "front_matter/epub") return;
       void createAndRename({
         kind: "scene",
@@ -802,6 +850,8 @@ export function Binder({
     if (selection.kind === "scene") {
       if (selection.parentRelpath === "front_matter/epub") return;
       await onDeleteNode({ kind: "scene", id: selection.id });
+    } else if (selection.kind === "break") {
+      await onDeleteNode({ kind: "break", id: selection.id });
     } else if (selection.kind === "chapter" && selection.sectionId) {
       await onDeleteNode({
         kind: "chapter",
@@ -911,7 +961,7 @@ export function Binder({
         const toPath = `manuscript/${overSectionId}/${firstChapter.id}`;
         if (toPath === source.chapterPath) return;
         await onMoveNode({
-          kind: "scene",
+          kind: source.kind,
           id: activeId,
           fromParentRelpath: source.chapterPath,
           toParentRelpath: toPath,
@@ -922,7 +972,7 @@ export function Binder({
       const overScene = sceneParentMap.get(overId);
       if (overScene && overScene.chapterPath !== source.chapterPath) {
         await onMoveNode({
-          kind: "scene",
+          kind: source.kind,
           id: activeId,
           fromParentRelpath: source.chapterPath,
           toParentRelpath: overScene.chapterPath,
@@ -935,7 +985,7 @@ export function Binder({
         const toPath = `manuscript/${overChapter.sectionId}/${overId}`;
         if (toPath !== source.chapterPath) {
           await onMoveNode({
-            kind: "scene",
+            kind: source.kind,
             id: activeId,
             fromParentRelpath: source.chapterPath,
             toParentRelpath: toPath,
@@ -951,7 +1001,7 @@ export function Binder({
         );
         if (!chapter) return;
         const ids = (chapter.children ?? [])
-          .filter((s) => s.type === "scene")
+          .filter((s) => s.type === "scene" || s.type === "break")
           .map((s) => s.id);
         const oldIndex = ids.indexOf(activeId);
         const newIndex = ids.indexOf(overId);
@@ -968,7 +1018,9 @@ export function Binder({
   ) => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    const kids = (parent.children ?? []).filter((s) => s.type === "scene");
+    const kids = (parent.children ?? []).filter(
+      (s) => s.type === "scene" || s.type === "break"
+    );
     const ids = kids.map((k) => k.id);
     const oldIndex = ids.indexOf(String(active.id));
     const newIndex = ids.indexOf(String(over.id));
@@ -1489,6 +1541,13 @@ export function Binder({
                                     afterId: null,
                                   })
                                 }
+                                onAddBreak={() =>
+                                  void createAndRename({
+                                    kind: "break",
+                                    parentRelpath: chapterPath,
+                                    afterId: null,
+                                  })
+                                }
                                 onDelete={() =>
                                   void onDeleteNode({
                                     kind: "chapter",
@@ -1530,89 +1589,181 @@ export function Binder({
                               {isOpen(chapter.id) && (
                                   <SortableContext
                                     items={(chapter.children ?? [])
-                                      .filter((s) => s.type === "scene")
+                                      .filter(
+                                        (s) =>
+                                          s.type === "scene" || s.type === "break"
+                                      )
                                       .map((s) => s.id)}
                                     strategy={verticalListSortingStrategy}
                                   >
                                     {(chapter.children ?? [])
-                                      .filter((s) => s.type === "scene")
-                                      .map((scene) => (
-                                        <SortableRow
-                                          key={scene.id}
-                                          id={scene.id}
-                                          depth={2}
-                                          label={scene.title}
-                                          kind="scene"
-                                          disabled={readOnly}
-                                          droppable
-                                          leading={
-                                            includeMode && compileIncludeIds ? (
-                                              <CompileIncludeCheck
-                                                nodeId={scene.id}
-                                                cascadeIds={[]}
-                                                includeIds={compileIncludeIds}
-                                                onToggle={
-                                                  onCompileIncludeToggle!
-                                                }
-                                              />
-                                            ) : undefined
-                                          }
-                                          icon={
-                                            <FileText className="h-3.5 w-3.5" />
-                                          }
-                                          selected={
-                                            selectedSceneId === scene.id ||
-                                            isSelected("scene", scene.id)
-                                          }
-                                          onClick={() => {
-                                            setSelection({
-                                              kind: "scene",
-                                              id: scene.id,
-                                              parentRelpath: chapterPath,
-                                              renameRelpath: chapterPath,
-                                              sectionId: section.id,
-                                            });
-                                            onSelectScene(scene.id);
-                                          }}
-                                          editing={isEditing("scene", scene.id)}
-                                          draft={
-                                            isEditing("scene", scene.id) &&
-                                            editing
-                                              ? editing.draft
-                                              : scene.title
-                                          }
-                                          onDraftChange={(v) =>
-                                            setEditing((prev) =>
-                                              prev
-                                                ? { ...prev, draft: v }
-                                                : prev
-                                            )
-                                          }
-                                          onCommit={() => void commitRename()}
-                                          onCancel={cancelRename}
-                                          onStartRename={() =>
-                                            startRename(
+                                      .filter(
+                                        (s) =>
+                                          s.type === "scene" || s.type === "break"
+                                      )
+                                      .map((leaf) =>
+                                        leaf.type === "break" ? (
+                                          <SortableRow
+                                            key={leaf.id}
+                                            id={leaf.id}
+                                            depth={2}
+                                            label={leaf.title}
+                                            kind="break"
+                                            disabled={readOnly}
+                                            droppable
+                                            icon={<BreakBinderIcon />}
+                                            selected={isSelected(
+                                              "break",
+                                              leaf.id
+                                            )}
+                                            onClick={() => {
+                                              setSelection({
+                                                kind: "break",
+                                                id: leaf.id,
+                                                parentRelpath: chapterPath,
+                                                renameRelpath: chapterPath,
+                                                sectionId: section.id,
+                                              });
+                                            }}
+                                            editing={isEditing(
+                                              "break",
+                                              leaf.id
+                                            )}
+                                            draft={
+                                              isEditing("break", leaf.id) &&
+                                              editing
+                                                ? editing.draft
+                                                : leaf.title
+                                            }
+                                            onDraftChange={(v) =>
+                                              setEditing((prev) =>
+                                                prev
+                                                  ? { ...prev, draft: v }
+                                                  : prev
+                                              )
+                                            }
+                                            onCommit={() => void commitRename()}
+                                            onCancel={cancelRename}
+                                            onStartRename={() =>
+                                              startRename(
+                                                "break",
+                                                leaf.id,
+                                                chapterPath,
+                                                leaf.title
+                                              )
+                                            }
+                                            onAddSibling={() =>
+                                              void createAndRename({
+                                                kind: "scene",
+                                                parentRelpath: chapterPath,
+                                                afterId: leaf.id,
+                                              })
+                                            }
+                                            onAddBreak={() =>
+                                              void createAndRename({
+                                                kind: "break",
+                                                parentRelpath: chapterPath,
+                                                afterId: leaf.id,
+                                              })
+                                            }
+                                            onDelete={() =>
+                                              void onDeleteNode({
+                                                kind: "break",
+                                                id: leaf.id,
+                                              })
+                                            }
+                                          />
+                                        ) : (
+                                          <SortableRow
+                                            key={leaf.id}
+                                            id={leaf.id}
+                                            depth={2}
+                                            label={leaf.title}
+                                            kind="scene"
+                                            disabled={readOnly}
+                                            droppable
+                                            leading={
+                                              includeMode &&
+                                              compileIncludeIds ? (
+                                                <CompileIncludeCheck
+                                                  nodeId={leaf.id}
+                                                  cascadeIds={[]}
+                                                  includeIds={
+                                                    compileIncludeIds
+                                                  }
+                                                  onToggle={
+                                                    onCompileIncludeToggle!
+                                                  }
+                                                />
+                                              ) : undefined
+                                            }
+                                            icon={
+                                              <FileText className="h-3.5 w-3.5" />
+                                            }
+                                            selected={
+                                              selectedSceneId === leaf.id ||
+                                              isSelected("scene", leaf.id)
+                                            }
+                                            onClick={() => {
+                                              setSelection({
+                                                kind: "scene",
+                                                id: leaf.id,
+                                                parentRelpath: chapterPath,
+                                                renameRelpath: chapterPath,
+                                                sectionId: section.id,
+                                              });
+                                              onSelectScene(leaf.id);
+                                            }}
+                                            editing={isEditing(
                                               "scene",
-                                              scene.id,
-                                              chapterPath,
-                                              scene.title
-                                            )
-                                          }
-                                          onAddSibling={() =>
-                                            void createAndRename({
-                                              kind: "scene",
-                                              parentRelpath: chapterPath,
-                                              afterId: scene.id,
-                                            })
-                                          }
-                                          onDelete={() =>
-                                            void onDeleteNode({
-                                              kind: "scene",
-                                              id: scene.id,
-                                            })
-                                          }
-                                        />
-                                      ))}
+                                              leaf.id
+                                            )}
+                                            draft={
+                                              isEditing("scene", leaf.id) &&
+                                              editing
+                                                ? editing.draft
+                                                : leaf.title
+                                            }
+                                            onDraftChange={(v) =>
+                                              setEditing((prev) =>
+                                                prev
+                                                  ? { ...prev, draft: v }
+                                                  : prev
+                                              )
+                                            }
+                                            onCommit={() => void commitRename()}
+                                            onCancel={cancelRename}
+                                            onStartRename={() =>
+                                              startRename(
+                                                "scene",
+                                                leaf.id,
+                                                chapterPath,
+                                                leaf.title
+                                              )
+                                            }
+                                            onAddSibling={() =>
+                                              void createAndRename({
+                                                kind: "scene",
+                                                parentRelpath: chapterPath,
+                                                afterId: leaf.id,
+                                              })
+                                            }
+                                            onAddBreak={() =>
+                                              void createAndRename({
+                                                kind: "break",
+                                                parentRelpath: chapterPath,
+                                                afterId: leaf.id,
+                                              })
+                                            }
+                                            onDelete={() =>
+                                              void onDeleteNode({
+                                                kind: "scene",
+                                                id: leaf.id,
+                                              })
+                                            }
+                                          />
+                                        )
+                                      )}
                                   </SortableContext>
                               )}
                             </div>

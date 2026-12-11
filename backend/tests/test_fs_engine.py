@@ -196,6 +196,41 @@ def test_create_node_rejects_wrong_parent(project: dict):
         assert "chapter" in str(exc)
 
 
+def test_create_break_json_only_and_reload(project: dict, settings: Settings):
+    slug = project["slug"]
+    tree = load_manuscript_tree(slug)
+    section = tree.root.children[0]
+    chapter = section.children[0]  # type: ignore[union-attr]
+    scene = chapter.children[0]  # type: ignore[union-attr]
+    chapter_path = f"manuscript/{section.id}/{chapter.id}"  # type: ignore[union-attr]
+
+    br = create_node(
+        slug,
+        kind="break",
+        parent_relpath=chapter_path,
+        after_id=scene.id,  # type: ignore[union-attr]
+        title="Act II",
+    )
+    assert br["node"]["type"] == "break"
+    assert br["node"]["title"] == "Act II"
+    assert br["parent_order"] == [scene.id, br["node"]["id"]]  # type: ignore[union-attr]
+
+    root = settings.projects_dir / slug
+    meta_path = root / chapter_path / f"{br['node']['id']}.json"
+    html_path = root / chapter_path / f"{br['node']['id']}.html"
+    assert meta_path.is_file()
+    assert not html_path.exists()
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    assert meta["type"] == "break"
+
+    reloaded = load_manuscript_tree(slug)
+    kids = reloaded.root.children[0].children[0].children  # type: ignore[union-attr]
+    assert len(kids) == 2
+    assert kids[0].id == scene.id  # type: ignore[union-attr]
+    assert kids[1].id == br["node"]["id"]
+    assert getattr(kids[1], "title", None) == "Act II"
+
+
 def test_session_lock_readonly_second_session(project: dict, user_id: str):
     locks = LockService()
     slug = project["slug"]

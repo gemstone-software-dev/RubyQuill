@@ -32,16 +32,18 @@ FolderType = Literal[
     "back_matter",
     "front_matter_epub",
 ]
-NodeKind = Literal["section", "chapter", "scene"]
+NodeKind = Literal["section", "chapter", "scene", "break"]
 MatterKind = Literal["front_matter", "back_matter"]
 
 _DEFAULT_TITLES: dict[NodeKind, str] = {
     "section": "New Section",
     "chapter": "New Chapter",
     "scene": "New Scene",
+    "break": "Major Break",
 }
 
 _SCENE_PARENT_TYPES = frozenset({"chapter", "front_matter", "back_matter"})
+_BREAK_PARENT_TYPES = _SCENE_PARENT_TYPES
 _MATTER_RELpaths = {
     "front_matter": "front_matter/default",
     "back_matter": "back_matter/default",
@@ -65,13 +67,22 @@ class SceneNode:
 
 
 @dataclass
+class BreakNode:
+    """Binder major scene break — JSON sidecar only, no HTML body."""
+
+    id: str
+    title: str
+    meta_path: str
+
+
+@dataclass
 class FolderNode:
     id: str
     type: FolderType
     title: str
     path: str
     meta: dict[str, Any] = field(default_factory=dict)
-    children: list[FolderNode | SceneNode] = field(default_factory=list)
+    children: list[FolderNode | SceneNode | BreakNode] = field(default_factory=list)
 
 
 @dataclass
@@ -165,7 +176,7 @@ def create_node(
     settings: Settings | None = None,
     _ops: bool = True,
 ) -> dict[str, Any]:
-    """Create a section, chapter, or scene under ``parent_relpath``.
+    """Create a section, chapter, scene, or break under ``parent_relpath``.
 
     Inserts the new id into the parent's ``order`` immediately after ``after_id``,
     or appends when ``after_id`` is None. Returns ``{node, parent_order}``.
@@ -234,6 +245,16 @@ def _create_node_body(
             raise ValueError(
                 f"Cannot create chapter under {parent_type!r}; expected 'section'"
             )
+    elif kind == "break":
+        if parent_type == "front_matter_epub":
+            raise ValueError(
+                "Cannot create breaks under EPUB front matter; role templates are fixed"
+            )
+        if parent_type not in _BREAK_PARENT_TYPES:
+            raise ValueError(
+                f"Cannot create break under {parent_type!r}; "
+                "expected chapter, front_matter, or back_matter"
+            )
     elif parent_type == "front_matter_epub":
         raise ValueError(
             "Cannot create scenes under EPUB front matter; role templates are fixed"
@@ -267,6 +288,21 @@ def _create_node_body(
                     "meta_path": str(meta_path),
                     "word_count": word_count,
                     "character_count": character_count,
+                },
+                "parent_order": order,
+            }
+        if kind == "break":
+            meta_path = parent / f"{new_id}.json"
+            existing_title = cleaned_title
+            if meta_path.is_file():
+                existing = json.loads(meta_path.read_text(encoding="utf-8"))
+                existing_title = str(existing.get("title") or cleaned_title)
+            return {
+                "node": {
+                    "id": new_id,
+                    "type": "break",
+                    "title": existing_title,
+                    "meta_path": str(meta_path),
                 },
                 "parent_order": order,
             }
@@ -330,6 +366,33 @@ def _create_node_body(
             "path": str(chapter_dir),
             "meta": meta,
             "children": [],
+        }
+    elif kind == "break":
+        meta_path = parent / f"{new_id}.json"
+        break_meta = {
+            "id": new_id,
+            "type": "break",
+            "title": cleaned_title,
+            "created_at": _now_iso(),
+            "updated_at": _now_iso(),
+        }
+        if not meta_path.is_file():
+            atomic_write_text(
+                meta_path, json.dumps(break_meta, indent=2, ensure_ascii=False) + "\n"
+            )
+        else:
+            existing = json.loads(meta_path.read_text(encoding="utf-8"))
+            break_meta = {
+                **break_meta,
+                **existing,
+                "type": "break",
+                "title": existing.get("title") or cleaned_title,
+            }
+        node = {
+            "id": new_id,
+            "type": "break",
+            "title": break_meta.get("title", cleaned_title),
+            "meta_path": str(meta_path),
         }
     else:
         meta_name = f"{new_id}.json"
@@ -453,6 +516,11 @@ def _move_node_body(
             raise ValueError("EPUB front matter role scenes cannot be moved")
         if from_type not in _SCENE_PARENT_TYPES or to_type not in _SCENE_PARENT_TYPES:
             raise ValueError("Scenes can only move under chapter or matter folders")
+    elif kind == "break":
+        if from_type == "front_matter_epub" or to_type == "front_matter_epub":
+            raise ValueError("EPUB front matter cannot host breaks")
+        if from_type not in _BREAK_PARENT_TYPES or to_type not in _BREAK_PARENT_TYPES:
+            raise ValueError("Breaks can only move under chapter or matter folders")
     else:
         raise ValueError(f"Unknown kind: {kind}")
 
@@ -505,6 +573,14 @@ def _move_node_body(
             shutil.move(str(src_meta), str(dest_meta))
         if src_ann.is_dir():
             shutil.move(str(src_ann), str(dest_ann))
+    elif kind == "break":
+        src_meta = from_parent / f"{node_id}.json"
+        if not src_meta.is_file():
+            raise FileNotFoundError(f"Break not found: {node_id}")
+        dest_meta = to_parent / f"{node_id}.json"
+        if dest_meta.exists() or (to_parent / f"{node_id}.html").exists():
+            raise FileExistsError(f"Break already exists in destination: {node_id}")
+        shutil.move(str(src_meta), str(dest_meta))
     else:
         src_dir = from_parent / node_id
         dest_dir = to_parent / node_id
@@ -579,8 +655,8 @@ def load_matter_folder(project_slug: str, kind: MatterKind) -> FolderNode:
     rel = _MATTER_RELpaths[kind]
     folder = root / rel
     meta = _read_folder(folder / "_folder.json")
-    children: list[FolderNode | SceneNode] = list(
-        _load_scenes(folder, meta.get("order", []))
+    children: list[FolderNode | SceneNode | BreakNode] = list(
+        _load_chapter_children(folder, meta.get("order", []))
     )
     if kind == "front_matter":
         from app.fs.epub_matter import EPUB_FOLDER_ID, EPUB_FOLDER_TYPE, EPUB_MATTER_RELPATH
@@ -594,7 +670,7 @@ def load_matter_folder(project_slug: str, kind: MatterKind) -> FolderNode:
                 title=epub_meta.get("title", "EPUB"),
                 path=str(epub_dir),
                 meta=epub_meta,
-                children=_load_scenes(epub_dir, epub_meta.get("order", [])),
+                children=_load_chapter_children(epub_dir, epub_meta.get("order", [])),
             )
         )
     return FolderNode(
@@ -641,48 +717,67 @@ def _load_chapters(section_dir: Path, order: list[str]) -> list[FolderNode]:
                 title=meta.get("title", chapter_id),
                 path=str(chapter_dir),
                 meta=meta,
-                children=_load_scenes(chapter_dir, meta.get("order", [])),
+                children=_load_chapter_children(chapter_dir, meta.get("order", [])),
             )
         )
+    return nodes
+
+
+def _is_break_meta(meta: dict[str, Any]) -> bool:
+    return meta.get("type") == "break"
+
+
+def _load_chapter_children(
+    chapter_dir: Path, order: list[str]
+) -> list[SceneNode | BreakNode]:
+    """Load ordered chapter/matter children: scenes (HTML) and major breaks (JSON)."""
+    nodes: list[SceneNode | BreakNode] = []
+    for child_id in order:
+        html_path = chapter_dir / f"{child_id}.html"
+        meta_path = chapter_dir / f"{child_id}.json"
+        meta: dict[str, Any] = {}
+        if meta_path.is_file():
+            with open(meta_path, encoding="utf-8") as fh:
+                meta = json.load(fh)
+
+        if html_path.is_file():
+            title = meta.get("title", child_id) if meta else child_id
+            status = meta.get("status", "draft") if meta else "draft"
+            epub_role: str | None = None
+            role = meta.get("epub_role") if meta else None
+            if isinstance(role, str) and role.strip():
+                epub_role = role.strip()
+            word_count, character_count = _resolve_scene_counts(
+                html_path, meta_path, meta
+            )
+            nodes.append(
+                SceneNode(
+                    id=child_id,
+                    title=title,
+                    status=status,
+                    path=str(html_path),
+                    meta_path=str(meta_path),
+                    word_count=word_count,
+                    character_count=character_count,
+                    epub_role=epub_role,
+                )
+            )
+            continue
+
+        if meta_path.is_file() and _is_break_meta(meta):
+            nodes.append(
+                BreakNode(
+                    id=child_id,
+                    title=str(meta.get("title") or "Major Break"),
+                    meta_path=str(meta_path),
+                )
+            )
     return nodes
 
 
 def _load_scenes(chapter_dir: Path, order: list[str]) -> list[SceneNode]:
-    nodes: list[SceneNode] = []
-    for scene_id in order:
-        html_path = chapter_dir / f"{scene_id}.html"
-        meta_path = chapter_dir / f"{scene_id}.json"
-        if not html_path.is_file():
-            continue
-        title = scene_id
-        status = "draft"
-        meta: dict[str, Any] = {}
-        epub_role: str | None = None
-        if meta_path.is_file():
-            with open(meta_path, encoding="utf-8") as fh:
-                meta = json.load(fh)
-            title = meta.get("title", title)
-            status = meta.get("status", status)
-            role = meta.get("epub_role")
-            if isinstance(role, str) and role.strip():
-                epub_role = role.strip()
-
-        word_count, character_count = _resolve_scene_counts(
-            html_path, meta_path, meta
-        )
-        nodes.append(
-            SceneNode(
-                id=scene_id,
-                title=title,
-                status=status,
-                path=str(html_path),
-                meta_path=str(meta_path),
-                word_count=word_count,
-                character_count=character_count,
-                epub_role=epub_role,
-            )
-        )
-    return nodes
+    """Backward-compatible scene-only loader."""
+    return [n for n in _load_chapter_children(chapter_dir, order) if isinstance(n, SceneNode)]
 
 
 def _scene_body_html(raw: str) -> str:
@@ -733,7 +828,7 @@ def _read_folder(path: Path) -> dict[str, Any]:
     return data
 
 
-def _node_to_dict(node: FolderNode | SceneNode) -> dict[str, Any]:
+def _node_to_dict(node: FolderNode | SceneNode | BreakNode) -> dict[str, Any]:
     if isinstance(node, SceneNode):
         out: dict[str, Any] = {
             "id": node.id,
@@ -748,6 +843,13 @@ def _node_to_dict(node: FolderNode | SceneNode) -> dict[str, Any]:
         if node.epub_role:
             out["epub_role"] = node.epub_role
         return out
+    if isinstance(node, BreakNode):
+        return {
+            "id": node.id,
+            "type": "break",
+            "title": node.title,
+            "meta_path": node.meta_path,
+        }
     return {
         "id": node.id,
         "type": node.type,
@@ -756,6 +858,37 @@ def _node_to_dict(node: FolderNode | SceneNode) -> dict[str, Any]:
         "meta": node.meta,
         "children": [_node_to_dict(c) for c in node.children],
     }
+
+
+def update_break_title(
+    project_slug: str,
+    break_id: str,
+    title: str,
+    *,
+    settings: Settings | None = None,
+) -> dict[str, Any]:
+    """Rename a binder major break (JSON sidecar only)."""
+    settings = settings or get_settings()
+    cleaned = title.strip()
+    if not cleaned:
+        raise ValueError("title must not be empty")
+    loc = find_break_location(project_slug, break_id, settings=settings)
+    if not loc:
+        raise FileNotFoundError(f"Break not found: {break_id}")
+    meta_path: Path = loc["meta_path"]
+    meta: dict[str, Any] = {}
+    if meta_path.is_file():
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta["id"] = break_id
+    meta["type"] = "break"
+    meta["title"] = cleaned
+    meta["updated_at"] = _now_iso()
+    if "created_at" not in meta:
+        meta["created_at"] = meta["updated_at"]
+    atomic_write_text(
+        meta_path, json.dumps(meta, indent=2, ensure_ascii=False) + "\n"
+    )
+    return meta
 
 
 def find_scene_paths(project_slug: str, scene_id: str) -> Optional[tuple[Path, Path]]:
@@ -821,6 +954,69 @@ def find_scene_location(project_slug: str, scene_id: str) -> Optional[dict[str, 
                 "meta_path": meta_path,
                 "parent_relpath": rel,
                 "ancestry": ancestry,
+                "original_parent_title": title,
+                "region": region,
+            }
+    return None
+
+
+def find_break_location(
+    project_slug: str,
+    break_id: str,
+    *,
+    settings: Settings | None = None,
+) -> Optional[dict[str, Any]]:
+    """Return break JSON path plus ancestry for trash/rename operations."""
+    settings = settings or get_settings()
+    root = resolve_project(project_slug, settings)
+    tree = load_manuscript_tree(project_slug)
+    for section in tree.root.children:
+        if not isinstance(section, FolderNode) or section.type != "section":
+            continue
+        for chapter in section.children:
+            if not isinstance(chapter, FolderNode) or chapter.type != "chapter":
+                continue
+            for child in chapter.children:
+                if not isinstance(child, BreakNode) or child.id != break_id:
+                    continue
+                return {
+                    "meta_path": Path(child.meta_path),
+                    "parent_relpath": f"manuscript/{section.id}/{chapter.id}",
+                    "ancestry": [
+                        {"kind": "section", "title": section.title, "id": section.id},
+                        {"kind": "chapter", "title": chapter.title, "id": chapter.id},
+                    ],
+                    "original_parent_title": chapter.title,
+                    "region": "manuscript",
+                }
+
+    ensure_matter_folders(project_slug)
+    matter_dirs: list[tuple[str, str, str]] = [
+        ("front_matter", "front_matter/default", "Front Matter"),
+        ("back_matter", "back_matter/default", "Back Matter"),
+    ]
+    for region, rel, default_title in matter_dirs:
+        folder = root / rel
+        if not (folder / "_folder.json").is_file():
+            continue
+        meta = _read_folder(folder / "_folder.json")
+        title = meta.get("title", default_title)
+        for sid in meta.get("order", []):
+            if sid != break_id:
+                continue
+            meta_path = folder / f"{sid}.json"
+            if not meta_path.is_file():
+                continue
+            try:
+                leaf = json.loads(meta_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                continue
+            if not _is_break_meta(leaf):
+                continue
+            return {
+                "meta_path": meta_path,
+                "parent_relpath": rel,
+                "ancestry": [{"kind": region, "title": title}],
                 "original_parent_title": title,
                 "region": region,
             }

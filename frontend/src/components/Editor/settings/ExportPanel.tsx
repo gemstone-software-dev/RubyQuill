@@ -36,6 +36,9 @@ export function ExportPanel({
   const [coverImage, setCoverImage] = useState<string | null>(
     (config.cover_image as string | null | undefined) ?? null
   );
+  const [majorBreakOrnament, setMajorBreakOrnament] = useState<string | null>(
+    (config.major_break_ornament as string | null | undefined) ?? null
+  );
   const [htmlProfile, setHtmlProfile] = useState<"book" | "blog">(
     config.html_profile === "blog" ? "blog" : "book"
   );
@@ -49,7 +52,9 @@ export function ExportPanel({
   );
   const [saving, setSaving] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerKind, setPickerKind] = useState<"imprint" | "cover">("imprint");
+  const [pickerKind, setPickerKind] = useState<
+    "imprint" | "cover" | "ornament"
+  >("imprint");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -61,6 +66,9 @@ export function ExportPanel({
     setImprintName(String(config.imprint_name || ""));
     setImprintLogo((config.imprint_logo as string | null | undefined) ?? null);
     setCoverImage((config.cover_image as string | null | undefined) ?? null);
+    setMajorBreakOrnament(
+      (config.major_break_ornament as string | null | undefined) ?? null
+    );
     setHtmlProfile(config.html_profile === "blog" ? "blog" : "book");
     setExportFontColors(Boolean(config.export_font_colors));
     setCompileTargets(
@@ -93,6 +101,7 @@ export function ExportPanel({
         imprint_name: imprintName,
         imprint_logo: imprintLogo,
         cover_image: coverImage,
+        major_break_ornament: majorBreakOrnament,
         html_profile: htmlProfile,
         export_font_colors: exportFontColors,
         compile_targets: compileTargets,
@@ -157,6 +166,45 @@ export function ExportPanel({
                   <span className="text-xs text-ink-500">None</span>
                 )}
               </div>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-ink-700">Major break ornament</span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setPickerKind("ornament");
+                    setPickerOpen(true);
+                  }}
+                >
+                  Choose…
+                </Button>
+                {majorBreakOrnament ? (
+                  <>
+                    <span className="truncate text-xs text-ink-600">
+                      {majorBreakOrnament}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setMajorBreakOrnament(null)}
+                    >
+                      Use default
+                    </Button>
+                  </>
+                ) : (
+                  <span className="text-xs text-ink-500">
+                    Default triple quill (~20px)
+                  </span>
+                )}
+              </div>
+              <span className="text-xs text-ink-500">
+                Shown at binder major breaks in HTML/EPUB compile. Clear to
+                restore the stock ornament.
+              </span>
             </div>
             <label className="flex flex-col gap-1">
               <span className="text-ink-700">Content note</span>
@@ -289,6 +337,8 @@ export function ExportPanel({
         onSelect={(img) => {
           if (pickerKind === "cover") {
             setCoverImage(img.path);
+          } else if (pickerKind === "ornament") {
+            setMajorBreakOrnament(img.path);
           } else {
             setImprintLogo(img.path);
           }

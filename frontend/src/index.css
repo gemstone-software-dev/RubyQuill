@@ -149,21 +149,20 @@ body {
 
 .prose-editor hr[data-rq-break="major"] {
   border: none;
-  height: 2em;
-  margin: 1.5em 0;
-  background: transparent;
-  position: relative;
-}
-
-.prose-editor hr[data-rq-break="major"]::after {
-  content: "✦ ✦ ✦";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  letter-spacing: 0.4em;
-  color: var(--rq-page-muted);
-  font-size: 0.85rem;
+  height: 20px;
+  margin: 1.5em auto;
+  max-width: 12rem;
+  background-color: var(--rq-page-muted);
+  -webkit-mask: var(
+      --rq-major-break-ornament,
+      url("/ornaments/major_scene_break.svg")
+    )
+    center / contain no-repeat;
+  mask: var(
+      --rq-major-break-ornament,
+      url("/ornaments/major_scene_break.svg")
+    )
+    center / contain no-repeat;
 }
 
 /* Cream-page marks (light + sepia) */

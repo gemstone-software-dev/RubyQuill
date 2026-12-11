@@ -416,7 +416,7 @@ export const api = {
   createTreeNode: (
     slug: string,
     body: {
-      kind: "section" | "chapter" | "scene";
+      kind: "section" | "chapter" | "scene" | "break";
       parent_relpath: string;
       after_id?: string | null;
       title?: string;
@@ -433,7 +433,7 @@ export const api = {
   moveTreeNode: (
     slug: string,
     body: {
-      kind: "section" | "chapter" | "scene";
+      kind: "section" | "chapter" | "scene" | "break";
       id: string;
       from_parent_relpath: string;
       to_parent_relpath: string;
@@ -455,7 +455,7 @@ export const api = {
   deleteTreeNode: (
     slug: string,
     body: {
-      kind: "section" | "chapter" | "scene";
+      kind: "section" | "chapter" | "scene" | "break";
       id: string;
       section_id?: string;
       parent_relpath?: string;
@@ -466,6 +466,15 @@ export const api = {
       {
         method: "POST",
         body: JSON.stringify(body),
+      }
+    ),
+
+  patchBreakMeta: (slug: string, breakId: string, title: string) =>
+    request<{ meta: { id: string; type: string; title: string } }>(
+      `/api/projects/${encodeSlug(slug)}/tree/breaks/${breakId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ title }),
       }
     ),
 
@@ -646,6 +655,7 @@ export const api = {
       imprint_name?: string;
       imprint_logo?: string | null;
       cover_image?: string | null;
+      major_break_ornament?: string | null;
       compile_targets?: string[];
       author?: string;
       shared?: boolean;

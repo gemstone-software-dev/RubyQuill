@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
 } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
@@ -96,6 +97,8 @@ type Props = {
   projectFonts?: ProjectFont[];
   emojiFontColor?: string;
   emojiFontMono?: string;
+  /** Project-relative assets/images path, or null for stock triple-quill. */
+  majorBreakOrnament?: string | null;
   projectTypography?: TypographyPreferences;
   userTypography?: TypographyPreferences;
   footnoteMarkerStyle?: FootnoteMarkerStyle;
@@ -123,6 +126,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
     projectFonts = [],
     emojiFontColor,
     emojiFontMono,
+    majorBreakOrnament = null,
     projectTypography,
     userTypography,
     footnoteMarkerStyle = "ordinal",
@@ -418,7 +422,18 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
             onInsertImage={() => setPickerOpen(true)}
           />
         )}
-        <div className="relative min-h-0 flex-1 overflow-y-auto bg-[var(--rq-page-bg)]">
+        <div
+          className="relative min-h-0 flex-1 overflow-y-auto bg-[var(--rq-page-bg)]"
+          style={
+            majorBreakOrnament && projectSlug
+              ? ({
+                  ["--rq-major-break-ornament" as string]: `url("/api/projects/${encodeSlug(projectSlug)}/assets/images/${encodeURIComponent(
+                    majorBreakOrnament.split("/").pop() || ""
+                  )}")`,
+                } as CSSProperties)
+              : undefined
+          }
+        >
           {editor && (
             <BubbleMenu
               editor={editor}

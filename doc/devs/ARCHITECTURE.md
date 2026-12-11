@@ -62,7 +62,7 @@ WAL line formats: [`SPEC.md`](./SPEC.md#10-wal). Restore Points: [`SPEC.md`](./S
 - Fixed toolbar (tabs: **Project | Home | Lists | Table | Insert**) plus TipTap **BubbleMenu** on non-empty selection.
 - **Project** (icon ribbon): New / Open / Close (flush+release), Save (checkpoint+git), Backup (`.zip` + `RubyQuill-backup;v1` comment + recovery kit), Restore (overwrite or restore-as; legacy `.rquill` ok), Compile, Rename, Delete.
 - **Project settings** (binder gear or Home paintbrush → Styles): Thunderbird-style sidebar dialog — General, Export, Styles, Fonts, Footnotes (`lore_bfs` deferred).
-- Home: style pickers + paintbrush (opens Styles settings), inline marks, align/indent/blockquote. Insert: Scene Break, Footnote, Comment, Image, heading shortcuts.
+- Home: style pickers + paintbrush (opens Styles settings), inline marks, align/indent/blockquote. Insert: Scene Break (minor), Footnote, Comment, Image, heading shortcuts. Major breaks are binder leaves (quill icon); ornament from Export settings (`major_break_ornament` or stock triple-quill SVG).
 
 ### Named styles & fonts
 
@@ -107,7 +107,7 @@ Single-pass counter (strip tags/comments/annotations, unescape entities, em-dash
 ### HTML book zip + EPUB (shipped)
 
 1. Job API (`POST /api/projects/{slug}/compile`) builds a profile-agnostic **page IR** off the event loop (thread); status under `_exports/jobs/`. Optional `include_ids` (binder selection) and per-job `overrides` for export fields.
-2. Walk manuscript sections → chapters → scenes; concatenate scenes per chapter (no scene titles by default; keep scene breaks).
+2. Walk manuscript sections → chapters → children; concatenate scenes per chapter (no scene titles by default); insert minor breaks between adjacent scenes and major ornaments for binder `break` nodes.
 3. Strip any legacy comment marks; expand closed `<$…>` / `data-rq-var` placeholders; inject glossaries. Scene-adjacent `.annotations/` files are never part of scene HTML.
 4. **HTML book profile:** generated `index.html` from editable `export/templates/book/` — title, author, content note, **inlined binder front_matter**, TOC, copyright/imprint; one HTML file per chapter; **back_matter scenes as pages after chapters**.
 5. **EPUB 3 profile (hand-rolled, no EbookLib):** editable `export/templates/epub/` with paper-book `front_matter/` pages (cover, title, copyright/colophon, dedication, content note — vertically + horizontally centered where appropriate); `nav.xhtml` + OPF spine; mono emoji fonts; color CSS only when `export_font_colors`.

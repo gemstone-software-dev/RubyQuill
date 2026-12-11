@@ -128,10 +128,19 @@ def render_html_book_zip(
     (work / "fonts").mkdir(parents=True, exist_ok=True)
 
     report(40, "Copying assets and fonts")
+    from app.compile.ir import (
+        _STOCK_MAJOR_ORNAMENT,
+        _STOCK_MAJOR_ORNAMENT_KEY,
+        major_break_ornament_css,
+    )
+
     for rel, zip_rel in ir.image_map.items():
-        src = root / rel
-        if not src.is_file():
-            src = root / "assets" / "images" / Path(rel).name
+        if rel == _STOCK_MAJOR_ORNAMENT_KEY:
+            src = _STOCK_MAJOR_ORNAMENT
+        else:
+            src = root / rel
+            if not src.is_file():
+                src = root / "assets" / "images" / Path(rel).name
         if src.is_file():
             dest = work / zip_rel
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -174,10 +183,11 @@ def render_html_book_zip(
         emoji_color=emoji_color,
         emoji_mono=emoji_mono,
     )
+    break_css = major_break_ornament_css(ir.major_break_ornament_zip)
     (work / "css" / "book.css").write_text(
         "\n\n".join(
             p
-            for p in (patched_base, font_css, style_rules, color_css)
+            for p in (patched_base, font_css, style_rules, color_css, break_css)
             if p
         )
         + "\n",

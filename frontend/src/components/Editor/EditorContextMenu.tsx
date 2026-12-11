@@ -223,9 +223,6 @@ export function EditorContextMenu({
           {item("Insert Scene Break", () =>
             editor.chain().focus().insertSceneBreak("minor").run()
           )}
-          {item("Insert Major Break", () =>
-            editor.chain().focus().insertSceneBreak("major").run()
-          )}
           {item("Insert Footnote", () => {
             editor.chain().focus().insertFootnote().run();
           })}

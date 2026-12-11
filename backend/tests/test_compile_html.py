@@ -158,6 +158,31 @@ def test_join_scene_bodies_inserts_minor_break():
     assert "<p>A</p>\n<hr data-rq-break=\"minor\" />\n<p>B</p>" in joined
 
 
+def test_join_chapter_segments_major_between_scenes():
+    from app.compile.ir import join_chapter_segments
+
+    assert join_chapter_segments([]) == ""
+    assert join_chapter_segments([("scene", "<p>A</p>")]) == "<p>A</p>"
+    minor = join_chapter_segments(
+        [("scene", "<p>A</p>"), ("scene", "<p>B</p>")]
+    )
+    assert 'data-rq-break="minor"' in minor
+    major = join_chapter_segments(
+        [
+            ("scene", "<p>A</p>"),
+            ("break", None),
+            ("scene", "<p>B</p>"),
+        ]
+    )
+    assert 'data-rq-break="major"' in major
+    assert 'data-rq-break="minor"' not in major
+    # Leading/trailing breaks without content are dropped
+    assert (
+        join_chapter_segments([("break", None), ("scene", "<p>A</p>"), ("break", None)])
+        == "<p>A</p>"
+    )
+
+
 def test_rewrite_footnote_markers_ordinal():
     html = (
         '<p>See this<sup data-rq-fn-ref="n1" class="rq-footnote">'

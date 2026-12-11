@@ -34,7 +34,8 @@ What the HTML zip contains
 * A generated ``index.html`` (title, author, content note, front matter,
   table of contents, copyright/imprint)
 * One HTML file per chapter (scenes concatenated; scene titles omitted by
-  default; scene breaks preserved)
+  default; minor breaks between scenes; binder major breaks use the Export
+  ornament, default triple-quill ~20px)
 * Back-matter scenes as pages after the chapters
 * CSS, the WOFF2 fonts actually used, and referenced images
 

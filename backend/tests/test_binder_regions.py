@@ -130,6 +130,41 @@ def test_trash_scene_restore_and_empty(project: dict, settings: Settings):
     assert not (settings.projects_dir / slug / "_trash" / f"{scene_id}.scene.json").exists()
 
 
+def test_trash_break_restore(project: dict, settings: Settings):
+    slug = project["slug"]
+    tree = load_manuscript_tree(slug)
+    section = tree.root.children[0]
+    chapter = section.children[0]  # type: ignore[union-attr]
+    scene = chapter.children[0]  # type: ignore[union-attr]
+    chapter_path = f"manuscript/{section.id}/{chapter.id}"  # type: ignore[union-attr]
+    br = create_node(
+        slug,
+        kind="break",
+        parent_relpath=chapter_path,
+        after_id=scene.id,  # type: ignore[union-attr]
+    )
+    break_id = br["node"]["id"]
+
+    trashed = trash_fs.soft_delete_break(slug, break_id)
+    assert trashed["trash_type"] == "break"
+    assert trashed["trashed"] is True
+    assert not (
+        settings.projects_dir / slug / chapter_path / f"{break_id}.json"
+    ).exists()
+
+    items = trash_fs.list_trash(slug)
+    assert any(i["id"] == break_id and i["trash_type"] == "break" for i in items)
+
+    restored = trash_fs.restore_break(slug, break_id)
+    assert restored["id"] == break_id
+    assert (
+        settings.projects_dir / slug / chapter_path / f"{break_id}.json"
+    ).is_file()
+    reloaded = load_manuscript_tree(slug)
+    kids = reloaded.root.children[0].children[0].children  # type: ignore[union-attr]
+    assert any(getattr(k, "id", None) == break_id for k in kids)
+
+
 def test_cascade_delete_section_and_restore_recreates_parents(project: dict):
     slug = project["slug"]
     tree = load_manuscript_tree(slug)

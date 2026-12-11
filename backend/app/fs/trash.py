@@ -15,9 +15,11 @@ from app.fs.paths import resolve_project
 from app.fs.tree import (
     create_node,
     ensure_matter_folders,
+    find_break_location,
     find_scene_location,
     load_manuscript_tree,
     write_folder_meta,
+    _is_break_meta,
     _read_folder,
 )
 
@@ -40,6 +42,10 @@ def _trash_dir(root: Path) -> Path:
 
 def _scene_trash_path(root: Path, scene_id: str) -> Path:
     return _trash_dir(root) / f"{scene_id}.scene.json"
+
+
+def _break_trash_path(root: Path, break_id: str) -> Path:
+    return _trash_dir(root) / f"{break_id}.break.json"
 
 
 def _append_trash_order(root: Path, item_id: str) -> None:
@@ -169,6 +175,176 @@ def _soft_delete_scene_body(
         "original_parent_title": payload["original_parent_title"],
         "deleted_at": payload["deleted_at"],
         "trashed": True,
+    }
+
+
+def soft_delete_break(
+    project_slug: str,
+    break_id: str,
+    *,
+    settings: Settings | None = None,
+    _ops: bool = True,
+) -> dict[str, Any]:
+    settings = settings or get_settings()
+
+    def _work() -> dict[str, Any]:
+        return _soft_delete_break_body(project_slug, break_id, settings=settings)
+
+    if not _ops:
+        return _work()
+    return run_ops_tx(
+        project_slug,
+        "soft_delete_break",
+        {"break_id": break_id},
+        _work,
+        settings=settings,
+    )
+
+
+def _soft_delete_break_body(
+    project_slug: str,
+    break_id: str,
+    *,
+    settings: Settings,
+) -> dict[str, Any]:
+    root = resolve_project(project_slug, settings)
+    loc = find_break_location(project_slug, break_id, settings=settings)
+    if not loc:
+        trash_path = _break_trash_path(root, break_id)
+        if trash_path.is_file():
+            with open(trash_path, encoding="utf-8") as fh:
+                payload = json.load(fh)
+            meta = payload.get("meta") or {}
+            return {
+                "id": break_id,
+                "trash_type": "break",
+                "title": meta.get("title") or break_id,
+                "original_parent_title": payload.get("original_parent_title"),
+                "deleted_at": payload.get("deleted_at"),
+                "trashed": True,
+            }
+        raise FileNotFoundError(f"Break not found: {break_id}")
+
+    meta_path: Path = loc["meta_path"]
+    meta: dict[str, Any] = {}
+    if meta_path.is_file():
+        with open(meta_path, encoding="utf-8") as fh:
+            meta = json.load(fh)
+
+    ancestry = [
+        {k: v for k, v in a.items() if k in ("kind", "title", "id")}
+        for a in loc["ancestry"]
+    ]
+    payload = {
+        "trash_type": "break",
+        "original_relpath": str(meta_path.relative_to(root)).replace("\\", "/"),
+        "ancestry": ancestry,
+        "original_parent_title": loc["original_parent_title"],
+        "parent_relpath": loc["parent_relpath"],
+        "region": loc["region"],
+        "deleted_at": _now_iso(),
+        "meta": meta,
+    }
+    trash_path = _break_trash_path(root, break_id)
+    atomic_write_text(
+        trash_path, json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+    )
+
+    parent = root / loc["parent_relpath"]
+    parent_meta = _read_folder(parent / "_folder.json")
+    parent_meta["order"] = [
+        x for x in parent_meta.get("order", []) if x != break_id
+    ]
+    write_folder_meta(parent, parent_meta)
+    meta_path.unlink(missing_ok=True)
+
+    _append_trash_order(root, break_id)
+    return {
+        "id": break_id,
+        "trash_type": "break",
+        "title": meta.get("title") or break_id,
+        "original_parent_title": payload["original_parent_title"],
+        "deleted_at": payload["deleted_at"],
+        "trashed": True,
+    }
+
+
+def restore_break(
+    project_slug: str,
+    break_id: str,
+    *,
+    settings: Settings | None = None,
+    _ops: bool = True,
+) -> dict[str, Any]:
+    settings = settings or get_settings()
+
+    def _work() -> dict[str, Any]:
+        return _restore_break_body(project_slug, break_id, settings=settings)
+
+    if not _ops:
+        return _work()
+    return run_ops_tx(
+        project_slug,
+        "restore_break",
+        {"break_id": break_id},
+        _work,
+        settings=settings,
+    )
+
+
+def _restore_break_body(
+    project_slug: str,
+    break_id: str,
+    *,
+    settings: Settings,
+) -> dict[str, Any]:
+    root = resolve_project(project_slug, settings)
+    trash_path = _break_trash_path(root, break_id)
+    if not trash_path.is_file():
+        raise FileNotFoundError(f"Trashed break not found: {break_id}")
+
+    with open(trash_path, encoding="utf-8") as fh:
+        payload = json.load(fh)
+
+    parent_relpath = _ensure_ancestry_parents(project_slug, payload)
+    parent = root / parent_relpath
+    meta_path = parent / f"{break_id}.json"
+    if meta_path.exists() or (parent / f"{break_id}.html").exists():
+        trash_path.unlink(missing_ok=True)
+        _remove_trash_order(root, break_id)
+        meta = payload.get("meta") or {"id": break_id, "type": "break", "title": "Major Break"}
+        return {
+            "id": break_id,
+            "title": meta.get("title", break_id),
+            "parent_relpath": parent_relpath,
+            "meta": meta,
+        }
+
+    meta = payload.get("meta") or {
+        "id": break_id,
+        "type": "break",
+        "title": "Major Break",
+    }
+    meta["type"] = "break"
+    meta["id"] = break_id
+    atomic_write_text(
+        meta_path, json.dumps(meta, indent=2, ensure_ascii=False) + "\n"
+    )
+
+    parent_meta = _read_folder(parent / "_folder.json")
+    order = list(parent_meta.get("order") or [])
+    if break_id not in order:
+        order.append(break_id)
+        parent_meta["order"] = order
+        write_folder_meta(parent, parent_meta)
+
+    trash_path.unlink(missing_ok=True)
+    _remove_trash_order(root, break_id)
+    return {
+        "id": break_id,
+        "title": meta.get("title", break_id),
+        "parent_relpath": parent_relpath,
+        "meta": meta,
     }
 
 
@@ -398,14 +574,29 @@ def _soft_delete_chapter_body(
     if not chapter_dir.is_dir():
         return {"trashed_scenes": [], "removed_chapter_id": chapter_id}
     meta = _read_folder(chapter_dir / "_folder.json")
-    scene_ids = list(meta.get("order") or [])
+    child_ids = list(meta.get("order") or [])
     trashed = []
-    for sid in scene_ids:
-        trashed.append(
-            soft_delete_scene(
-                project_slug, sid, settings=settings, _ops=False
+    for cid in child_ids:
+        html_path = chapter_dir / f"{cid}.html"
+        meta_path = chapter_dir / f"{cid}.json"
+        if html_path.is_file():
+            trashed.append(
+                soft_delete_scene(
+                    project_slug, cid, settings=settings, _ops=False
+                )
             )
-        )
+            continue
+        if meta_path.is_file():
+            try:
+                leaf = json.loads(meta_path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError:
+                leaf = {}
+            if _is_break_meta(leaf):
+                trashed.append(
+                    soft_delete_break(
+                        project_slug, cid, settings=settings, _ops=False
+                    )
+                )
 
     section_dir = root / f"manuscript/{section_id}"
     section_meta = _read_folder(section_dir / "_folder.json")
@@ -498,6 +689,26 @@ def list_trash(
                 "id": scene_id,
                 "trash_type": "scene",
                 "title": meta.get("title") or scene_id,
+                "original_parent_title": payload.get("original_parent_title")
+                or "Unknown",
+                "deleted_at": payload.get("deleted_at"),
+                "ancestry": payload.get("ancestry") or [],
+            }
+        )
+
+    for path in trash.glob("*.break.json"):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                payload = json.load(fh)
+        except (OSError, json.JSONDecodeError):
+            continue
+        meta = payload.get("meta") or {}
+        break_id = path.name[: -len(".break.json")]
+        items.append(
+            {
+                "id": break_id,
+                "trash_type": "break",
+                "title": meta.get("title") or break_id,
                 "original_parent_title": payload.get("original_parent_title")
                 or "Unknown",
                 "deleted_at": payload.get("deleted_at"),

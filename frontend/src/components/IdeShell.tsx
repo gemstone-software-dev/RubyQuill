@@ -928,7 +928,7 @@ export function IdeShell({
 
   const onRenameNode = useCallback(
     async (
-      kind: "section" | "chapter" | "scene",
+      kind: "section" | "chapter" | "scene" | "break",
       id: string,
       folderRelpath: string,
       title: string
@@ -944,6 +944,13 @@ export function IdeShell({
             ? { ...prev, meta: res.meta, title: res.meta.title }
             : prev
         );
+        return;
+      }
+      if (kind === "break") {
+        const res = await api.patchBreakMeta(projectSlug, id, title);
+        setTree((prev) => updateNodeTitle(prev, id, res.meta.title));
+        setFrontMatter((prev) => updateNodeTitle(prev, id, res.meta.title));
+        setBackMatter((prev) => updateNodeTitle(prev, id, res.meta.title));
         return;
       }
       const res = await api.renameFolder(projectSlug, folderRelpath, title);
@@ -1816,6 +1823,7 @@ export function IdeShell({
               projectFonts={projectFonts}
               emojiFontColor={projectConfig?.emoji_font_color}
               emojiFontMono={projectConfig?.emoji_font_mono}
+              majorBreakOrnament={projectConfig?.major_break_ornament}
               projectTypography={projectConfig?.typography}
               userTypography={userPreferences?.typography}
               footnoteMarkerStyle={footnoteMarkerStyle}

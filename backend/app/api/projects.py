@@ -29,6 +29,7 @@ from app.fs.tree import (
     load_matter_folder,
     move_node,
     reorder_children,
+    update_break_title,
     update_folder_meta,
     update_folder_title,
     _node_to_dict,
@@ -115,14 +116,14 @@ class FolderMetaBody(BaseModel):
 
 
 class CreateNodeBody(BaseModel):
-    kind: Literal["section", "chapter", "scene"]
+    kind: Literal["section", "chapter", "scene", "break"]
     parent_relpath: str
     after_id: Optional[str] = None
     title: Optional[str] = Field(default=None, min_length=1)
 
 
 class MoveNodeBody(BaseModel):
-    kind: Literal["section", "chapter", "scene"]
+    kind: Literal["section", "chapter", "scene", "break"]
     id: str
     from_parent_relpath: str
     to_parent_relpath: str
@@ -130,10 +131,14 @@ class MoveNodeBody(BaseModel):
 
 
 class DeleteNodeBody(BaseModel):
-    kind: Literal["section", "chapter", "scene"]
+    kind: Literal["section", "chapter", "scene", "break"]
     id: str
     parent_relpath: Optional[str] = None
     section_id: Optional[str] = None
+
+
+class BreakMetaBody(BaseModel):
+    title: str = Field(min_length=1)
 
 
 class ProjectConfigPatch(BaseModel):
@@ -154,6 +159,7 @@ class ProjectConfigPatch(BaseModel):
     imprint_name: Optional[str] = None
     imprint_logo: Optional[str] = None
     cover_image: Optional[str] = None
+    major_break_ornament: Optional[str] = None
     lore_bfs: Optional[dict[str, Any]] = None
     author: Optional[str] = None
     shared: Optional[bool] = None
@@ -656,11 +662,14 @@ def move_tree_node(slug: str, body: MoveNodeBody) -> dict[str, Any]:
 
 @router.post("/{slug}/tree/delete")
 def delete_tree_node(slug: str, body: DeleteNodeBody) -> dict[str, Any]:
-    """Soft-delete scene(s) to trash; cascade for section/chapter."""
+    """Soft-delete scene(s)/break(s) to trash; cascade for section/chapter."""
     project_slug = _slug_param(slug)
     try:
         if body.kind == "scene":
             item = trash_fs.soft_delete_scene(project_slug, body.id)
+            return {"trashed": [item]}
+        if body.kind == "break":
+            item = trash_fs.soft_delete_break(project_slug, body.id)
             return {"trashed": [item]}
         if body.kind == "chapter":
             if not body.section_id:
@@ -677,6 +686,18 @@ def delete_tree_node(slug: str, body: DeleteNodeBody) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     raise HTTPException(status_code=400, detail="Unknown kind")
+
+
+@router.patch("/{slug}/tree/breaks/{break_id}")
+def patch_break_meta(slug: str, break_id: str, body: BreakMetaBody) -> dict[str, Any]:
+    project_slug = _slug_param(slug)
+    try:
+        meta = update_break_title(project_slug, break_id, body.title)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"meta": meta}
 
 
 @router.get("/{slug}/trash")
@@ -706,10 +727,13 @@ def restore_trash_item(slug: str, item_id: str) -> dict[str, Any]:
     project_slug = _slug_param(slug)
     root = resolve_project(project_slug)
     scene_trash = root / "_trash" / f"{item_id}.scene.json"
+    break_trash = root / "_trash" / f"{item_id}.break.json"
     lore_trash = root / "_trash" / f"{item_id}.lore.json"
     try:
         if scene_trash.is_file():
             return {"type": "scene", "item": trash_fs.restore_scene(project_slug, item_id)}
+        if break_trash.is_file():
+            return {"type": "break", "item": trash_fs.restore_break(project_slug, item_id)}
         if lore_trash.is_file():
             from app.fs import lore as lore_fs
 

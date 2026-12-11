@@ -151,7 +151,7 @@ Default (content = local):
    - Named (theme-remapped in the editor): `<span class="theme_red">…</span>` (`red|green|blue|yellow|orange|purple|brown|grey`).
    - Custom hex: `<span class="custom_color_a1b2c3">…</span>` (six lowercase hex digits, no `#`).
 5. **Lists:** `data-rq-list-style` on `<ul>` / `<ol>` (`disc|circle|square|dash|none` or ordered variants).
-6. **Scene breaks:** `<hr data-rq-break="none|minor|major">`.
+6. **Scene breaks:** Inline TipTap markers `<hr data-rq-break="none|minor|major">` (authors insert **minor** / **none**; **major** is legacy in-scene). Binder **major breaks** are separate leaf nodes (`type: "break"`) — JSON sidecar only (`{id}.json`, no HTML) listed in a chapter/matter `_folder.json` `order`. Compile emits `<hr data-rq-break="major">` for binder breaks (with project ornament) and `<hr data-rq-break="minor">` between adjacent scenes.
 7. **Footnotes:** Inline ref `<sup data-rq-fn-ref="<id>"><a href="#fn-<id>" role="doc-noteref">[<id>]</a></sup>` plus an optional scene-end container (omitted when empty):
    ```html
    <div class="rq-footnotes" data-rq-footnotes="true">
@@ -221,6 +221,7 @@ Default seed on project create:
   "imprint_name": "",
   "imprint_logo": null,
   "cover_image": null,
+  "major_break_ornament": null,
   "custom_styles": { },
   "project_fonts": [],
   "lore_bfs": { "max_depth": 2, "max_token_budget": 4000 }
@@ -247,6 +248,7 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `imprint_name` | Imprint / publisher label. |
 | `imprint_logo` | Project-relative image path (`assets/images/…`) or `null`. |
 | `cover_image` | Project-relative image path for EPUB cover (`assets/images/…`) or `null`. |
+| `major_break_ornament` | Project-relative image for binder major breaks (`assets/images/…`), or `null` for the stock triple-quill SVG (`frontend/public/ornaments/major_scene_break.svg` / compile stock). |
 
 ### `export_font_colors`
 

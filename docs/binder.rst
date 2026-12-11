@@ -16,6 +16,9 @@ A typical manuscript tree contains:
 * **Chapters** — containers for scenes (stacked-documents icon); may have
   a header image
 * **Scenes** — editable HTML documents you open in the editor
+* **Major breaks** — structural separators between scenes (white quill
+  on blue). They have no scene body; compile renders the project’s major
+  break ornament (default: triple quill). Add via the binder context menu.
 * **Front matter / back matter** — special scenes compiled around the
   main chapters (prefaces, afterwords, and similar binder material).
   Front Matter also contains a fixed **EPUB** folder with Title,
@@ -39,9 +42,9 @@ Creating and organizing
 
 Use the binder context menus and toolbar actions to:
 
-* Add sections, chapters, and scenes
+* Add sections, chapters, scenes, and major breaks
 * Rename items
-* Drag-and-drop to reorder siblings or move scenes between chapters
+* Drag-and-drop to reorder siblings or move scenes/breaks between chapters
 * Soft-delete items into **Trash** (restorable until permanently removed)
 
 Trash

@@ -312,11 +312,20 @@ def render_epub(
     for d in (xhtml_dir, css_dir, fonts_dir, images_dir, work / "META-INF"):
         d.mkdir(parents=True, exist_ok=True)
 
+    from app.compile.ir import (
+        _STOCK_MAJOR_ORNAMENT,
+        _STOCK_MAJOR_ORNAMENT_KEY,
+        major_break_ornament_css,
+    )
+
     report(35, "Copying assets and fonts")
     for rel, zip_rel in ir.image_map.items():
-        src = root / rel
-        if not src.is_file():
-            src = root / "assets" / "images" / Path(rel).name
+        if rel == _STOCK_MAJOR_ORNAMENT_KEY:
+            src = _STOCK_MAJOR_ORNAMENT
+        else:
+            src = root / rel
+            if not src.is_file():
+                src = root / "assets" / "images" / Path(rel).name
         if src.is_file():
             # zip_rel is images/name
             dest = epub_root / zip_rel
@@ -370,8 +379,13 @@ def render_epub(
         emoji_mono=emoji_mono,
         include_font_colors=include_colors,
     )
+    break_css = major_break_ornament_css(ir.major_break_ornament_zip)
     (css_dir / "book.css").write_text(
-        "\n\n".join(p for p in (patched_base, font_css, style_rules, color_css) if p)
+        "\n\n".join(
+            p
+            for p in (patched_base, font_css, style_rules, color_css, break_css)
+            if p
+        )
         + "\n",
         encoding="utf-8",
     )

@@ -35,7 +35,9 @@ The fixed toolbar uses tabs:
   alignment. Cell merge/split is not available yet.
 
 **Insert**
-  Scene break, footnote, comment, image, and heading shortcuts.
+  Scene break (minor), footnote, comment, image, and heading shortcuts.
+  Major breaks live in the binder (see :ref:`help_binder`), not as
+  in-scene inserts.
 
 .. _help_restore_points:
 

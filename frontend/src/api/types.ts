@@ -130,6 +130,11 @@ export type ProjectConfig = {
   imprint_logo?: string | null;
   /** Cover image path (`assets/images/…`) for EPUB. */
   cover_image?: string | null;
+  /**
+   * Major break ornament path (`assets/images/…`), or null for the stock
+   * triple-quill SVG.
+   */
+  major_break_ornament?: string | null;
   compile_targets?: string[];
   custom_styles?: CustomStyles;
   project_fonts?: ProjectFont[];
@@ -185,6 +190,7 @@ export type TreeNode = {
     | "section"
     | "chapter"
     | "scene"
+    | "break"
     | "trash"
     | "front_matter"
     | "back_matter"
@@ -348,7 +354,7 @@ export type LoreCategory = "character" | "location" | "lore";
 
 export type TrashItem = {
   id: string;
-  trash_type: "scene" | "lore_card";
+  trash_type: "scene" | "break" | "lore_card";
   title: string;
   original_parent_title: string;
   deleted_at?: string;

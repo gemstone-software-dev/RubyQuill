@@ -23,11 +23,18 @@ from app.fs.lore import list_cards
 from app.fs.paths import resolve_project
 from app.fs.project import ProjectService
 from app.fs.tree import (
+    BreakNode,
     FolderNode,
     SceneNode,
     load_manuscript_tree,
     load_matter_folder,
 )
+
+_STOCK_MAJOR_ORNAMENT = (
+    Path(__file__).resolve().parent / "ornaments" / "major_scene_break.svg"
+)
+_STOCK_MAJOR_ORNAMENT_KEY = "__stock__/ornaments/major_scene_break.svg"
+_STOCK_MAJOR_ORNAMENT_ZIP = "images/rq-major-break.svg"
 
 PageKind = Literal["chapter", "back", "front"]
 
@@ -99,6 +106,7 @@ class CompileIR:
     # True → nested <ol> (name-only chapter labels). False → nested unmarked <ul>.
     toc_ordered: bool = False
     image_map: dict[str, str] = field(default_factory=dict)  # project rel -> zip rel
+    major_break_ornament_zip: str = _STOCK_MAJOR_ORNAMENT_ZIP
     warnings: list[str] = field(default_factory=list)
     glossary_values: dict[str, str] = field(default_factory=dict)
 
@@ -180,6 +188,7 @@ def chapter_slug_source(title: str, index: int) -> str:
 
 # Inserted between binder scenes within a chapter (editor default kind).
 _SCENE_BOUNDARY_BREAK = '<hr data-rq-break="minor" />'
+_MAJOR_BOUNDARY_BREAK = '<hr data-rq-break="major" />'
 
 
 def join_scene_bodies(bodies: list[str]) -> str:
@@ -189,6 +198,76 @@ def join_scene_bodies(bodies: list[str]) -> str:
     if len(bodies) == 1:
         return bodies[0]
     return f"\n{_SCENE_BOUNDARY_BREAK}\n".join(bodies)
+
+
+def join_chapter_segments(segments: list[tuple[str, str | None]]) -> str:
+    """Join ordered chapter segments.
+
+    Each segment is ``(\"scene\", html)`` or ``(\"break\", None)``. Consecutive
+    scenes get a minor break; a binder break between scenes emits a major break
+    instead (no extra minor).
+    """
+    parts: list[str] = []
+    pending_major = False
+    have_content = False
+    for kind, html in segments:
+        if kind == "break":
+            if have_content:
+                pending_major = True
+            continue
+        if not html:
+            continue
+        if have_content:
+            parts.append(
+                _MAJOR_BOUNDARY_BREAK if pending_major else _SCENE_BOUNDARY_BREAK
+            )
+        parts.append(html)
+        have_content = True
+        pending_major = False
+    return "\n".join(parts) if parts else ""
+
+
+def major_break_ornament_css(ornament_zip_rel: str) -> str:
+    """CSS for major binder breaks — ~20px ornament via mask + ink color."""
+    # Mask keeps the stock (or custom) art monochrome against chapter text color.
+    return (
+        ".rq-chapter-body hr[data-rq-break=\"major\"] {\n"
+        "  border: none;\n"
+        "  height: 20px;\n"
+        "  margin: 2rem auto;\n"
+        "  max-width: 12rem;\n"
+        "  background-color: currentColor;\n"
+        f"  -webkit-mask: url(../{ornament_zip_rel}) center / contain no-repeat;\n"
+        f"  mask: url(../{ornament_zip_rel}) center / contain no-repeat;\n"
+        "}\n"
+        ".rq-chapter-body hr[data-rq-break=\"minor\"],\n"
+        ".rq-chapter-body hr[data-rq-break=\"none\"] {\n"
+        "  border: none;\n"
+        "  margin-top: 2rem;\n"
+        "  margin-bottom: 2rem;\n"
+        "  background: transparent;\n"
+        "  height: 0;\n"
+        "}\n"
+    )
+
+
+def resolve_major_break_ornament(
+    config: dict[str, Any],
+    *,
+    image_map: dict[str, str],
+    used_images: set[str],
+) -> str:
+    """Map custom or stock ornament into ``image_map``; return zip-relative path."""
+    raw = config.get("major_break_ornament")
+    if isinstance(raw, str) and raw.strip():
+        mapped = _map_asset_image(
+            raw.strip(), image_map=image_map, used_images=used_images
+        )
+        if mapped:
+            return mapped
+    image_map[_STOCK_MAJOR_ORNAMENT_KEY] = _STOCK_MAJOR_ORNAMENT_ZIP
+    used_images.add(Path(_STOCK_MAJOR_ORNAMENT_ZIP).name)
+    return _STOCK_MAJOR_ORNAMENT_ZIP
 
 
 def build_toc_html(entries: list[TocEntry], *, ordered: bool) -> str:
@@ -318,6 +397,7 @@ def build_compile_ir(
             if value is not None or key in (
                 "imprint_logo",
                 "cover_image",
+                "major_break_ornament",
             ):
                 config[key] = value
     tree = load_manuscript_tree(project_slug)
@@ -335,6 +415,9 @@ def build_compile_ir(
         config.get("cover_image") if isinstance(config.get("cover_image"), str) else None,
         image_map=image_map,
         used_images=used_images,
+    )
+    ornament_zip = resolve_major_break_ornament(
+        config, image_map=image_map, used_images=used_images
     )
 
     project_title = str(config.get("title") or "Untitled")
@@ -354,7 +437,11 @@ def build_compile_ir(
         year=year,
     )
 
-    ir = CompileIR(meta=meta, image_map=image_map)
+    ir = CompileIR(
+        meta=meta,
+        image_map=image_map,
+        major_break_ornament_zip=ornament_zip,
+    )
     marker_style = normalize_marker_style(config.get("footnote_marker_style"))
 
     # Front matter: per-scene pages + concat fragment for HTML index.
@@ -424,16 +511,18 @@ def build_compile_ir(
     # Manuscript inclusion is driven by scene ids when include_ids is set.
     # Chapter/section ids are UI cascade helpers; if a chapter id is present with
     # no listed scenes, include all of that chapter's scenes.
+    def scene_selected(chapter: FolderNode, scene: SceneNode) -> bool:
+        if include_ids is None:
+            return True
+        if scene.id in include_ids:
+            return True
+        if chapter.id in include_ids:
+            return True
+        return False
+
     def selected_scenes_for_chapter(chapter: FolderNode) -> list[SceneNode]:
         scenes = [s for s in chapter.children if isinstance(s, SceneNode)]
-        if include_ids is None:
-            return scenes
-        listed = [s for s in scenes if s.id in include_ids]
-        if listed:
-            return listed
-        if chapter.id in include_ids:
-            return scenes
-        return []
+        return [s for s in scenes if scene_selected(chapter, s)]
 
     included_sections: list[FolderNode] = []
     for section in sections:
@@ -491,17 +580,23 @@ def build_compile_ir(
                 explicit_label_chapters += 1
                 toc_label = display
 
-            scene_bodies: list[str] = []
-            for scene in selected_scenes:
-                body = _read_scene_body(Path(scene.path))
+            selected_ids = {s.id for s in selected_scenes}
+            segments: list[tuple[str, str | None]] = []
+            for child in chapter.children:
+                if isinstance(child, BreakNode):
+                    segments.append(("break", None))
+                    continue
+                if not isinstance(child, SceneNode) or child.id not in selected_ids:
+                    continue
+                body = _read_scene_body(Path(child.path))
                 body = _rewrite_images(
                     body, image_map=image_map, used_names=used_images
                 )
                 if body:
-                    scene_bodies.append(body)
+                    segments.append(("scene", body))
 
             body_html = rewrite_footnote_markers(
-                join_scene_bodies(scene_bodies), marker_style
+                join_chapter_segments(segments), marker_style
             )
             slug_src = chapter_slug_source(chapter.title, chapter_index)
             slug, filename = unique_filename(
@@ -577,6 +672,12 @@ def build_compile_ir(
 
     cleaned_map: dict[str, str] = {}
     for rel, zip_rel in image_map.items():
+        if rel == _STOCK_MAJOR_ORNAMENT_KEY:
+            if _STOCK_MAJOR_ORNAMENT.is_file():
+                cleaned_map[rel] = zip_rel
+            else:
+                ir.warnings.append("Missing stock major break ornament")
+            continue
         path = root / rel
         if not path.is_file() and rel.startswith("assets/images/"):
             path = root / "assets" / "images" / Path(rel).name
@@ -591,6 +692,8 @@ def build_compile_ir(
         meta.cover_image_src = None
     if meta.imprint_logo_src and meta.imprint_logo_src not in cleaned_map.values():
         meta.imprint_logo_src = None
+    if ir.major_break_ornament_zip not in cleaned_map.values():
+        ir.major_break_ornament_zip = _STOCK_MAJOR_ORNAMENT_ZIP
     return ir
 
 

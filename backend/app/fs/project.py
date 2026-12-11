@@ -58,6 +58,8 @@ DEFAULT_PROJECT = {
     "imprint_name": "",
     "imprint_logo": None,
     "cover_image": None,
+    # null → stock triple-quill ornament; else project-relative assets/images/…
+    "major_break_ornament": None,
     "custom_styles": default_custom_styles(),
     "project_fonts": [],
     "typography": normalize_preferences({})["typography"],
@@ -448,6 +450,19 @@ class ProjectService:
         if "cover_image" not in data:
             data["cover_image"] = None
             dirty = True
+        if "major_break_ornament" not in data:
+            data["major_break_ornament"] = None
+            dirty = True
+        elif data["major_break_ornament"] is not None:
+            orn = data["major_break_ornament"]
+            if not isinstance(orn, str) or not orn.strip():
+                data["major_break_ornament"] = None
+                dirty = True
+            else:
+                cleaned_orn = orn.strip().replace("\\", "/")
+                if cleaned_orn != data["major_break_ornament"]:
+                    data["major_break_ornament"] = cleaned_orn
+                    dirty = True
         targets = data.get("compile_targets")
         if not isinstance(targets, list):
             data["compile_targets"] = list(DEFAULT_COMPILE_TARGETS)
@@ -518,6 +533,7 @@ class ProjectService:
             "imprint_name",
             "imprint_logo",
             "cover_image",
+            "major_break_ornament",
             "lore_bfs",
             "author",
             "title",
