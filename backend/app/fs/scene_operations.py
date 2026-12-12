@@ -1,0 +1,486 @@
+"""Combine / split scenes (new UUIDv7 results; inputs soft-deleted to trash)."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from app.auth import get_current_user
+from app.config import Settings, get_settings
+from app.fs import annotations as ann_fs
+from app.fs import footnotes as fn_fs
+from app.fs import trash as trash_fs
+from app.fs.atomic import atomic_write_text
+from app.fs.ops_wal import run_ops_tx
+from app.fs.paths import resolve_project
+from app.fs.scenes import SceneService
+from app.fs.tree import (
+    _read_folder,
+    create_node,
+    find_scene_location,
+)
+from app.uuid7 import uuid7_str
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def _parent_order(project_slug: str, parent_relpath: str, *, settings: Settings) -> list[str]:
+    root = resolve_project(project_slug, settings)
+    meta = _read_folder(root / parent_relpath / "_folder.json")
+    return list(meta.get("order") or [])
+
+
+def _assert_adjacent_scenes(
+    order: list[str],
+    scene_a_id: str,
+    scene_b_id: str,
+    parent_dir: Path,
+) -> None:
+    try:
+        ia = order.index(scene_a_id)
+        ib = order.index(scene_b_id)
+    except ValueError as exc:
+        raise ValueError("Both scenes must be listed in the parent order") from exc
+    if ib != ia + 1:
+        raise ValueError(
+            "Scenes must be adjacent in binder order with no node between them"
+        )
+    # Confirm both are scenes (have HTML), not breaks
+    if not (parent_dir / f"{scene_a_id}.html").is_file():
+        raise ValueError(f"Not a scene: {scene_a_id}")
+    if not (parent_dir / f"{scene_b_id}.html").is_file():
+        raise ValueError(f"Not a scene: {scene_b_id}")
+
+
+def _merge_sidecar(a_meta: dict[str, Any], b_meta: dict[str, Any]) -> dict[str, Any]:
+    def pick(key: str) -> Any:
+        a_val = a_meta.get(key)
+        if a_val not in (None, ""):
+            return a_val
+        return b_meta.get(key)
+
+    def join_text(key: str) -> str:
+        a_val = str(a_meta.get(key) or "").strip()
+        b_val = str(b_meta.get(key) or "").strip()
+        if a_val and b_val:
+            return f"{a_val}\n\n{b_val}"
+        return a_val or b_val
+
+    return {
+        "status": pick("status") or "draft",
+        "pov": pick("pov"),
+        "setting": pick("setting"),
+        "notes": join_text("notes"),
+        "summary": join_text("summary"),
+    }
+
+
+def _write_meta_fields(
+    project_slug: str,
+    scene_id: str,
+    fields: dict[str, Any],
+    *,
+    settings: Settings,
+) -> None:
+    from app.fs.tree import find_scene_paths
+
+    found = find_scene_paths(project_slug, scene_id)
+    if not found:
+        raise FileNotFoundError(f"Scene not found: {scene_id}")
+    _html, meta_path = found
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    for key, value in fields.items():
+        meta[key] = value
+    meta["updated_at"] = _now_iso()
+    if "created_at" not in meta:
+        meta["created_at"] = meta["updated_at"]
+    atomic_write_text(
+        meta_path, json.dumps(meta, indent=2, ensure_ascii=False) + "\n"
+    )
+    del settings
+
+
+def _copy_annotations(
+    project_slug: str,
+    source_scene_id: str,
+    dest_scene_id: str,
+    *,
+    pos_offset: int = 0,
+    settings: Settings,
+) -> None:
+    """Copy annotations from source to dest with optional PM position offset."""
+    source = ann_fs.list_for_scene(
+        project_slug, source_scene_id, settings=settings
+    )
+    for ann in source:
+        anchor = dict(ann.get("anchor") or {})
+        a_from = int(anchor.get("from") or 0) + pos_offset
+        a_to = int(anchor.get("to") or 0) + pos_offset
+        if a_to <= a_from:
+            a_to = a_from + 1
+        ann_fs.create_annotation(
+            project_slug,
+            dest_scene_id,
+            body=str(ann.get("body") or "note"),
+            from_pos=a_from,
+            to_pos=a_to,
+            quote=str(anchor.get("quote") or ""),
+            prefix=str(anchor.get("prefix") or ""),
+            suffix=str(anchor.get("suffix") or ""),
+            review_id=ann.get("review_id"),
+            settings=settings,
+        )
+
+
+def combine_scenes(
+    project_slug: str,
+    scene_a_id: str,
+    scene_b_id: str,
+    *,
+    new_id: str | None = None,
+    settings: Settings | None = None,
+    _ops: bool = True,
+) -> dict[str, Any]:
+    """Combine adjacent scenes A then B into a new scene; trash A and B."""
+    settings = settings or get_settings()
+    user_id = get_current_user()["id"]
+    allocated = new_id or uuid7_str()
+
+    def _work() -> dict[str, Any]:
+        return _combine_scenes_body(
+            project_slug,
+            scene_a_id,
+            scene_b_id,
+            new_id=allocated,
+            user_id=user_id,
+            settings=settings,
+        )
+
+    if not _ops:
+        return _work()
+    return run_ops_tx(
+        project_slug,
+        "combine_scenes",
+        {
+            "scene_a_id": scene_a_id,
+            "scene_b_id": scene_b_id,
+            "new_id": allocated,
+        },
+        _work,
+        user_id=user_id,
+        settings=settings,
+    )
+
+
+def _combine_scenes_body(
+    project_slug: str,
+    scene_a_id: str,
+    scene_b_id: str,
+    *,
+    new_id: str,
+    user_id: str,
+    settings: Settings,
+) -> dict[str, Any]:
+    if scene_a_id == scene_b_id:
+        raise ValueError("Cannot combine a scene with itself")
+
+    loc_a = find_scene_location(project_slug, scene_a_id)
+    loc_b = find_scene_location(project_slug, scene_b_id)
+    if not loc_a or not loc_b:
+        # Idempotent: already combined?
+        from app.fs.tree import find_scene_paths
+
+        if find_scene_paths(project_slug, new_id):
+            parent = loc_a["parent_relpath"] if loc_a else (
+                loc_b["parent_relpath"] if loc_b else ""
+            )
+            order = (
+                _parent_order(project_slug, parent, settings=settings) if parent else []
+            )
+            return {
+                "created": [{"id": new_id, "title": "Combined"}],
+                "trashed": [scene_a_id, scene_b_id],
+                "parent_relpath": parent,
+                "parent_order": order,
+            }
+        raise FileNotFoundError("One or both scenes not found")
+
+    parent_relpath = loc_a["parent_relpath"]
+    if loc_b["parent_relpath"] != parent_relpath:
+        raise ValueError("Scenes must share the same parent folder")
+
+    root = resolve_project(project_slug, settings)
+    parent_dir = root / parent_relpath
+    order = _parent_order(project_slug, parent_relpath, settings=settings)
+    _assert_adjacent_scenes(order, scene_a_id, scene_b_id, parent_dir)
+
+    svc = SceneService(settings)
+    doc_a = svc.load(user_id, project_slug, scene_a_id)
+    doc_b = svc.load(user_id, project_slug, scene_b_id)
+
+    combined_html = fn_fs.combine_footnote_bodies(doc_a.body_html, doc_b.body_html)
+    title = doc_a.title or doc_a.meta.get("title") or "Combined Scene"
+    merged_fields = _merge_sidecar(doc_a.meta, doc_b.meta)
+
+    # Create C after A (before B in current order)
+    created = create_node(
+        project_slug,
+        kind="scene",
+        parent_relpath=parent_relpath,
+        after_id=scene_a_id,
+        title=title,
+        new_id=new_id,
+        settings=settings,
+        _ops=False,
+    )
+    svc.checkpoint(
+        user_id,
+        project_slug,
+        new_id,
+        body_html=combined_html,
+        title=title,
+        summary="combine scenes",
+    )
+    _write_meta_fields(
+        project_slug, new_id, merged_fields, settings=settings
+    )
+
+    a_size = fn_fs.approx_doc_size(doc_a.body_html)
+    _copy_annotations(
+        project_slug, scene_a_id, new_id, pos_offset=0, settings=settings
+    )
+    _copy_annotations(
+        project_slug,
+        scene_b_id,
+        new_id,
+        pos_offset=a_size,
+        settings=settings,
+    )
+
+    trash_fs.soft_delete_scene(
+        project_slug, scene_a_id, settings=settings, _ops=False
+    )
+    trash_fs.soft_delete_scene(
+        project_slug, scene_b_id, settings=settings, _ops=False
+    )
+
+    parent_order = _parent_order(project_slug, parent_relpath, settings=settings)
+    return {
+        "created": [{"id": new_id, "title": title}],
+        "trashed": [scene_a_id, scene_b_id],
+        "parent_relpath": parent_relpath,
+        "parent_order": parent_order,
+        "node": created.get("node"),
+    }
+
+
+def split_scene(
+    project_slug: str,
+    scene_id: str,
+    *,
+    before_html: str,
+    after_html: str,
+    cut_pos: int,
+    new_b_id: str | None = None,
+    new_c_id: str | None = None,
+    settings: Settings | None = None,
+    _ops: bool = True,
+) -> dict[str, Any]:
+    """Split scene at caret into B (before) + C (after); trash original."""
+    settings = settings or get_settings()
+    user_id = get_current_user()["id"]
+    id_b = new_b_id or uuid7_str()
+    id_c = new_c_id or uuid7_str()
+
+    def _work() -> dict[str, Any]:
+        return _split_scene_body(
+            project_slug,
+            scene_id,
+            before_html=before_html,
+            after_html=after_html,
+            cut_pos=cut_pos,
+            new_b_id=id_b,
+            new_c_id=id_c,
+            user_id=user_id,
+            settings=settings,
+        )
+
+    if not _ops:
+        return _work()
+    return run_ops_tx(
+        project_slug,
+        "split_scene",
+        {
+            "scene_id": scene_id,
+            "new_b_id": id_b,
+            "new_c_id": id_c,
+            "cut_pos": cut_pos,
+        },
+        _work,
+        user_id=user_id,
+        settings=settings,
+    )
+
+
+def _split_scene_body(
+    project_slug: str,
+    scene_id: str,
+    *,
+    before_html: str,
+    after_html: str,
+    cut_pos: int,
+    new_b_id: str,
+    new_c_id: str,
+    user_id: str,
+    settings: Settings,
+) -> dict[str, Any]:
+    before_html = (before_html or "").strip()
+    after_html = (after_html or "").strip()
+    if not before_html or not after_html:
+        raise ValueError("Both halves of the split must be non-empty")
+    if cut_pos < 1:
+        raise ValueError("cut_pos must be a positive ProseMirror position")
+
+    loc = find_scene_location(project_slug, scene_id)
+    if not loc:
+        from app.fs.tree import find_scene_paths
+
+        if find_scene_paths(project_slug, new_b_id) and find_scene_paths(
+            project_slug, new_c_id
+        ):
+            return {
+                "created": [
+                    {"id": new_b_id, "title": ""},
+                    {"id": new_c_id, "title": ""},
+                ],
+                "trashed": [scene_id],
+                "parent_relpath": "",
+                "parent_order": [],
+            }
+        raise FileNotFoundError(f"Scene not found: {scene_id}")
+
+    parent_relpath = loc["parent_relpath"]
+    svc = SceneService(settings)
+    doc = svc.load(user_id, project_slug, scene_id)
+    title_a = doc.title or doc.meta.get("title") or "Scene"
+    title_b = title_a
+    title_c = f"{title_a} (cont)"
+
+    # Prefer asides from the original scene when partitioning
+    full_body = doc.body_html
+    _body_only, full_inner = fn_fs.strip_footnote_container(full_body)
+    before_no_fn, _ = fn_fs.strip_footnote_container(before_html)
+    after_no_fn, _ = fn_fs.strip_footnote_container(after_html)
+    # Re-attach using original asides so duplicates work even if FE dropped container
+    asides = fn_fs.extract_asides(full_inner)
+    before_refs = fn_fs.refs_in_html(before_no_fn)
+    after_refs = fn_fs.refs_in_html(after_no_fn)
+    before_final = fn_fs.attach_footnotes(
+        before_no_fn,
+        {k: v for k, v in asides.items() if k in before_refs},
+    )
+    after_final = fn_fs.attach_footnotes(
+        after_no_fn,
+        {k: v for k, v in asides.items() if k in after_refs},
+    )
+
+    create_node(
+        project_slug,
+        kind="scene",
+        parent_relpath=parent_relpath,
+        after_id=scene_id,
+        title=title_b,
+        new_id=new_b_id,
+        settings=settings,
+        _ops=False,
+    )
+    create_node(
+        project_slug,
+        kind="scene",
+        parent_relpath=parent_relpath,
+        after_id=new_b_id,
+        title=title_c,
+        new_id=new_c_id,
+        settings=settings,
+        _ops=False,
+    )
+
+    svc.checkpoint(
+        user_id,
+        project_slug,
+        new_b_id,
+        body_html=before_final,
+        title=title_b,
+        summary="split scene (before)",
+    )
+    svc.checkpoint(
+        user_id,
+        project_slug,
+        new_c_id,
+        body_html=after_final,
+        title=title_c,
+        summary="split scene (after)",
+    )
+
+    # Duplicate sidecar fields onto both
+    fields = {
+        "status": doc.meta.get("status") or "draft",
+        "pov": doc.meta.get("pov"),
+        "setting": doc.meta.get("setting"),
+        "notes": doc.meta.get("notes") or "",
+        "summary": doc.meta.get("summary") or "",
+    }
+    _write_meta_fields(project_slug, new_b_id, fields, settings=settings)
+    _write_meta_fields(project_slug, new_c_id, fields, settings=settings)
+
+    # Annotations: left / right / spanning duplicate
+    for ann in ann_fs.list_for_scene(project_slug, scene_id, settings=settings):
+        anchor = dict(ann.get("anchor") or {})
+        a_from = int(anchor.get("from") or 0)
+        a_to = int(anchor.get("to") or 0)
+        spans = a_from < cut_pos < a_to
+        wholly_before = a_to <= cut_pos
+        wholly_after = a_from >= cut_pos
+
+        def _write(dest: str, f: int, t: int) -> None:
+            if t <= f:
+                t = f + 1
+            ann_fs.create_annotation(
+                project_slug,
+                dest,
+                body=str(ann.get("body") or "note"),
+                from_pos=f,
+                to_pos=t,
+                quote=str(anchor.get("quote") or ""),
+                prefix=str(anchor.get("prefix") or ""),
+                suffix=str(anchor.get("suffix") or ""),
+                review_id=ann.get("review_id"),
+                settings=settings,
+            )
+
+        if wholly_before:
+            _write(new_b_id, a_from, a_to)
+        elif wholly_after:
+            _write(new_c_id, a_from - cut_pos, a_to - cut_pos)
+        elif spans:
+            _write(new_b_id, a_from, cut_pos)
+            _write(new_c_id, 0, max(a_to - cut_pos, 1))
+
+    trash_fs.soft_delete_scene(
+        project_slug, scene_id, settings=settings, _ops=False
+    )
+
+    parent_order = _parent_order(project_slug, parent_relpath, settings=settings)
+    return {
+        "created": [
+            {"id": new_b_id, "title": title_b},
+            {"id": new_c_id, "title": title_c},
+        ],
+        "trashed": [scene_id],
+        "parent_relpath": parent_relpath,
+        "parent_order": parent_order,
+    }

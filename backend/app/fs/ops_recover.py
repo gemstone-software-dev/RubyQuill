@@ -65,8 +65,70 @@ def _recover_dispatch(
         _recover_lore_soft_delete(project_slug, args, settings=settings)
     elif op == "lore_restore":
         _recover_lore_restore(project_slug, args, settings=settings)
+    elif op == "combine_scenes":
+        _recover_combine_scenes(project_slug, args, settings=settings)
+    elif op == "split_scene":
+        _recover_split_scene(project_slug, args, settings=settings)
+    elif op in ("soft_delete_break", "restore_break"):
+        # Break trash ops are idempotent via soft_delete/restore bodies.
+        if op == "soft_delete_break":
+            from app.fs import trash as trash_fs
+
+            trash_fs.soft_delete_break(
+                project_slug, args["break_id"], settings=settings, _ops=False
+            )
+        else:
+            from app.fs import trash as trash_fs
+
+            trash_fs.restore_break(
+                project_slug, args["break_id"], settings=settings, _ops=False
+            )
     else:
         raise ValueError(f"Unknown ops WAL op: {op}")
+
+
+def _recover_combine_scenes(
+    project_slug: str, args: dict[str, Any], *, settings: Settings
+) -> None:
+    from app.fs.scene_operations import combine_scenes
+    from app.fs.tree import find_scene_paths
+
+    new_id = args["new_id"]
+    scene_a_id = args["scene_a_id"]
+    scene_b_id = args["scene_b_id"]
+    if find_scene_paths(project_slug, new_id) and not find_scene_paths(
+        project_slug, scene_a_id
+    ):
+        return
+    combine_scenes(
+        project_slug,
+        scene_a_id,
+        scene_b_id,
+        new_id=new_id,
+        settings=settings,
+        _ops=False,
+    )
+
+
+def _recover_split_scene(
+    project_slug: str, args: dict[str, Any], *, settings: Settings
+) -> None:
+    """Split recovery cannot replay HTML from ops args; confirm if already done."""
+    from app.fs.tree import find_scene_paths
+
+    del settings
+    new_b_id = args.get("new_b_id")
+    new_c_id = args.get("new_c_id")
+    scene_id = args.get("scene_id")
+    if (
+        new_b_id
+        and new_c_id
+        and find_scene_paths(project_slug, new_b_id)
+        and find_scene_paths(project_slug, new_c_id)
+        and not find_scene_paths(project_slug, scene_id)
+    ):
+        return
+    raise ValueError("Incomplete split_scene cannot be recovered without HTML halves")
 
 
 def _recover_create_node(

@@ -107,6 +107,8 @@ Prefix: `/api/projects/{slug}/scenes`
 | Method | Path | Purpose |
 |--------|------|---------|
 | GET | `/api/projects/{slug}/scenes/{scene_id}` | Load HTML + meta + WAL recovery steps |
+| POST | `/api/projects/{slug}/scenes/combine` | Combine adjacent scenes: `{ "scene_a_id", "scene_b_id" }` → new scene, trash A+B |
+| POST | `/api/projects/{slug}/scenes/split` | Split scene: `{ "scene_id", "before_html", "after_html", "cut_pos" }` → two scenes, trash original |
 | POST | `/api/projects/{slug}/scenes/{scene_id}/wal/steps` | Append ProseMirror steps to WAL |
 | POST | `/api/projects/{slug}/scenes/{scene_id}/checkpoint` | Atomic HTML checkpoint |
 | PATCH | `/api/projects/{slug}/scenes/{scene_id}/meta` | Update scene sidecar metadata |

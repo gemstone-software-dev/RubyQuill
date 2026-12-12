@@ -515,6 +515,39 @@ export const api = {
       }
     ),
 
+  combineScenes: (
+    slug: string,
+    body: { scene_a_id: string; scene_b_id: string }
+  ) =>
+    request<{
+      created: { id: string; title: string }[];
+      trashed: string[];
+      parent_relpath: string;
+      parent_order: string[];
+    }>(`/api/projects/${encodeSlug(slug)}/scenes/combine`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  splitScene: (
+    slug: string,
+    body: {
+      scene_id: string;
+      before_html: string;
+      after_html: string;
+      cut_pos: number;
+    }
+  ) =>
+    request<{
+      created: { id: string; title: string }[];
+      trashed: string[];
+      parent_relpath: string;
+      parent_order: string[];
+    }>(`/api/projects/${encodeSlug(slug)}/scenes/split`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
   listLore: (slug: string, opts?: { category?: LoreCategory; trashed?: boolean }) => {
     const params = new URLSearchParams();
     if (opts?.category) params.set("category", opts.category);

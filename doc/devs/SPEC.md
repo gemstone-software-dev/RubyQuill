@@ -191,6 +191,15 @@ Manuscript root uses `"id": "manuscript-root"` and `type`/`order` for sections. 
 
 Typical fields written alongside the scene HTML (status, POV, setting, notes, summary, and related metadata). The HTML header’s `meta=` attribute points at this filename.
 
+### Combine / split scenes
+
+Structural ops (API `POST …/scenes/combine` and `…/scenes/split`) create **new** UUIDv7 scene(s) and soft-delete inputs to trash:
+
+- **Combine** adjacent scenes A then B (same parent `order`, no node between): body is A+B concatenated (no break); title = A’s; sidecar merged (A wins `status`/`pov`/`setting` when set; `notes`/`summary` concatenated); B footnote ids renamed on clash; annotations remapped with an offset.
+- **Split** at caret: before → B (A’s title), after → C (`"{title} (cont)"`); sidecar duplicated; footnotes follow refs (aside duplicated if both sides still reference); spanning annotations duplicated with clipped anchors.
+
+Session UI keeps a one-level structural undo (trash created + restore trashed).
+
 ---
 
 ## 7. `rq.project_config.json`

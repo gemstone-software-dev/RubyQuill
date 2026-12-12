@@ -62,7 +62,7 @@ WAL line formats: [`SPEC.md`](./SPEC.md#10-wal). Restore Points: [`SPEC.md`](./S
 - Fixed toolbar (tabs: **Project | Home | Lists | Table | Insert**) plus TipTap **BubbleMenu** on non-empty selection.
 - **Project** (icon ribbon): New / Open / Close (flush+release), Save (checkpoint+git), Backup (`.zip` + `RubyQuill-backup;v1` comment + recovery kit), Restore (overwrite or restore-as; legacy `.rquill` ok), Compile, Rename, Delete.
 - **Project settings** (binder gear or Home paintbrush → Styles): Thunderbird-style sidebar dialog — General, Export, Styles, Fonts, Footnotes (`lore_bfs` deferred).
-- Home: style pickers + paintbrush (opens Styles settings), inline marks, align/indent/blockquote. Insert: Scene Break (minor), Footnote, Comment, Image, heading shortcuts. Major breaks are binder leaves (quill icon); ornament from Export settings (`major_break_ornament` or stock triple-quill SVG).
+- Home: style pickers + paintbrush (opens Styles settings), inline marks, align/indent/blockquote. Insert: Scene Break (minor), Footnote, Comment, Image, heading shortcuts. Major breaks are binder leaves (quill icon); ornament from Export settings (`major_break_ornament` or stock triple-quill SVG). Binder can **combine** adjacent scenes or **split** the open scene at the caret (new UUIDs; inputs trashed; session structural undo).
 
 ### Named styles & fonts
 

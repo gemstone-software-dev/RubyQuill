@@ -46,6 +46,10 @@ Use the binder context menus and toolbar actions to:
 * Rename items
 * Drag-and-drop to reorder siblings or move scenes/breaks between chapters
 * Soft-delete items into **Trash** (restorable until permanently removed)
+* **Combine with Next Scene** (adjacent scenes only) and **Split at Caret**
+  (open scene with a non-empty caret split). These create new scene ids and
+  move the old scene(s) to trash; Ctrl+Z undoes when the editor has nothing
+  left to undo. A chapter edit mode will be the primary surface later.
 
 Trash
 -----

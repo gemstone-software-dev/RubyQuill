@@ -1,0 +1,202 @@
+"""Combine / split scenes."""
+
+from __future__ import annotations
+
+import json
+
+from app.config import Settings
+from app.fs import annotations as ann_fs
+from app.fs import footnotes as fn_fs
+from app.fs import trash as trash_fs
+from app.fs.scene_operations import combine_scenes, split_scene
+from app.fs.scenes import SceneService
+from app.fs.tree import create_node, find_scene_paths, load_manuscript_tree
+
+
+def test_combine_footnote_rename_on_clash():
+    a = (
+        '<p>One<sup data-rq-fn-ref="1" class="rq-footnote">'
+        '<a href="#fn-1" role="doc-noteref">[1]</a></sup></p>'
+        '<div class="rq-footnotes" data-rq-footnotes="true">'
+        '<aside id="fn-1" data-rq-fn-id="1" role="doc-footnote"><p>A note</p></aside>'
+        "</div>"
+    )
+    b = (
+        '<p>Two<sup data-rq-fn-ref="1" class="rq-footnote">'
+        '<a href="#fn-1" role="doc-noteref">[1]</a></sup></p>'
+        '<div class="rq-footnotes" data-rq-footnotes="true">'
+        '<aside id="fn-1" data-rq-fn-id="1" role="doc-footnote"><p>B note</p></aside>'
+        "</div>"
+    )
+    out = fn_fs.combine_footnote_bodies(a, b)
+    assert 'data-rq-fn-ref="1"' in out
+    assert "A note" in out
+    assert "B note" in out
+    # B's colliding id renamed away from 1
+    assert out.count('data-rq-fn-id="1"') == 1
+    assert 'data-rq-fn-id="2"' in out or 'data-rq-fn-ref="2"' in out
+
+
+def test_partition_footnotes_duplicate_when_both_sides():
+    before = (
+        '<p>Left<sup data-rq-fn-ref="n1"><a href="#fn-n1">[n1]</a></sup></p>'
+    )
+    after = (
+        '<p>Right<sup data-rq-fn-ref="n1"><a href="#fn-n1">[n1]</a></sup></p>'
+    )
+    # Simulate original container sitting only on before half from FE
+    before_full = (
+        before
+        + '<div class="rq-footnotes" data-rq-footnotes="true">'
+        + '<aside id="fn-n1" data-rq-fn-id="n1" role="doc-footnote"><p>Shared</p></aside>'
+        + "</div>"
+    )
+    b_out, a_out = fn_fs.partition_footnotes_for_split(before_full, after)
+    assert "Shared" in b_out and "Shared" in a_out
+
+
+def test_combine_and_split_roundtrip(project: dict, settings: Settings):
+    slug = project["slug"]
+    tree = load_manuscript_tree(slug)
+    section = tree.root.children[0]
+    chapter = section.children[0]  # type: ignore[union-attr]
+    scene_a = chapter.children[0]  # type: ignore[union-attr]
+    chapter_path = f"manuscript/{section.id}/{chapter.id}"  # type: ignore[union-attr]
+
+    created_b = create_node(
+        slug,
+        kind="scene",
+        parent_relpath=chapter_path,
+        after_id=scene_a.id,  # type: ignore[union-attr]
+        title="Scene B",
+    )
+    scene_b_id = created_b["node"]["id"]
+    svc = SceneService(settings)
+    user = "local_admin"
+    svc.checkpoint(
+        user,
+        slug,
+        scene_a.id,  # type: ignore[union-attr]
+        body_html="<p>Alpha</p>",
+        title="Alpha",
+    )
+    svc.checkpoint(
+        user, slug, scene_b_id, body_html="<p>Beta</p>", title="Scene B"
+    )
+
+    # Annotation on A
+    ann_fs.create_annotation(
+        slug,
+        scene_a.id,  # type: ignore[union-attr]
+        body="note on A",
+        from_pos=1,
+        to_pos=5,
+        quote="Alph",
+        settings=settings,
+    )
+
+    result = combine_scenes(slug, scene_a.id, scene_b_id, settings=settings)  # type: ignore[union-attr]
+    new_id = result["created"][0]["id"]
+    assert find_scene_paths(slug, new_id)
+    assert find_scene_paths(slug, scene_a.id) is None  # type: ignore[union-attr]
+    assert find_scene_paths(slug, scene_b_id) is None
+
+    doc = svc.load(user, slug, new_id)
+    assert doc.title == "Alpha"
+    assert "Alpha" in doc.body_html and "Beta" in doc.body_html
+    assert "<hr" not in doc.body_html
+    annos = ann_fs.list_for_scene(slug, new_id, settings=settings)
+    assert any(a.get("body") == "note on A" for a in annos)
+
+    # Split the combined scene
+    before = "<p>Alpha</p>"
+    after = "<p>Beta</p>"
+    cut = 8
+    split = split_scene(
+        slug,
+        new_id,
+        before_html=before,
+        after_html=after,
+        cut_pos=cut,
+        settings=settings,
+    )
+    id_b = split["created"][0]["id"]
+    id_c = split["created"][1]["id"]
+    assert split["created"][0]["title"] == "Alpha"
+    assert split["created"][1]["title"] == "Alpha (cont)"
+    assert find_scene_paths(slug, new_id) is None
+    assert find_scene_paths(slug, id_b)
+    assert find_scene_paths(slug, id_c)
+
+    left = svc.load(user, slug, id_b)
+    right = svc.load(user, slug, id_c)
+    assert "Alpha" in left.body_html
+    assert "Beta" in right.body_html
+
+
+def test_combine_rejects_break_between(project: dict, settings: Settings):
+    slug = project["slug"]
+    tree = load_manuscript_tree(slug)
+    section = tree.root.children[0]
+    chapter = section.children[0]  # type: ignore[union-attr]
+    scene_a = chapter.children[0]  # type: ignore[union-attr]
+    chapter_path = f"manuscript/{section.id}/{chapter.id}"  # type: ignore[union-attr]
+
+    br = create_node(
+        slug, kind="break", parent_relpath=chapter_path, after_id=scene_a.id  # type: ignore[union-attr]
+    )
+    sc_b = create_node(
+        slug,
+        kind="scene",
+        parent_relpath=chapter_path,
+        after_id=br["node"]["id"],
+        title="After break",
+    )
+    try:
+        combine_scenes(
+            slug, scene_a.id, sc_b["node"]["id"], settings=settings  # type: ignore[union-attr]
+        )
+        raise AssertionError("expected ValueError")
+    except ValueError as exc:
+        assert "adjacent" in str(exc).lower()
+
+
+def test_combine_undo_via_trash_restore(project: dict, settings: Settings):
+    slug = project["slug"]
+    tree = load_manuscript_tree(slug)
+    section = tree.root.children[0]
+    chapter = section.children[0]  # type: ignore[union-attr]
+    scene_a = chapter.children[0]  # type: ignore[union-attr]
+    chapter_path = f"manuscript/{section.id}/{chapter.id}"  # type: ignore[union-attr]
+    sc_b = create_node(
+        slug,
+        kind="scene",
+        parent_relpath=chapter_path,
+        after_id=scene_a.id,  # type: ignore[union-attr]
+        title="B",
+    )
+    svc = SceneService(settings)
+    svc.checkpoint(
+        "local_admin",
+        slug,
+        scene_a.id,  # type: ignore[union-attr]
+        body_html="<p>A</p>",
+        title="A",
+    )
+    svc.checkpoint(
+        "local_admin",
+        slug,
+        sc_b["node"]["id"],
+        body_html="<p>B</p>",
+        title="B",
+    )
+
+    result = combine_scenes(
+        slug, scene_a.id, sc_b["node"]["id"], settings=settings  # type: ignore[union-attr]
+    )
+    new_id = result["created"][0]["id"]
+    trash_fs.soft_delete_scene(slug, new_id, settings=settings)
+    trash_fs.restore_scene(slug, scene_a.id, settings=settings)  # type: ignore[union-attr]
+    trash_fs.restore_scene(slug, sc_b["node"]["id"], settings=settings)
+    assert find_scene_paths(slug, scene_a.id)  # type: ignore[union-attr]
+    assert find_scene_paths(slug, sc_b["node"]["id"])

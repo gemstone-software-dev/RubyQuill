@@ -181,6 +181,8 @@ type Props = {
   ) => Promise<void>;
   onCreateNode: (req: CreateNodeRequest) => Promise<CreateNodeResult>;
   onDeleteNode: (req: DeleteNodeRequest) => Promise<void>;
+  onCombineScenes?: (sceneAId: string, sceneBId: string) => Promise<void>;
+  onSplitScene?: (sceneId: string) => Promise<void>;
   onRestoreTrash: (itemId: string) => Promise<void>;
   onEmptyTrash: () => Promise<void>;
   onCreateLore: (category: LoreCategory) => Promise<void>;
@@ -367,6 +369,8 @@ function SortableRow({
   onAddSibling,
   onAddChild,
   onAddBreak,
+  onCombineWithNext,
+  onSplitAtCaret,
   onDelete,
   onSetHeaderImage,
   onClearHeaderImage,
@@ -391,6 +395,8 @@ function SortableRow({
   onAddSibling?: () => void;
   onAddChild?: () => void;
   onAddBreak?: () => void;
+  onCombineWithNext?: () => void;
+  onSplitAtCaret?: () => void;
   onDelete?: () => void;
   onSetHeaderImage?: () => void;
   onClearHeaderImage?: () => void;
@@ -493,6 +499,24 @@ function SortableRow({
                 Add Major Break
               </ContextMenu.Item>
             )}
+          {kind === "scene" && onCombineWithNext && (
+            <ContextMenu.Item
+              disabled={disabled}
+              className={menuItemClass()}
+              onSelect={() => onCombineWithNext()}
+            >
+              Combine with Next Scene
+            </ContextMenu.Item>
+          )}
+          {kind === "scene" && onSplitAtCaret && (
+            <ContextMenu.Item
+              disabled={disabled}
+              className={menuItemClass()}
+              onSelect={() => onSplitAtCaret()}
+            >
+              Split at Caret
+            </ContextMenu.Item>
+          )}
           {onDelete && (
             <ContextMenu.Item
               disabled={disabled}
@@ -572,6 +596,8 @@ export function Binder({
   onRenameNode,
   onCreateNode,
   onDeleteNode,
+  onCombineScenes,
+  onSplitScene,
   onRestoreTrash,
   onEmptyTrash,
   onCreateLore,
@@ -1117,7 +1143,7 @@ export function Binder({
                 items={scenes.map((s) => s.id)}
                 strategy={verticalListSortingStrategy}
               >
-                {scenes.map((scene) => (
+                {scenes.map((scene, sceneIndex) => (
                   <SortableRow
                     key={scene.id}
                     id={scene.id}
@@ -1171,6 +1197,20 @@ export function Binder({
                         parentRelpath: relpath,
                         afterId: scene.id,
                       })
+                    }
+                    onCombineWithNext={
+                      onCombineScenes && scenes[sceneIndex + 1]
+                        ? () =>
+                            void onCombineScenes(
+                              scene.id,
+                              scenes[sceneIndex + 1]!.id
+                            )
+                        : undefined
+                    }
+                    onSplitAtCaret={
+                      onSplitScene && selectedSceneId === scene.id
+                        ? () => void onSplitScene(scene.id)
+                        : undefined
                     }
                     onDelete={() =>
                       void onDeleteNode({ kind: "scene", id: scene.id })
@@ -1601,7 +1641,7 @@ export function Binder({
                                         (s) =>
                                           s.type === "scene" || s.type === "break"
                                       )
-                                      .map((leaf) =>
+                                      .map((leaf, leafIndex, leaves) =>
                                         leaf.type === "break" ? (
                                           <SortableRow
                                             key={leaf.id}
@@ -1754,6 +1794,24 @@ export function Binder({
                                                 parentRelpath: chapterPath,
                                                 afterId: leaf.id,
                                               })
+                                            }
+                                            onCombineWithNext={
+                                              onCombineScenes &&
+                                              leaves[leafIndex + 1]?.type ===
+                                                "scene"
+                                                ? () =>
+                                                    void onCombineScenes(
+                                                      leaf.id,
+                                                      leaves[leafIndex + 1]!.id
+                                                    )
+                                                : undefined
+                                            }
+                                            onSplitAtCaret={
+                                              onSplitScene &&
+                                              selectedSceneId === leaf.id
+                                                ? () =>
+                                                    void onSplitScene(leaf.id)
+                                                : undefined
                                             }
                                             onDelete={() =>
                                               void onDeleteNode({

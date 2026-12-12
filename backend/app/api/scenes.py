@@ -1,4 +1,4 @@
-"""Scene REST endpoints — load, checkpoint, WAL steps."""
+"""Scene REST endpoints — load, checkpoint, WAL steps, combine/split."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.auth import get_current_user
 from app.fs.paths import normalize_api_slug
+from app.fs.scene_operations import combine_scenes, split_scene
 from app.fs.scenes import SceneService
 
 router = APIRouter(prefix="/api/projects/{slug}/scenes", tags=["scenes"])
@@ -35,9 +36,51 @@ class MetaBody(BaseModel):
     summary: Optional[str] = None
 
 
+class CombineBody(BaseModel):
+    scene_a_id: str
+    scene_b_id: str
+
+
+class SplitBody(BaseModel):
+    scene_id: str
+    before_html: str
+    after_html: str
+    cut_pos: int = Field(ge=1)
+
+
 def _slug_param(raw: str) -> str:
     try:
         return normalize_api_slug(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/combine")
+def combine_scene_pair(slug: str, body: CombineBody) -> dict[str, Any]:
+    project_slug = _slug_param(slug)
+    try:
+        return combine_scenes(
+            project_slug, body.scene_a_id, body.scene_b_id
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/split")
+def split_scene_at_caret(slug: str, body: SplitBody) -> dict[str, Any]:
+    project_slug = _slug_param(slug)
+    try:
+        return split_scene(
+            project_slug,
+            body.scene_id,
+            before_html=body.before_html,
+            after_html=body.after_html,
+            cut_pos=body.cut_pos,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

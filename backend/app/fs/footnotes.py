@@ -115,3 +115,183 @@ def pretty_footnotes_block(html: str) -> str:
         return f"{open_tag}{close_tag}"
 
     return _CONTAINER_RE.sub(rewrite, html)
+
+
+_REF_ATTR_RE = re.compile(
+    r'\bdata-rq-fn-ref\s*=\s*["\']([^"\']+)["\']',
+    re.IGNORECASE,
+)
+_ASIDE_RE = re.compile(
+    r"(<aside\b[^>]*\bdata-rq-fn-id\s*=\s*[\"']([^\"']+)[\"'][^>]*>)"
+    r"([\s\S]*?)</aside>",
+    re.IGNORECASE,
+)
+_HREF_FN_RE = re.compile(
+    r'(href\s*=\s*["\'])#fn-([^"\']+)(["\'])',
+    re.IGNORECASE,
+)
+_ID_FN_RE = re.compile(
+    r'(\bid\s*=\s*["\'])fn-([^"\']+)(["\'])',
+    re.IGNORECASE,
+)
+_FN_ID_ATTR_RE = re.compile(
+    r'(\bdata-rq-fn-(?:ref|id)\s*=\s*["\'])([^"\']+)(["\'])',
+    re.IGNORECASE,
+)
+_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def strip_footnote_container(html: str) -> tuple[str, str]:
+    """Return ``(body_without_container, container_inner_or_empty)``."""
+    match = _CONTAINER_RE.search(html or "")
+    if not match:
+        return html or "", ""
+    body = (html or "")[: match.start()] + (html or "")[match.end() :]
+    return body.rstrip(), match.group(2).strip()
+
+
+def collect_footnote_ids(html: str) -> set[str]:
+    ids: set[str] = set()
+    for match in _EXISTING_ID_RE.finditer(html or ""):
+        candidate = match.group(1)
+        if is_valid_footnote_id(candidate):
+            ids.add(candidate)
+    return ids
+
+
+def extract_asides(container_inner: str) -> dict[str, str]:
+    """Map footnote id → full ``<aside…>…</aside>`` HTML."""
+    out: dict[str, str] = {}
+    for match in _ASIDE_RE.finditer(container_inner or ""):
+        fn_id = match.group(2)
+        out[fn_id] = match.group(0)
+    return out
+
+
+def rename_footnote_ids(html: str, id_map: dict[str, str]) -> str:
+    """Rewrite refs, hrefs, aside ids, and data-rq-fn-* for ``id_map``."""
+    if not html or not id_map:
+        return html
+
+    def map_id(old: str) -> str:
+        return id_map.get(old, old)
+
+    def repl_attr(match: re.Match[str]) -> str:
+        return f"{match.group(1)}{map_id(match.group(2))}{match.group(3)}"
+
+    out = _FN_ID_ATTR_RE.sub(repl_attr, html)
+    out = _HREF_FN_RE.sub(
+        lambda m: f"{m.group(1)}#fn-{map_id(m.group(2))}{m.group(3)}", out
+    )
+    out = _ID_FN_RE.sub(
+        lambda m: f"{m.group(1)}fn-{map_id(m.group(2))}{m.group(3)}", out
+    )
+    return out
+
+
+def allocate_renames(used: set[str], colliding: set[str]) -> dict[str, str]:
+    """Map colliding ids → fresh ids not in ``used`` (mutates ``used``)."""
+    mapping: dict[str, str] = {}
+    for old in sorted(colliding):
+        new_id = next_integer_footnote_id(used)
+        used.add(new_id)
+        mapping[old] = new_id
+    return mapping
+
+
+def build_footnotes_container(asides: dict[str, str], *, order: list[str] | None = None) -> str:
+    if not asides:
+        return ""
+    keys = order if order is not None else list(asides.keys())
+    parts = [asides[k] for k in keys if k in asides]
+    for k, aside in asides.items():
+        if k not in keys:
+            parts.append(aside)
+    if not parts:
+        return ""
+    inner = "\n".join(parts)
+    return f'<div class="rq-footnotes" data-rq-footnotes="true">\n{inner}\n</div>'
+
+
+def refs_in_html(html: str) -> set[str]:
+    found: set[str] = set()
+    for match in _REF_ATTR_RE.finditer(html or ""):
+        found.add(match.group(1))
+    return found
+
+
+def attach_footnotes(body: str, asides: dict[str, str]) -> str:
+    """Append footnotes container for asides still referenced in body."""
+    needed = {fn_id: aside for fn_id, aside in asides.items() if fn_id in refs_in_html(body)}
+    # Keep asides that exist even if only referenced — already filtered.
+    # Also drop asides with no remaining refs.
+    container = build_footnotes_container(needed, order=list(needed.keys()))
+    body = body.rstrip()
+    if not container:
+        return body
+    return f"{body}\n{container}" if body else container
+
+
+def partition_footnotes_for_split(
+    before_html: str,
+    after_html: str,
+) -> tuple[str, str]:
+    """Split bodies already cut; place asides with refs; duplicate if both sides."""
+    before_body, before_inner = strip_footnote_container(before_html)
+    after_body, after_inner = strip_footnote_container(after_html)
+    # Asides may live only on the original (usually before if FE split kept them
+    # on one side). Merge all known asides from both halves.
+    asides = extract_asides(before_inner)
+    asides.update(extract_asides(after_inner))
+    before_refs = refs_in_html(before_body)
+    after_refs = refs_in_html(after_body)
+    before_asides = {
+        fn_id: aside
+        for fn_id, aside in asides.items()
+        if fn_id in before_refs
+    }
+    after_asides = {
+        fn_id: aside
+        for fn_id, aside in asides.items()
+        if fn_id in after_refs
+    }
+    return (
+        attach_footnotes(before_body, before_asides),
+        attach_footnotes(after_body, after_asides),
+    )
+
+
+def combine_footnote_bodies(a_html: str, b_html: str) -> str:
+    """Concatenate A+B bodies; rename B footnote ids that clash with A."""
+    a_body, a_inner = strip_footnote_container(a_html)
+    b_body, b_inner = strip_footnote_container(b_html)
+    a_asides = extract_asides(a_inner)
+    b_asides = extract_asides(b_inner)
+    used = collect_footnote_ids(a_body) | set(a_asides.keys())
+    b_ids = collect_footnote_ids(b_body) | set(b_asides.keys())
+    colliding = b_ids & used
+    id_map = allocate_renames(used, colliding)
+    if id_map:
+        b_body = rename_footnote_ids(b_body, id_map)
+        b_asides = {
+            id_map.get(fn_id, fn_id): rename_footnote_ids(aside, id_map)
+            for fn_id, aside in b_asides.items()
+        }
+    merged_asides = {**a_asides, **b_asides}
+    combined = (a_body.rstrip() + "\n" + b_body.lstrip()).strip()
+    # Keep asides referenced in the combined body
+    return attach_footnotes(combined, merged_asides)
+
+
+def approx_doc_size(html: str) -> int:
+    """Rough ProseMirror end offset for annotation remapping (quote reattaches)."""
+    body, _ = strip_footnote_container(html or "")
+    text = _TAG_RE.sub("", body)
+    blocks = len(
+        re.findall(
+            r"<(?:p|h[1-6]|blockquote|li|hr|div|ul|ol|table|tr|pre)\b",
+            body,
+            flags=re.I,
+        )
+    )
+    return max(2, blocks * 2 + len(html_lib.unescape(text)))

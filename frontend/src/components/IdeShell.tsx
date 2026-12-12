@@ -346,6 +346,10 @@ export function IdeShell({
   const [loreRelated, setLoreRelated] = useState<LoreContextHit[]>([]);
   const [assetImages, setAssetImages] = useState<AssetImage[]>([]);
   const sceneEditorRef = useRef<SceneEditorHandle | null>(null);
+  const structuralUndoRef = useRef<{
+    createdIds: string[];
+    trashedIds: string[];
+  } | null>(null);
   const [selectedLoreId, setSelectedLoreId] = useState<string | null>(null);
   const [customStyles, setCustomStyles] = useState<CustomStyles | undefined>();
   const [projectFonts, setProjectFonts] = useState<ProjectFont[]>([]);
@@ -1044,6 +1048,134 @@ export function IdeShell({
     },
     [projectSlug, readOnly, refreshBinder, refreshLore, selectedLoreId]
   );
+
+  const pushStructuralUndo = useCallback(
+    (createdIds: string[], trashedIds: string[]) => {
+      structuralUndoRef.current = { createdIds, trashedIds };
+      sceneEditorRef.current?.clearHistory();
+    },
+    []
+  );
+
+  const undoStructural = useCallback(async () => {
+    if (readOnly) return false;
+    const entry = structuralUndoRef.current;
+    if (!entry) return false;
+    structuralUndoRef.current = null;
+    for (const id of entry.createdIds) {
+      try {
+        await api.deleteTreeNode(projectSlug, { kind: "scene", id });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    for (const id of entry.trashedIds) {
+      try {
+        await api.restoreTrashItem(projectSlug, id);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    await refreshBinder();
+    const trash = await api.listTrash(projectSlug);
+    setTrashItems(trash.items);
+    if (entry.trashedIds[0]) {
+      setSceneId(entry.trashedIds[0]);
+    }
+    return true;
+  }, [projectSlug, readOnly, refreshBinder]);
+
+  const onCombineScenes = useCallback(
+    async (sceneAId: string, sceneBId: string) => {
+      if (readOnly) return;
+      if (
+        sceneIdRef.current === sceneAId ||
+        sceneIdRef.current === sceneBId
+      ) {
+        if (dirtyRef.current) await checkpoint();
+      }
+      try {
+        const result = await api.combineScenes(projectSlug, {
+          scene_a_id: sceneAId,
+          scene_b_id: sceneBId,
+        });
+        pushStructuralUndo(
+          result.created.map((c) => c.id),
+          result.trashed
+        );
+        await refreshBinder();
+        const trash = await api.listTrash(projectSlug);
+        setTrashItems(trash.items);
+        const first = result.created[0]?.id;
+        if (first) setSceneId(first);
+      } catch (e) {
+        window.alert(e instanceof Error ? e.message : String(e));
+      }
+    },
+    [readOnly, checkpoint, projectSlug, pushStructuralUndo, refreshBinder]
+  );
+
+  const onSplitScene = useCallback(
+    async (id: string) => {
+      if (readOnly) return;
+      if (sceneIdRef.current !== id) {
+        window.alert("Open the scene and place the caret where it should split.");
+        return;
+      }
+      if (dirtyRef.current) await checkpoint();
+      const payload = sceneEditorRef.current?.getSplitPayload();
+      if (!payload) {
+        window.alert(
+          "Place the caret between content so both halves are non-empty."
+        );
+        return;
+      }
+      try {
+        const result = await api.splitScene(projectSlug, {
+          scene_id: id,
+          before_html: payload.beforeHtml,
+          after_html: payload.afterHtml,
+          cut_pos: payload.cutPos,
+        });
+        pushStructuralUndo(
+          result.created.map((c) => c.id),
+          result.trashed
+        );
+        await refreshBinder();
+        const trash = await api.listTrash(projectSlug);
+        setTrashItems(trash.items);
+        const first = result.created[0]?.id;
+        if (first) setSceneId(first);
+      } catch (e) {
+        window.alert(e instanceof Error ? e.message : String(e));
+      }
+    },
+    [readOnly, checkpoint, projectSlug, pushStructuralUndo, refreshBinder]
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || e.shiftKey) {
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        // Let TipTap / inputs handle when focused in editable content
+        if (sceneEditorRef.current?.canUndo()) return;
+      }
+      if (sceneEditorRef.current?.canUndo()) return;
+      if (!structuralUndoRef.current) return;
+      e.preventDefault();
+      void undoStructural();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undoStructural]);
 
   const onRestoreTrash = useCallback(
     async (itemId: string) => {
@@ -1760,6 +1892,8 @@ export function IdeShell({
             onRenameNode={onRenameNode}
             onCreateNode={onCreateNode}
             onDeleteNode={onDeleteNode}
+            onCombineScenes={onCombineScenes}
+            onSplitScene={onSplitScene}
             onRestoreTrash={onRestoreTrash}
             onEmptyTrash={onEmptyTrash}
             onCreateLore={async (category) => {

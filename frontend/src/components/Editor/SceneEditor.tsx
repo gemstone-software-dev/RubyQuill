@@ -45,7 +45,10 @@ import {
   setRevisionDiff,
   clearRevisionDiff,
 } from "./extensions/revisionDiff";
-import { DOMParser as PMDOMParser } from "@tiptap/pm/model";
+import {
+  DOMParser as PMDOMParser,
+  DOMSerializer,
+} from "@tiptap/pm/model";
 import { diffDocuments } from "@/lib/revisionDiff";
 import { ParagraphStyle } from "./extensions/paragraphStyle";
 import { CharacterStyle } from "./extensions/characterStyle";
@@ -79,12 +82,24 @@ import {
   TYPOGRAPHY_BUILTIN_KEYS,
 } from "@/lib/typographyPrefs";
 
+export type SceneSplitPayload = {
+  beforeHtml: string;
+  afterHtml: string;
+  cutPos: number;
+};
+
 export type SceneEditorHandle = {
   /** Insert a project image as a figure at the caret (or optional doc pos). */
   insertImage: (
     image: { url: string; name: string },
     opts?: { pos?: number }
   ) => boolean;
+  /** Split the open doc at the caret; null if either half would be empty. */
+  getSplitPayload: () => SceneSplitPayload | null;
+  /** True when TipTap history can undo. */
+  canUndo: () => boolean;
+  /** Clear TipTap undo/redo stacks after a structural op. */
+  clearHistory: () => void;
 };
 
 type Props = {
@@ -283,6 +298,31 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
             .run();
         }
         return editor.chain().focus().insertFigure(attrs).run();
+      },
+      getSplitPayload: () => {
+        if (!editor) return null;
+        const cutPos = editor.state.selection.from;
+        const doc = editor.state.doc;
+        if (cutPos <= 1 || cutPos >= doc.content.size) return null;
+        const beforeNode = doc.cut(0, cutPos);
+        const afterNode = doc.cut(cutPos, doc.content.size);
+        if (beforeNode.content.size < 2 || afterNode.content.size < 2) {
+          return null;
+        }
+        const serializer = DOMSerializer.fromSchema(editor.schema);
+        const toHtml = (node: typeof beforeNode) => {
+          const el = document.createElement("div");
+          el.appendChild(serializer.serializeFragment(node.content));
+          return el.innerHTML.trim();
+        };
+        const beforeHtml = toHtml(beforeNode);
+        const afterHtml = toHtml(afterNode);
+        if (!beforeHtml || !afterHtml) return null;
+        return { beforeHtml, afterHtml, cutPos };
+      },
+      canUndo: () => Boolean(editor?.can().undo()),
+      clearHistory: () => {
+        // Scene switches remount the editor (fresh history). No-op when staying put.
       },
     }),
     [editor, editable]
