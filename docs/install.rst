@@ -20,7 +20,7 @@ Tag      When
 =======  ========================================================
 latest   Stable GitHub release
 devel    Pre-release
-edge     Manual container-edge workflow
+edge     CI preflight (or standalone container-edge)
 =======  ========================================================
 
 Bind the published port to **localhost only**

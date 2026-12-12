@@ -22,6 +22,14 @@ Machine name Shown in lock negotiation so you can tell which computer holds
 Set a distinct **machine name** on each computer when using Shared / cloud
 projects (:ref:`help_cloud_shared`).
 
+Instance ID
+-----------
+
+App Config shows a stable **Instance ID** (and the session cookie name derived
+from it). Multiple RubyQuill instances on one machine use different ids so
+cookies do not collide. **Regenerate** only if you intentionally want a new
+cookie namespace (existing browser sessions for the old id stop matching).
+
 .. _help_app_settings_projects_dir:
 
 Default project dir
@@ -81,6 +89,23 @@ and **Save**. Prefer the suffixed duration keys:
 
 Legacy ``*_seconds`` integer keys are still read, then rewritten as human
 duration keys on the next save.
+
+Cloud backup
+------------
+
+Optional S3-compatible offsite backups of the same project zip used by local
+**Backup**. Full behavior: :ref:`help_backup`. In App Config:
+
+* **Enable automatic offsite backups**
+* **Endpoint** (empty for AWS; set for MinIO / B2 / custom)
+* **Region**, **Bucket**, **Key prefix**
+* **Frequency** (duration while open as lock holder, e.g. ``6h``)
+* **Keep count** (newest N objects retained per project)
+* **Credentials file** (TOML with access/secret keys — not in ``config.toml``)
+* **Test connection** — HeadBucket probe without exposing secrets
+
+Use **Cloud backup now** on the Project ribbon for an immediate upload when
+enabled.
 
 Install and data volumes (container)
 ------------------------------------

@@ -1,3 +1,39 @@
+# RubyQuill 0.5.5a1 — Feature alpha
+
+**Date:** 2026-12-12  
+**Channel:** GitHub **pre-release** → GHCR `devel` + `0.5.5a1` (not `:latest`)
+
+Unstable alpha for authors willing to test new manuscript tooling before
+**0.6.0** (Chapter Edit / Scrivenings). Prefer a project backup before upgrading
+from 0.5.0 / 0.5.1.
+
+Container: `ghcr.io/gemstone-software-dev/rubyquill:0.5.5a1` or `:devel`  
+Preflight: Actions → **CI** → Run workflow (*build edge* on) before tagging.
+
+### Highlights since 0.5.1
+
+- **Annotations** — comments live in `<scene_id>.annotations/` sidecars (not in
+  scene HTML); hover notes and Remove Comment improved
+- **Binder major breaks** — quill leaf nodes + Export **major break ornament**
+  (stock triple-quill or project image)
+- **Combine / split scenes** — adjacent combine and caret split with structural
+  undo (Chapter Edit remains the primary surface later)
+- **Cloud backup** — optional S3-compatible offsite zips (MinIO SDK); App Config
+  + **Cloud backup now** on the Project ribbon
+- **Image optimize** — optional lossless / palette pipeline on upload (default on)
+- **Scene Summary** — Inspector Meta / Summary for scene sidecar text
+- **Sessions / config** — instance-specific cookies + regenerate Instance ID;
+  human duration strings (`30s`, `3m`, …) in App Config
+- **Demo / CI** — Ashes of the Cinder Crown seeds multi-footnote + multi-ref for
+  EPUBCheck; CI can push `:edge` after backend + frontend checks on manual run
+
+### Still deferred
+
+- Chapter Edit / Scrivenings, project-wide restore/compare, DOCX, print PDF,
+  Windows installer (see known limitations under 0.5.0 below)
+
+---
+
 # RubyQuill 0.5.1 - Fix Github Workflow
 **Date:** 2026-12-05
 

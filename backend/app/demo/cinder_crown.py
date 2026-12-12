@@ -27,7 +27,8 @@ DEDICATION = "For anyone trying the editor for the first time."
 CONTENT_NOTE = (
     "A short fantasy demo manuscript for RubyQuill — restore this backup "
     "from Project Home to explore binder structure, scene HTML, tables, "
-    "lists, block quotes, scene breaks, and Story Bible lore cards."
+    "lists, block quotes, scene breaks, footnotes (including multi-reference), "
+    "and Story Bible lore cards."
 )
 
 
@@ -42,6 +43,29 @@ def _em(text: str) -> str:
 
 def _strong(text: str) -> str:
     return f"<strong>{text}</strong>"
+
+
+def _fn_ref(fn_id: str) -> str:
+    """Inline footnote reference (visible label rewritten at compile)."""
+    return (
+        f'<sup data-rq-fn-ref="{fn_id}" class="rq-footnote">'
+        f'<a href="#fn-{fn_id}" role="doc-noteref">[{fn_id}]</a></sup>'
+    )
+
+
+def _fn_aside(fn_id: str, body: str) -> str:
+    return (
+        f'<aside id="fn-{fn_id}" data-rq-fn-id="{fn_id}" role="doc-footnote">'
+        f"<p>{body}</p></aside>"
+    )
+
+
+def _footnotes(*asides: str) -> str:
+    return (
+        '<div class="rq-footnotes" data-rq-footnotes="true">'
+        + "".join(asides)
+        + "</div>"
+    )
 
 
 SCENE_BODIES: dict[str, str] = {
@@ -82,9 +106,27 @@ SCENE_BODIES: dict[str, str] = {
         "</table>"
     )
     + _p(
-        "“They’re calling it the Ember Tithe,” Kaelen muttered. “Pay in livestock and iron, or pay in roofs.”",
-        "“The council offered four hundred crowns for the wyrm’s head,” Seraphina replied, folding the ledger neatly into her satchel. “Half from the treasury, half pledged by the merchants’ guild. Which means we have enough coin for winter—assuming we survive Mount Pyre.”",
-        "Kaelen slipped the silver sovereign into his coat pocket and stood. “Coin spends poorly in a grave, Sera. Come on. Before we climb any mountain, we need a blade that won’t melt in the beast’s throat.”",
+        # Footnote 1 appears twice (multi-reference); footnote 2 is distinct.
+        f"“They’re calling it the Ember Tithe{_fn_ref('1')},” Kaelen muttered. "
+        f"“Pay in livestock and iron, or pay in roofs.”",
+        f"“The council offered four hundred crowns{_fn_ref('2')} for the wyrm’s head,” "
+        f"Seraphina replied, folding the ledger neatly into her satchel. "
+        f"“Half from the treasury, half pledged by the merchants’ guild. "
+        f"Which means we have enough coin for winter—assuming we survive Mount Pyre.”",
+        f"Kaelen slipped the silver sovereign into his coat pocket and stood. "
+        f"“Coin spends poorly in a grave, Sera. Come on. Before we climb any mountain, "
+        f"we need a blade that won’t melt in the beast’s throat.” "
+        f"He glanced again at the Ember Tithe{_fn_ref('1')} columns and shook his head.",
+    )
+    + _footnotes(
+        _fn_aside(
+            "1",
+            "Local slang for Vaelith’s border levies: livestock and iron, or roofs.",
+        ),
+        _fn_aside(
+            "2",
+            "Half from the treasury, half pledged by the merchants’ guild.",
+        ),
     ),
     "Cold-Iron and Ash": _p(
         "The smithy at the eastern edge of Oakhaven had once been the loudest building in the valley. Now its slate roof sagged under a crust of blackened soot, and only a single small brazier glowed inside the doorway.",

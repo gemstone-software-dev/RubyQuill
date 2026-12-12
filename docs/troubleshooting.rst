@@ -40,6 +40,12 @@ Compile fails                    Check the compile dialog error text; fix
 Backup/restore conflict          Choose overwrite vs restore-as when the slug
                                  already exists. Overwrite requires owner.
                                  See :ref:`help_backup`.
+Cloud backup banner / soft fail  Editing continues; check endpoint, bucket,
+                                 credentials file, and **Test connection** in
+                                 App Config. See :ref:`help_backup`.
+Image upload stuck optimizing    Wait for the progress bar; uncheck
+                                 **Optimize file size** and re-upload to store
+                                 bytes unchanged. See :ref:`help_editor`.
 Unexpected project location      Check **Default project dir** in App Config
                                  or ``projects_dir`` in ``config.toml``
                                  (:ref:`help_app_settings`). Custom-path

@@ -14,11 +14,13 @@ The fixed toolbar uses tabs:
 
 **Project**
   New, Open, Close, Save, Backup, Restore, Compile, Revision Compare,
-  Rename, Delete.
+  Rename, Delete. When cloud backup is enabled in App Config, **Cloud
+  backup now** appears on the ribbon as well.
   **Save** and **Close** create a :ref:`Restore Point <help_restore_points>` (and Close
   releases the write lock). Opening another project closes the current one
   the same way. Compile opens the compile dialog (:ref:`help_compile`).
-  Backup and archive restore are covered in :ref:`help_backup`.
+  Backup, archive restore, and offsite cloud backup are covered in
+  :ref:`help_backup`.
   Revision Compare is described below.
 
 **Home**
@@ -157,6 +159,13 @@ without rewriting your library files.
      PNG when a quality check says the picture would not change much.
      Soft photos usually stay JPEG.
    * SVG and GIF uploads are not run through this pipeline.
+
+Scene metadata and summary
+--------------------------
+
+With a scene open, the inspector **Scene** panel has **Meta** (status, POV,
+setting, notes, and related fields) and **Summary** (freeform synopsis text
+stored on the scene sidecar). Neither appears in compile output.
 
 Live metrics
 ------------

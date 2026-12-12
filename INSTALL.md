@@ -200,8 +200,8 @@ Local manual builds (separate docs venv, not the backend): see [`docs/README.md`
 
 | Tag | When |
 |-----|------|
-| `edge` | Manual **Container edge** workflow (`workflow_dispatch`) |
-| `devel` + `VERSION` | GitHub **prerelease** (tag `v0.5.1` → image `0.5.1`) |
+| `edge` | **CI** Run workflow with *build edge* (default on), after checks pass; or standalone **Container edge** |
+| `devel` + `VERSION` | GitHub **prerelease** (tag `v0.5.5a1` → image `0.5.5a1`) |
 | `latest` + `VERSION` | GitHub **release** (same version tagging) |
 
 ```bash
@@ -216,8 +216,9 @@ Omit the `/shared` mount if you are not using a host cloud folder. Custom projec
 
 **Here Be Dragons — LAN bind:** `-p 8000:8000` (no `127.0.0.1`) exposes the app on the local network with no auth in front of your manuscripts. **If you don't know why this is dangerous to your manuscript, just don't.** See [docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html).
 
-- **Edge:** Actions → **Container edge** → Run workflow  
+- **Pre-release check / edge:** Actions → **CI** → Run workflow (*build edge* defaults on). Runs backend pytest (incl. EPUBCheck), frontend build, then pushes `:edge` if those jobs succeed. Use **Container edge** alone only when you want a rebuild without re-running checks.
 - **Release:** create a GitHub Release (check *Set as a pre-release* for `devel`); the **Container release** workflow publishes automatically  
+
 
 After the first push, set the GHCR package visibility to public (or grant pull access) under the repo’s **Packages** settings if anonymous pulls fail.
 

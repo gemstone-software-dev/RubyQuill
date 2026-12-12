@@ -38,6 +38,8 @@ Configure book export metadata used by HTML and EPUB compile:
 
 * **Book title** — export title; leave blank to use the project title
 * **Cover image** — optional project image used as the EPUB cover
+* **Major break ornament** — optional project image for binder major breaks
+  at compile (default: stock triple-quill SVG). See :ref:`help_binder`.
 * **Content note** — HTML index and EPUB centered page
 * **Dedication** — EPUB dedication page (HTML index does not use this)
 * **Copyright holder** — holder name only; templates add © and year

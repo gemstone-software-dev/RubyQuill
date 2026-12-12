@@ -201,6 +201,13 @@ def test_epub_package_contents(cinder_crown_project, settings, monkeypatch):
         )
         body = zf.read(chapter_xhtml).decode("utf-8")
         assert "Kaelen" in body or "Rusty Anvil" in body
+        # Demo footnotes (multi-ref + second note) survive EPUB packaging
+        assert body.count('data-rq-fn-ref="1"') >= 2
+        assert 'data-rq-fn-ref="2"' in body
+        assert 'role="doc-noteref"' in body
+        assert 'id="fn-1"' in body and 'id="fn-2"' in body
+        assert 'id="fnref-1"' in body
+        assert "[1]" in body and "[2]" in body
 
 
 def test_compile_epub_job_api(cinder_crown_project, settings, monkeypatch):

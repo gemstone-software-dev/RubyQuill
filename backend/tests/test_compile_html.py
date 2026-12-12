@@ -30,7 +30,7 @@ from app.config import Settings
 from app.demo.cinder_crown import AUTHOR, TITLE
 from app.fs.atomic import atomic_write_text
 from app.fs.project import ProjectService
-from app.fs.tree import FolderNode, SceneNode, create_node, load_manuscript_tree
+from app.fs.tree import FolderNode, create_node, load_manuscript_tree
 from app.main import app
 from app.uuid7 import uuid7_str
 
@@ -265,22 +265,6 @@ def test_compile_zip_contents(cinder_crown_project, settings, monkeypatch):
     chapter = tree.root.children[0].children[0]  # type: ignore[index]
     assert isinstance(chapter, FolderNode)
     assert chapter.title == "Smoke on the Ridge"
-    scene = chapter.children[0]
-    assert isinstance(scene, SceneNode)
-
-    # Inject a footnote into the first scene body (story has none).
-    raw = Path(scene.path).read_text(encoding="utf-8")
-    body = raw.split("-->", 1)[1].strip()
-    injected = (
-        f'<!-- rq:scene id="{scene.id}" title="{scene.title}" meta="{scene.id}.json" -->\n'
-        f'<p>Ember Tithe<sup data-rq-fn-ref="n1" class="rq-footnote">'
-        f'<a href="#fn-n1" role="doc-noteref">[n1]</a></sup></p>\n'
-        f"{body}\n"
-        f'<div class="rq-footnotes" data-rq-footnotes="true">'
-        f'<aside data-rq-fn-id="n1" id="fn-n1" role="doc-footnote">'
-        f"<p>Pay in livestock and iron, or pay in roofs.</p></aside></div>\n"
-    )
-    atomic_write_text(Path(scene.path), injected)
 
     job_id = uuid7_str()
     (root / "_exports" / job_id).mkdir(parents=True, exist_ok=True)
@@ -302,9 +286,18 @@ def test_compile_zip_contents(cinder_crown_project, settings, monkeypatch):
         assert 'class="rq-toc-root"' in index or "rq-toc" in index
         assert "Part I: The Ember Tithe" in index
         chapter_html = zf.read("chapter-01-smoke-on-the-ridge.html").decode("utf-8")
+        # Seeded demo: two footnotes + multi-ref to note 1 → ordinal labels
+        assert chapter_html.count('data-rq-fn-ref="1"') >= 2
+        assert 'data-rq-fn-ref="2"' in chapter_html
+        assert chapter_html.count("role=\"doc-noteref\"") >= 3
         assert "[1]" in chapter_html
-        assert "[n1]" not in chapter_html
+        assert "[2]" in chapter_html
+        assert 'id="fnref-1"' in chapter_html
+        assert 'id="fn-1"' in chapter_html
+        assert 'id="fn-2"' in chapter_html
         assert "rq-fn-marker" in chapter_html
+        assert "border levies" in chapter_html or "livestock and iron" in chapter_html
+        assert "merchants’ guild" in chapter_html or "merchants' guild" in chapter_html
         assert "Rusty Anvil" in chapter_html or "Ember Tithe" in chapter_html
         assert "<table>" in chapter_html
         ford = zf.read("chapter-02-the-ashen-march.html").decode("utf-8")
