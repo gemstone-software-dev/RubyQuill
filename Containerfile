@@ -1,6 +1,10 @@
 # RubyQuill — multi-stage image (Docker; Podman works the same)
 # Build:  docker build -t rubyquill -f Containerfile .
 # Run:    docker run --rm -p 127.0.0.1:8000:8000 -v rubyquill-data:/data:Z rubyquill
+#
+# Runtime Python is 3.13 (not 3.14): pyoxipng publishes manylinux wheels through
+# cp313 only; on 3.14 pip falls back to a Rust/maturin source build that needs
+# build-essential and a large rustup download.
 
 FROM node:26-slim AS frontend
 WORKDIR /src/frontend
@@ -9,14 +13,14 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM python:3.14-slim AS docs
+FROM python:3.13-slim AS docs
 WORKDIR /src/docs
 COPY docs/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY docs/ ./
 RUN sphinx-build -b html . _build/html
 
-FROM python:3.14-slim
+FROM python:3.13-slim
 WORKDIR /app
 COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt

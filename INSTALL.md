@@ -169,7 +169,7 @@ CORS already allows `localhost` / `127.0.0.1` on ports **5173** and **4173**. LA
 
 ## 2b. Docker / container (optional)
 
-Multi-stage build: `node:26-slim` compiles the frontend; a Sphinx stage builds the user manual; `python:3.14-slim` runs uvicorn + Dulwich and serves the SPA (and manual) on port **8000**. Examples use **Docker**; **Podman** is fine — substitute `podman` for `docker`. Prefer `-p 127.0.0.1:8000:8000` (localhost only). Volume `:Z` is for SELinux hosts.
+Multi-stage build: `node:26-slim` compiles the frontend; a Sphinx stage builds the user manual; final `python:3.13-slim` installs backend deps and runs uvicorn + Dulwich, serving the SPA (and manual) on port **8000**. The image stays on 3.13 (backend still supports 3.12+) because `pyoxipng` has manylinux wheels through cp313 only — 3.14 forces a heavy Rust source build. Examples use **Docker**; **Podman** is fine — substitute `podman` for `docker`. Prefer `-p 127.0.0.1:8000:8000` (localhost only). Volume `:Z` is for SELinux hosts.
 
 ```bash
 docker build -t rubyquill -f Containerfile .

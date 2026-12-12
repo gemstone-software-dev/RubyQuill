@@ -12,7 +12,7 @@ export (HTML site zip and EPUB 3).
 - **Storage:** Flat HTML + JSON under a configurable `projects_dir` (default `$XDG_DATA_HOME/RubyQuill`)
 - **App config:** `$XDG_CONFIG_HOME/RubyQuill/config.toml`
 - **Spellcheck:** [`spylls`](https://github.com/zverok/spylls) (bundled `en_US` Hunspell dictionary) + per-project `_spell/project.dic`
-- **Container:** multi-stage [`Containerfile`](./Containerfile) (`node:26-slim` build → `python:3.14-slim` runtime)
+- **Container:** multi-stage [`Containerfile`](./Containerfile) (`node:26-slim` build → `python:3.13-slim` runtime)
 
 ## Quick start
 
