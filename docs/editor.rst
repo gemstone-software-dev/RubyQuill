@@ -132,12 +132,31 @@ HTML) and do not appear in compile output (HTML zip or EPUB).
 Images
 ------
 
-Insert Image opens the asset picker for files under the project’s image
-assets. Chapter header images use the same library. The binder **Images**
-folder lists the same assets: click a row (with a scene open) or drag it
-onto the editor to insert a figure at the caret or drop position. Masters
-stay in color in the editor; greyscale/black-and-white variants at compile
-are planned for later.
+**Insert → Image** opens the asset picker for files under the project’s
+``assets/images/`` library. Chapter header images and Export cover/logo
+pickers use the same library. The binder **Images** folder lists those
+assets: click a row (with a scene open) or drag it onto the editor to
+insert a figure at the caret or drop position.
+
+When you upload, **Optimize file size** is checked by default (remembered
+for the browser session). Leave it on to shrink PNGs and suitable flat
+art; uncheck it to store the file exactly as chosen. While optimizing, a
+progress bar shows status (and a size summary when the file got smaller).
+Masters stay in color in the editor and in EPUB compile; print
+greyscale/CMYK conversion, if added later, would happen at compile time
+without rewriting your library files.
+
+.. note::
+   :collapsible: closed
+
+   **What “Optimize file size” does**
+
+   * **Off** — the file is saved as uploaded (no decode or recompress).
+   * **On** — RubyQuill may losslessly recompress PNGs (oxipng) and, for
+     flat or cartoon-like images (including many AI JPEGs), try an indexed
+     PNG when a quality check says the picture would not change much.
+     Soft photos usually stay JPEG.
+   * SVG and GIF uploads are not run through this pipeline.
 
 Live metrics
 ------------
