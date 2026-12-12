@@ -50,6 +50,10 @@ function styleRule(
   // Booleans: only emit when true (never force normal/unweighted)
   if (a.italic === true) decls.push("font-style: italic");
   if (a.underline === true) decls.push("text-decoration: underline");
+  if (a.small_caps === true) {
+    decls.push('font-variant-caps: small-caps');
+    decls.push('font-feature-settings: "smcp" 1, "c2sc" 1');
+  }
   if (Object.prototype.hasOwnProperty.call(a, "color") && a.color) {
     const color = normalizeFontColor(a.color);
     if (color && isNamedFontColor(color)) {

@@ -167,12 +167,12 @@ export function EditorToolbar({
     }),
   });
 
-  const paraOptions = Object.entries(styles?.paragraph || {}).map(
-    ([id, s]) => ({ id, name: s.name })
-  );
-  const charOptions = Object.entries(styles?.character || {}).map(
-    ([id, s]) => ({ id, name: s.name })
-  );
+  const paraOptions = Object.entries(styles?.paragraph || {})
+    .filter(([, s]) => !s.hidden)
+    .map(([id, s]) => ({ id, name: s.name }));
+  const charOptions = Object.entries(styles?.character || {})
+    .filter(([, s]) => !s.hidden)
+    .map(([id, s]) => ({ id, name: s.name }));
 
   const disabled = !editable;
   const inTable = editor.isActive("table");

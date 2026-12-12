@@ -21,6 +21,14 @@ type Props = {
   onSaved: (styles: CustomStyles) => void;
 };
 
+/** Core faces known to ship OpenType smcp; others show Small Caps (simulated). */
+const NATIVE_SMALL_CAPS_FONTS = new Set([
+  "Source Serif 4",
+  "EB Garamond",
+  "Libre Baskerville",
+  "Crimson Pro",
+]);
+
 function blankStyle(name: string, kind: StyleKind): NamedStyle {
   const idSlug = name.toLowerCase().replace(/\s+/g, "_");
   return {
@@ -36,6 +44,13 @@ function blankStyle(name: string, kind: StyleKind): NamedStyle {
       html_tag: kind === "character" ? "span" : "p",
     },
   };
+}
+
+function smallCapsLabel(fontFamily: string | undefined): string {
+  if (fontFamily && NATIVE_SMALL_CAPS_FONTS.has(fontFamily)) {
+    return "Small Caps";
+  }
+  return "Small Caps (simulated)";
 }
 
 function InheritNumber({
@@ -265,6 +280,17 @@ export function StylesPanel({
             />
             Underline
           </label>
+          <label className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={current.attrs.small_caps === true}
+              onChange={(e) => {
+                if (e.target.checked) setAttr("small_caps", true);
+                else clearAttr("small_caps");
+              }}
+            />
+            {smallCapsLabel(current.attrs.font_family)}
+          </label>
         </div>
         <div>
           <div className="mb-1 flex items-center justify-between">
@@ -414,6 +440,11 @@ export function StylesPanel({
                 >
                   {draft[kind][id]?.name || id}
                   {draft[kind][id]?.builtin ? " *" : ""}
+                  {draft[kind][id]?.hidden ? (
+                    <span className="ml-1 text-[10px] font-normal text-ink-400">
+                      compile
+                    </span>
+                  ) : null}
                 </button>
               </li>
             ))}

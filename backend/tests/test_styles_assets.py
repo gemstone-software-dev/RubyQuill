@@ -42,10 +42,90 @@ def test_new_project_has_builtin_styles(settings: Settings, monkeypatch) -> None
     assert "odt_style" not in styles["paragraph"]["normal"]["export"]
     assert "odt_style" not in styles["character"]["emphasis"]["export"]
     assert "emphasis" in styles["character"]
+    for key, css in (
+        ("section_title", "rq-section-title"),
+        ("chapter_title", "rq-chapter-title"),
+        ("chapter_subtitle", "rq-chapter-subtitle"),
+        ("epigraph", "rq-chapter-epigraph"),
+        ("epigraph_author", "rq-chapter-epigraph-author"),
+    ):
+        st = styles["paragraph"][key]
+        assert st["builtin"] is True
+        assert st["hidden"] is True
+        assert st["export"]["css_class"] == css
     assert project["project_fonts"] == []
     assert project["compile_targets"] == ["html", "docx", "epub"]
     assert "odt" not in project["compile_targets"]
     assert project["html_profile"] == "book"
+
+
+def test_css_export_emits_small_caps() -> None:
+    from app.compile.css_export import build_book_style_rules
+
+    css = build_book_style_rules(
+        {
+            "paragraph": {
+                "chapter_title": {
+                    "attrs": {"small_caps": True, "font_weight": 600},
+                    "export": {"css_class": "rq-chapter-title"},
+                }
+            },
+            "character": {},
+        }
+    )
+    assert "font-variant-caps: small-caps" in css
+    assert '"smcp" 1' in css
+    assert ".rq-chapter-title" in css
+
+
+def test_migrate_inserts_hidden_compile_styles() -> None:
+    from app.fs.styles import migrate_custom_styles
+
+    legacy = {
+        "paragraph": {
+            "normal": {
+                "name": "Normal",
+                "builtin": True,
+                "attrs": {"font_family": "Source Serif 4"},
+                "export": {
+                    "docx_style": "Normal",
+                    "css_class": "rq-normal",
+                    "html_tag": "p",
+                },
+            }
+        },
+        "character": {},
+    }
+    migrated = migrate_custom_styles(legacy)
+    for key in (
+        "section_title",
+        "chapter_title",
+        "chapter_subtitle",
+        "epigraph",
+        "epigraph_author",
+    ):
+        assert migrated["paragraph"][key]["hidden"] is True
+    # Force hidden even if a partial entry drifted
+    drifted = migrate_custom_styles(
+        {
+            "paragraph": {
+                **legacy["paragraph"],
+                "chapter_title": {
+                    "name": "Chapter Title",
+                    "builtin": True,
+                    "hidden": False,
+                    "attrs": {},
+                    "export": {
+                        "docx_style": "Chapter Title",
+                        "css_class": "rq-chapter-title",
+                        "html_tag": "h1",
+                    },
+                },
+            },
+            "character": {},
+        }
+    )
+    assert drifted["paragraph"]["chapter_title"]["hidden"] is True
 
 
 def test_patch_custom_styles(settings: Settings, monkeypatch) -> None:

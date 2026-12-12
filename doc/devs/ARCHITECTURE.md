@@ -67,7 +67,7 @@ WAL line formats: [`SPEC.md`](./SPEC.md#10-wal). Restore Points: [`SPEC.md`](./S
 
 ### Named styles & fonts
 
-- Paragraph/character styles in `custom_styles` (SPEC). Milestone 4 consumes `export` maps — no second style model.
+- Paragraph/character styles in `custom_styles` (SPEC). Milestone 4 consumes `export` maps — no second style model. Compile chrome (section/chapter title, subtitle, epigraph) are hidden builtins edited in Styles only; their `css_class` overrides template header CSS.
 - **Ad-hoc font color** is not a second style model: spans use `theme_<name>` / `custom_color_<6hex>` classes only. The editor remaps named tokens via `--rq-fg-*`; compile uses the light/print hex table in SPEC.
 - **Core fonts (bundled WOFF2, 9):** Source Serif 4, Libre Baskerville, EB Garamond, Crimson Pro, Source Sans 3, IBM Plex Sans, Open Sans, Source Code Pro, IBM Plex Mono. Default Normal: **Source Serif 4**. No OS/system fonts in the style picker.
 - **Emoji fonts (fallback only, not style faces):** Mono **Noto Emoji** + color **Noto Color Emoji** (COLRv1 WOFF2). Project settings choose mono/color families and `emoji_export` (`auto`|`color`|`mono`). Editor stacks always append the color emoji face (plus system color names and mono). HTML embed subsets COLRv1 to used emoji clusters; mono is the B&W/print fallback. EPUB color-as-images (blackrenderer) is parked in TODO.

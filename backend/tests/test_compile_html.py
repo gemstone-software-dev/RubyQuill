@@ -268,13 +268,21 @@ def test_folder_meta_epigraph_subtitle_section_opener_and_default_header(
         assert "Ash remembers fire." in opener_html
         assert "Valley proverb" in opener_html
         assert "The Ember Tithe begins" in opener_html
+        assert 'class="rq-section-title"' in opener_html
+        assert "rq-chapter-epigraph-author" in opener_html
         chapter_html = zf.read(ch_page.filename).decode("utf-8")
         assert "Watcher" in chapter_html and "Vigil" in chapter_html
+        assert 'class="rq-chapter-title"' in chapter_html
         assert "rq-chapter-subtitle" in chapter_html
         assert "great wyrm" in chapter_html
         assert "rq-chapter-epigraph" in chapter_html
+        assert "rq-chapter-epigraph-author" in chapter_html
         assert "rq-chapter-header-image" in chapter_html
         assert "default-header.png" in chapter_html
+        css = zf.read("css/book.css").decode("utf-8")
+        assert ".rq-section-title" in css
+        assert ".rq-chapter-title" in css
+        assert ".rq-chapter-epigraph-author" in css
         index = zf.read("index.html").decode("utf-8")
         assert f'href="{opener.filename}"' in index
 

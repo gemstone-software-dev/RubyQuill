@@ -1,5 +1,14 @@
 import { Extension } from "@tiptap/core";
 
+/** Compile chrome styles — never apply in the manuscript editor. */
+export const HIDDEN_COMPILE_PARA_STYLES = new Set([
+  "section_title",
+  "chapter_title",
+  "chapter_subtitle",
+  "epigraph",
+  "epigraph_author",
+]);
+
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     paragraphStyle: {
@@ -35,6 +44,9 @@ export const ParagraphStyle = Extension.create({
       setParagraphStyle:
         (styleId: string) =>
         ({ chain }) => {
+          if (HIDDEN_COMPILE_PARA_STYLES.has(styleId)) {
+            return false;
+          }
           if (styleId === "heading_1") {
             return chain()
               .focus()

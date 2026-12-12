@@ -47,6 +47,9 @@ def _style_decls(
         decls.append("font-style: italic")
     if attrs.get("underline") is True:
         decls.append("text-decoration: underline")
+    if attrs.get("small_caps") is True:
+        decls.append("font-variant-caps: small-caps")
+        decls.append('font-feature-settings: "smcp" 1, "c2sc" 1')
     color = attrs.get("color")
     if include_font_colors and isinstance(color, str) and color:
         if color in PRINT_NAMED_FONT_COLORS:

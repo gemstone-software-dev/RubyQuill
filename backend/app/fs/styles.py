@@ -5,17 +5,30 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+# Compile chrome styles: editable in Styles panel, never in the toolbar.
+HIDDEN_PARA_STYLE_IDS: frozenset[str] = frozenset(
+    {
+        "section_title",
+        "chapter_title",
+        "chapter_subtitle",
+        "epigraph",
+        "epigraph_author",
+    }
+)
+
 
 def _para(
     name: str,
     *,
     key: str,
     builtin: bool = True,
+    hidden: bool = False,
     font_family: str | None = "Source Serif 4",
     font_size_pt: float | None = 12,
     font_weight: int | None = None,
     italic: bool | None = None,
     underline: bool | None = None,
+    small_caps: bool | None = None,
     line_height: float | None = 1.75,
     space_before_em: float | None = 0,
     space_after_em: float | None = 0.85,
@@ -40,6 +53,8 @@ def _para(
         attrs["italic"] = True
     if underline is True:
         attrs["underline"] = True
+    if small_caps is True:
+        attrs["small_caps"] = True
     if line_height is not None:
         attrs["line_height"] = line_height
     if space_before_em is not None:
@@ -52,7 +67,7 @@ def _para(
         attrs["indent_em"] = indent_em
     if first_line_indent_em is not None:
         attrs["first_line_indent_em"] = first_line_indent_em
-    return {
+    style: dict[str, Any] = {
         "name": name,
         "builtin": builtin,
         "based_on": based_on,
@@ -64,6 +79,9 @@ def _para(
             "html_tag": html_tag,
         },
     }
+    if hidden:
+        style["hidden"] = True
+    return style
 
 
 def _char(
@@ -73,6 +91,7 @@ def _char(
     italic: bool | None = None,
     font_weight: int | None = None,
     underline: bool | None = None,
+    small_caps: bool | None = None,
     font_family: str | None = None,
 ) -> dict[str, Any]:
     """Character style with sparse attrs (only explicit overrides)."""
@@ -85,6 +104,8 @@ def _char(
         attrs["italic"] = True
     if underline is True:
         attrs["underline"] = True
+    if small_caps is True:
+        attrs["small_caps"] = True
     return {
         "name": name,
         "builtin": True,
@@ -161,6 +182,92 @@ def default_custom_styles() -> dict[str, Any]:
                 html_tag="blockquote",
                 docx_style="Quote",
             ),
+            # Compile chrome — Style editor only (hidden from toolbar).
+            "section_title": _para(
+                "Section Title",
+                key="section_title",
+                hidden=True,
+                based_on="normal",
+                next_style=None,
+                font_size_pt=21,
+                font_weight=600,
+                line_height=1.3,
+                space_before_em=0,
+                space_after_em=0,
+                align="center",
+                first_line_indent_em=0,
+                html_tag="h1",
+                css_class="rq-section-title",
+                docx_style="Section Title",
+            ),
+            "chapter_title": _para(
+                "Chapter Title",
+                key="chapter_title",
+                hidden=True,
+                based_on="normal",
+                next_style=None,
+                font_size_pt=21,
+                font_weight=600,
+                line_height=1.3,
+                space_before_em=0,
+                space_after_em=0,
+                align="center",
+                first_line_indent_em=0,
+                html_tag="h1",
+                css_class="rq-chapter-title",
+                docx_style="Chapter Title",
+            ),
+            "chapter_subtitle": _para(
+                "Subtitle",
+                key="chapter_subtitle",
+                hidden=True,
+                based_on="normal",
+                next_style=None,
+                font_size_pt=14,
+                font_weight=400,
+                italic=True,
+                line_height=1.4,
+                space_before_em=0.5,
+                space_after_em=0,
+                align="center",
+                first_line_indent_em=0,
+                html_tag="p",
+                css_class="rq-chapter-subtitle",
+                docx_style="Subtitle",
+            ),
+            "epigraph": _para(
+                "Epigraph",
+                key="epigraph",
+                hidden=True,
+                based_on="normal",
+                next_style=None,
+                font_size_pt=12,
+                italic=True,
+                line_height=1.5,
+                space_before_em=1.25,
+                space_after_em=0,
+                align="center",
+                first_line_indent_em=0,
+                html_tag="blockquote",
+                css_class="rq-chapter-epigraph",
+                docx_style="Epigraph",
+            ),
+            "epigraph_author": _para(
+                "Epigraph Author",
+                key="epigraph_author",
+                hidden=True,
+                based_on="normal",
+                next_style=None,
+                font_size_pt=11,
+                line_height=1.4,
+                space_before_em=0.5,
+                space_after_em=0,
+                align="center",
+                first_line_indent_em=0,
+                html_tag="footer",
+                css_class="rq-chapter-epigraph-author",
+                docx_style="Epigraph Author",
+            ),
         },
         "character": {
             "emphasis": _char("Emphasis", key="emphasis", italic=True),
@@ -196,6 +303,9 @@ def migrate_custom_styles(existing: Any) -> dict[str, Any]:
                     bucket[key]["attrs"] = deepcopy(style["attrs"])
                 if "name" not in bucket[key]:
                     bucket[key]["name"] = style["name"]
+                # Compile chrome styles must stay hidden from the toolbar
+                if style.get("hidden") is True:
+                    bucket[key]["hidden"] = True
         # Drop legacy ODT export keys (ODT is no longer a compile target)
         for style in bucket.values():
             if isinstance(style, dict):

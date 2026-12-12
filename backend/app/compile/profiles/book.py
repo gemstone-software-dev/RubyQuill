@@ -60,7 +60,10 @@ def _epigraph_html(quote: str | None, attribution: str | None) -> str:
         f"<p>{html.escape(quote)}</p>",
     ]
     if attribution:
-        parts.append(f"<footer>{html.escape(attribution)}</footer>")
+        parts.append(
+            f'<footer class="rq-chapter-epigraph-author">'
+            f"{html.escape(attribution)}</footer>"
+        )
     parts.append("</blockquote>")
     return "\n".join(parts)
 
@@ -229,6 +232,11 @@ def render_html_book_zip(
             **base,
             "content": page.body_html,
             "chapter_title": page.heading_html,
+            "chapter_title_class": (
+                "rq-section-title"
+                if page.kind == "section"
+                else "rq-chapter-title"
+            ),
             "chapter_header_image": _header_image_html(page.header_image_zip),
             "chapter_subtitle": _subtitle_html(page.subtitle),
             "chapter_epigraph": _epigraph_html(

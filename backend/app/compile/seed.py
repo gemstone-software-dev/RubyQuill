@@ -10,10 +10,10 @@ from app.fs.paths import resolve_project
 
 STOCK_BOOK = Path(__file__).resolve().parent / "templates" / "book"
 STOCK_EPUB = Path(__file__).resolve().parent / "templates" / "epub"
-# Bump when stock index.html / styles.css should refresh existing projects.
-STOCK_VERSION = 5
+# Bump when stock index.html / page.html / styles.css should refresh existing projects.
+STOCK_VERSION = 6
 # Bump when stock EPUB chrome / cover should refresh existing projects.
-STOCK_EPUB_VERSION = 2
+STOCK_EPUB_VERSION = 3
 
 # Cover remains an export-pack template; title/copyright/dedication/content_note
 # live as binder role scenes under front_matter/epub/.
@@ -77,7 +77,7 @@ def _ensure_book_pack(project_root: Path) -> bool:
         changed = True
 
     if _current_version(version_path) < STOCK_VERSION:
-        for name in ("index.html", "styles.css"):
+        for name in ("index.html", "page.html", "styles.css"):
             src = STOCK_BOOK / name
             if src.is_file():
                 shutil.copy2(src, dest / name)

@@ -21,6 +21,8 @@ export type StyleAttrs = {
   font_weight?: number;
   italic?: boolean;
   underline?: boolean;
+  /** OpenType small-caps when the face has smcp; otherwise browser-synthesized. */
+  small_caps?: boolean;
   /** Named token (red|green|…) or fixed #rrggbb. */
   color?: string;
   line_height?: number;
@@ -34,6 +36,8 @@ export type StyleAttrs = {
 export type NamedStyle = {
   name: string;
   builtin?: boolean;
+  /** Compile chrome only — Style editor, not manuscript toolbar. */
+  hidden?: boolean;
   based_on?: string | null;
   next_style?: string | null;
   attrs: StyleAttrs;

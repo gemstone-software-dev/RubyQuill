@@ -105,6 +105,7 @@ body.rq-epub-centered {
   margin-bottom: 1rem;
 }
 
+.rq-section-title,
 .rq-chapter-title {
   font-size: 1.75rem;
   font-weight: 600;
@@ -132,7 +133,8 @@ body.rq-epub-centered {
   margin: 0;
 }
 
-.rq-chapter-epigraph footer {
+.rq-chapter-epigraph footer,
+.rq-chapter-epigraph-author {
   margin-top: 0.5rem;
   font-size: 0.9rem;
   font-style: normal;

@@ -312,10 +312,11 @@ Print / export palette for named tokens (light paper; same as editor light theme
 
 Word-like paragraph and character styles. Built-ins are editable but not deletable.
 
-**Built-in paragraph:** `Normal`, `Heading 1`, `Heading 2`, `Heading 3`, `Block Quote`.  
+**Built-in paragraph (toolbar):** `Normal`, `Heading 1`, `Heading 2`, `Heading 3`, `Block Quote`.  
+**Built-in paragraph (hidden / compile chrome):** `Section Title`, `Chapter Title`, `Subtitle`, `Epigraph`, `Epigraph Author` — `hidden: true`; appear in the Style editor only; `export.css_class` matches compile header classes (`rq-section-title`, `rq-chapter-title`, `rq-chapter-subtitle`, `rq-chapter-epigraph`, `rq-chapter-epigraph-author`).  
 **Built-in character:** `Emphasis`, `Strong Emphasis`.
 
-`attrs` is a sparse patch — only explicitly set keys are applied; omitted keys inherit. Do **not** store `font_weight: 400` or `italic: false` unless forcing those values.
+`attrs` is a sparse patch — only explicitly set keys are applied; omitted keys inherit. Do **not** store `font_weight: 400` or `italic: false` unless forcing those values. Optional boolean attrs: `italic`, `underline`, `small_caps` (store only when `true`).
 
 ```json
 {
