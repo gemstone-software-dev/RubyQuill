@@ -8,6 +8,11 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from app.app_config import (
+    DEFAULT_CLOUD_BACKUP_FREQUENCY,
+    DEFAULT_CLOUD_BACKUP_FREQUENCY_SECONDS,
+    DEFAULT_CLOUD_BACKUP_KEEP,
+    DEFAULT_CLOUD_BACKUP_PREFIX,
+    DEFAULT_CLOUD_BACKUP_REGION,
     DEFAULT_GIT_AUTO_COMMIT_SECONDS,
     DEFAULT_LOCK_HEARTBEAT_DISK_SECONDS,
     DEFAULT_LOCK_REQUEST_TIMEOUT_SECONDS,
@@ -18,6 +23,7 @@ from app.app_config import (
     DEFAULT_WAL_CHECKPOINT_SECONDS,
     DEFAULT_WAL_IDLE_FLUSH_SECONDS,
     DEFAULT_WAL_MAX_FLUSH_SECONDS,
+    default_cloud_backup_credentials_file,
     default_machine_name,
     default_projects_dir,
     default_user_name,
@@ -25,6 +31,21 @@ from app.app_config import (
 )
 
 DEFAULT_USER_ID = "local_admin"
+
+
+class CloudBackupSettings(BaseModel):
+    """S3-compatible offsite backup settings (secrets live in credentials_file)."""
+
+    enabled: bool = False
+    endpoint: str = ""
+    region: str = DEFAULT_CLOUD_BACKUP_REGION
+    bucket: str = ""
+    prefix: str = DEFAULT_CLOUD_BACKUP_PREFIX
+    frequency: str = DEFAULT_CLOUD_BACKUP_FREQUENCY
+    frequency_seconds: int = DEFAULT_CLOUD_BACKUP_FREQUENCY_SECONDS
+    keep: int = DEFAULT_CLOUD_BACKUP_KEEP
+    credentials_file: str = Field(default_factory=default_cloud_backup_credentials_file)
+    path_style: bool = True
 
 
 class Settings(BaseModel):
@@ -44,6 +65,7 @@ class Settings(BaseModel):
     git_auto_commit_interval_seconds: int = DEFAULT_GIT_AUTO_COMMIT_SECONDS
     session_cookie_max_age_seconds: int = DEFAULT_SESSION_COOKIE_MAX_AGE_SECONDS
     session_store_ttl_seconds: int = DEFAULT_SESSION_STORE_TTL_SECONDS
+    cloud_backup: CloudBackupSettings = Field(default_factory=CloudBackupSettings)
     cors_origins: list[str] = Field(
         default_factory=lambda: [
             "http://localhost:5173",
@@ -56,6 +78,7 @@ class Settings(BaseModel):
 
 def settings_from_app_config(*, create_if_missing: bool = True) -> Settings:
     cfg = load_app_config(create_if_missing=create_if_missing)
+    cb = cfg.get("cloud_backup") or {}
     return Settings(
         projects_dir=Path(str(cfg["projects_dir"])).expanduser(),
         user_name=str(cfg["user_name"]),
@@ -73,6 +96,22 @@ def settings_from_app_config(*, create_if_missing: bool = True) -> Settings:
         ),
         session_cookie_max_age_seconds=int(cfg["session_cookie_max_age_seconds"]),
         session_store_ttl_seconds=int(cfg["session_store_ttl_seconds"]),
+        cloud_backup=CloudBackupSettings(
+            enabled=bool(cb.get("enabled", False)),
+            endpoint=str(cb.get("endpoint") or ""),
+            region=str(cb.get("region") or DEFAULT_CLOUD_BACKUP_REGION),
+            bucket=str(cb.get("bucket") or ""),
+            prefix=str(cb.get("prefix") or DEFAULT_CLOUD_BACKUP_PREFIX),
+            frequency=str(cb.get("frequency") or DEFAULT_CLOUD_BACKUP_FREQUENCY),
+            frequency_seconds=int(
+                cb.get("frequency_seconds") or DEFAULT_CLOUD_BACKUP_FREQUENCY_SECONDS
+            ),
+            keep=int(cb.get("keep") or DEFAULT_CLOUD_BACKUP_KEEP),
+            credentials_file=str(
+                cb.get("credentials_file") or default_cloud_backup_credentials_file()
+            ),
+            path_style=bool(cb.get("path_style", True)),
+        ),
     )
 
 

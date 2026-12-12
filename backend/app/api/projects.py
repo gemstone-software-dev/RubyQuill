@@ -19,6 +19,7 @@ from app.fs.backup_restore import (
     backup_project,
     restore_project,
 )
+from app.fs.cloud_backup import run_cloud_backup
 from app.fs.lock import LockService
 from app.fs.paths import is_project_shared, normalize_api_slug, resolve_project
 from app.fs.project import ProjectService, link_existing_project
@@ -101,6 +102,12 @@ class RenameProjectBody(BaseModel):
 class DeleteProjectBody(BaseModel):
     confirm: bool = False
     tab_id: Optional[str] = None
+
+
+class CloudBackupBody(BaseModel):
+    tab_id: str = Field(min_length=1)
+    force: bool = False
+    lock_id: Optional[str] = None
 
 
 class ReorderBody(BaseModel):
@@ -326,6 +333,38 @@ def backup_project_zip(slug: str) -> FileResponse:
         filename=filename,
         background=BackgroundTask(lambda: path.unlink(missing_ok=True)),
     )
+
+
+@router.post("/{slug}/cloud-backup")
+def cloud_backup_project(slug: str, body: CloudBackupBody) -> dict[str, Any]:
+    """Upload a RubyQuill-backup zip to configured S3-compatible storage.
+
+    Lock-holder only. Soft-fails with status=error rather than hard 5xx for
+    remote/network problems so the editor can keep working.
+    """
+    project_slug = _slug_param(slug)
+    try:
+        resolve_project(project_slug)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    locks = LockService()
+    lock = locks.read(project_slug)
+    if lock is None or lock.tab_id != body.tab_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Only the lock holder can run cloud backup",
+        )
+    if locks.is_shared(project_slug):
+        fence = locks.check_fence(project_slug, body.lock_id or lock.lock_id)
+        if not fence.ok:
+            raise HTTPException(
+                status_code=409,
+                detail=fence.message or "Lock fence check failed",
+            )
+
+    result = run_cloud_backup(project_slug, force=body.force)
+    return result.to_dict()
 
 
 @router.post("/{slug}/open")

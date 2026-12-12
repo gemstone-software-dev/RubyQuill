@@ -242,6 +242,25 @@ export type OpenProjectResult = {
   tree: ManuscriptTree;
 };
 
+export type CloudBackupConfig = {
+  enabled?: boolean;
+  endpoint?: string;
+  region?: string;
+  bucket?: string;
+  prefix?: string;
+  frequency?: string | number;
+  frequency_seconds?: number;
+  keep?: number;
+  credentials_file?: string;
+  path_style?: boolean;
+};
+
+export type CloudBackupResult = {
+  status: "uploaded" | "skipped" | "disabled" | "error";
+  detail?: string;
+  key?: string;
+};
+
 export type AppConfig = {
   projects_dir: string;
   user_name: string;
@@ -263,6 +282,7 @@ export type AppConfig = {
   lock_request_timeout_seconds?: number;
   lock_sync_wait_seconds?: number;
   lock_heartbeat_disk_seconds?: number;
+  cloud_backup?: CloudBackupConfig;
   [key: string]: unknown;
 };
 

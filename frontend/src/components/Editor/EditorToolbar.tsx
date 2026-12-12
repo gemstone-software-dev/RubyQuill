@@ -6,6 +6,7 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  CloudUpload,
   Download,
   FileArchive,
   FilePlus,
@@ -56,6 +57,7 @@ export type ProjectTabActions = {
   onClose: () => void;
   onSave: () => void;
   onBackup: () => void;
+  onCloudBackup?: () => void;
   onRestore: () => void;
   onRename: () => void;
   onDelete: () => void;
@@ -233,6 +235,15 @@ export function EditorToolbar({
             >
               <Download className="h-3.5 w-3.5" />
             </ToolBtn>
+            {fileActions.onCloudBackup && (
+              <ToolBtn
+                title="Cloud backup now"
+                disabled={fileActions.disabled || !editable}
+                onClick={fileActions.onCloudBackup}
+              >
+                <CloudUpload className="h-3.5 w-3.5" />
+              </ToolBtn>
+            )}
             <ToolBtn
               title="Restore…"
               disabled={fileActions.disabled}

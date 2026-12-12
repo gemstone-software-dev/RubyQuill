@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from app.app_config import load_app_config, update_app_config
 from app.config import get_settings, reload_settings
 from app.duration import DurationError
+from app.fs.cloud_backup import test_connection
 from app.fs.instance import get_or_create_instance_id, regenerate_instance_id
 from app.fs.sessions import (
     LEGACY_COOKIE_NAME,
@@ -21,6 +22,18 @@ from app.fs.sessions import (
 router = APIRouter(prefix="/api/config", tags=["config"])
 
 DurationValue = Union[str, int]
+
+
+class CloudBackupUpdate(BaseModel):
+    enabled: Optional[bool] = None
+    endpoint: Optional[str] = None
+    region: Optional[str] = None
+    bucket: Optional[str] = None
+    prefix: Optional[str] = None
+    frequency: Optional[DurationValue] = None
+    keep: Optional[int] = Field(default=None, ge=1)
+    credentials_file: Optional[str] = None
+    path_style: Optional[bool] = None
 
 
 class UpdateConfigBody(BaseModel):
@@ -37,6 +50,7 @@ class UpdateConfigBody(BaseModel):
     lock_request_timeout: Optional[DurationValue] = None
     lock_sync_wait: Optional[DurationValue] = None
     lock_heartbeat_disk: Optional[DurationValue] = None
+    cloud_backup: Optional[CloudBackupUpdate] = None
     # Legacy aliases (still accepted; stored as human duration keys)
     lock_stale_seconds: Optional[DurationValue] = None
     git_auto_commit_interval_seconds: Optional[DurationValue] = None
@@ -91,6 +105,12 @@ def put_config(body: UpdateConfigBody) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     reload_settings()
     return {"config": _with_instance_fields(cfg)}
+
+
+@router.post("/cloud-backup/test")
+def post_cloud_backup_test() -> dict[str, Any]:
+    """Probe HeadBucket with current cloud_backup settings (never returns secrets)."""
+    return test_connection()
 
 
 @router.post("/instance-id/regenerate")

@@ -251,6 +251,25 @@ projects_dir = "/home/you/.local/share/RubyQuill"
 # lock_request_timeout = "45s"
 # lock_sync_wait = "90s"
 # lock_heartbeat_disk = "2m"
+
+# Offsite S3-compatible backups (secrets live in credentials_file)
+# [cloud_backup]
+# enabled = false
+# endpoint = ""
+# region = "us-east-1"
+# bucket = ""
+# prefix = "rubyquill/"
+# frequency = "6h"
+# keep = 14
+# credentials_file = "/home/you/.config/RubyQuill/cloud_backup.credentials.toml"
+# path_style = true
+```
+
+Credentials file (keep **outside** project trees; `chmod 600`):
+
+```toml
+access_key_id = "YOUR_KEY"
+secret_access_key = "YOUR_SECRET"
 ```
 
 | Key | Default | Meaning |
@@ -268,6 +287,15 @@ projects_dir = "/home/you/.local/share/RubyQuill"
 | `lock_request_timeout` | `45s` | Shared: idle auto-yield countdown |
 | `lock_sync_wait` | `90s` | Shared: wait before sync-warning force |
 | `lock_heartbeat_disk` | `2m` | Shared: min interval to rewrite `.rq.lock` on disk |
+| `cloud_backup.enabled` | `false` | Upload `RubyQuill-backup` zips to S3-compatible storage while the lock holder has the project open |
+| `cloud_backup.endpoint` | empty | Custom endpoint (MinIO / B2 / etc.); empty uses AWS |
+| `cloud_backup.region` | `us-east-1` | Signing region |
+| `cloud_backup.bucket` | empty | Target bucket (required when enabled) |
+| `cloud_backup.prefix` | `rubyquill/` | Object key prefix |
+| `cloud_backup.frequency` | `6h` | Upload interval while open as lock holder |
+| `cloud_backup.keep` | `14` | Retain newest N objects per project under the prefix |
+| `cloud_backup.credentials_file` | `…/cloud_backup.credentials.toml` | Path to access/secret keys (not stored in `config.toml`) |
+| `cloud_backup.path_style` | `true` | Path-style URLs (`endpoint/bucket/key`); use `false` for AWS virtual-hosted |
 
 Durations accept bare seconds or `s` / `m` / `h` / `d` / `w` / `1y` (365d max) and are **round-tripped** to TOML in that suffixed form. Legacy `*_seconds` integer keys are still read, then rewritten as human keys on save. Change via **App Config** in the UI or `GET` / `PUT` `/api/config`. End-user prose: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html).
 

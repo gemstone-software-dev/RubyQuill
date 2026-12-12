@@ -47,6 +47,25 @@ If the project slug already exists, RubyQuill asks how to proceed:
 
 After a successful restore, open the project from the home screen.
 
+Cloud backup (S3-compatible)
+----------------------------
+
+Optional **offsite** retention uploads the same ``RubyQuill-backup`` zip to an
+S3-compatible bucket (AWS S3, Backblaze B2, MinIO, and similar).
+
+Configure under **App Config → Cloud backup**, or the ``[cloud_backup]`` table
+in ``config.toml``. Access keys live in a separate credentials file pointed to
+by ``credentials_file`` (never inside a project folder).
+
+While a project is open as the **lock holder**, RubyQuill uploads on the
+configured ``frequency`` (default ``6h``), keeps the newest ``keep`` objects
+per project, and skips unchanged content. Failures are soft (banner notice);
+editing continues. Use **Cloud backup now** on the Project ribbon to force an
+upload, and **Test connection** in App Config to verify credentials.
+
+Restore remains the local zip **Restore…** flow. Download an object from your
+bucket manually if you need to recover from offsite storage.
+
 Offline recovery
 ----------------
 

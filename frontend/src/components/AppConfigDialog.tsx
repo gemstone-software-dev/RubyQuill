@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { RefreshCw } from "lucide-react";
 import { api } from "@/api/client";
-import type { AppConfig } from "@/api/types";
+import type { AppConfig, CloudBackupConfig } from "@/api/types";
 import { HelpButton } from "@/components/HelpButton";
 import { Button } from "@/components/ui/button";
 
@@ -11,20 +11,51 @@ type Props = {
   onOpenChange: (open: boolean) => void;
 };
 
+const DEFAULT_CLOUD: CloudBackupConfig = {
+  enabled: false,
+  endpoint: "",
+  region: "us-east-1",
+  bucket: "",
+  prefix: "rubyquill/",
+  frequency: "6h",
+  keep: 14,
+  credentials_file: "",
+  path_style: true,
+};
+
 export function AppConfigDialog({ open, onOpenChange }: Props) {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
+  const [testingCloud, setTestingCloud] = useState(false);
+  const [cloudTestMsg, setCloudTestMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setCloudTestMsg(null);
     void api
       .getAppConfig()
       .then((r) => setConfig(r.config))
       .catch((e: Error) => setError(e.message));
   }, [open]);
+
+  const cloud: CloudBackupConfig = {
+    ...DEFAULT_CLOUD,
+    ...(config?.cloud_backup ?? {}),
+  };
+
+  const setCloud = (patch: Partial<CloudBackupConfig>) => {
+    setConfig((c) =>
+      c
+        ? {
+            ...c,
+            cloud_backup: { ...DEFAULT_CLOUD, ...c.cloud_backup, ...patch },
+          }
+        : c
+    );
+  };
 
   const save = async () => {
     if (!config) return;
@@ -44,6 +75,17 @@ export function AppConfigDialog({ open, onOpenChange }: Props) {
         lock_sync_wait: String(config.lock_sync_wait ?? "90s"),
         lock_heartbeat_disk: String(config.lock_heartbeat_disk ?? "2m"),
         lock_stale: config.lock_stale != null ? String(config.lock_stale) : undefined,
+        cloud_backup: {
+          enabled: Boolean(cloud.enabled),
+          endpoint: String(cloud.endpoint ?? ""),
+          region: String(cloud.region ?? "us-east-1"),
+          bucket: String(cloud.bucket ?? ""),
+          prefix: String(cloud.prefix ?? "rubyquill/"),
+          frequency: String(cloud.frequency ?? "6h"),
+          keep: Number(cloud.keep ?? 14),
+          credentials_file: String(cloud.credentials_file ?? ""),
+          path_style: Boolean(cloud.path_style ?? true),
+        },
       });
       setConfig(res.config);
       onOpenChange(false);
@@ -70,6 +112,43 @@ export function AppConfigDialog({ open, onOpenChange }: Props) {
     }
   };
 
+  const testCloud = async () => {
+    setTestingCloud(true);
+    setCloudTestMsg(null);
+    setError(null);
+    try {
+      // Persist current cloud fields first so the test uses what the user sees
+      if (config) {
+        await api.putAppConfig({
+          cloud_backup: {
+            enabled: Boolean(cloud.enabled),
+            endpoint: String(cloud.endpoint ?? ""),
+            region: String(cloud.region ?? "us-east-1"),
+            bucket: String(cloud.bucket ?? ""),
+            prefix: String(cloud.prefix ?? "rubyquill/"),
+            frequency: String(cloud.frequency ?? "6h"),
+            keep: Number(cloud.keep ?? 14),
+            credentials_file: String(cloud.credentials_file ?? ""),
+            path_style: Boolean(cloud.path_style ?? true),
+          },
+        });
+      }
+      const res = await api.testCloudBackup();
+      setCloudTestMsg(
+        res.ok
+          ? res.detail || "Connection OK"
+          : res.detail || "Connection failed"
+      );
+      if (!res.ok) setError(res.detail || "Cloud backup test failed");
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      setError(msg);
+      setCloudTestMsg(msg);
+    } finally {
+      setTestingCloud(false);
+    }
+  };
+
   const field = (
     key: keyof AppConfig,
     label: string,
@@ -91,6 +170,32 @@ export function AppConfigDialog({ open, onOpenChange }: Props) {
               : c
           )
         }
+      />
+      {hint ? <span className="text-xs text-ink-500">{hint}</span> : null}
+    </label>
+  );
+
+  const cloudField = (
+    key: keyof CloudBackupConfig,
+    label: string,
+    hint?: string,
+    type: "text" | "number" = "text"
+  ) => (
+    <label className="flex flex-col gap-1 text-sm">
+      <span className="text-ink-700">{label}</span>
+      <input
+        className="rounded border border-ink-200 bg-paper px-2 py-1.5"
+        type={type}
+        value={String(cloud[key] ?? "")}
+        onChange={(e) => {
+          const raw = e.target.value;
+          if (type === "number") {
+            const n = Number(raw);
+            setCloud({ [key]: Number.isFinite(n) ? n : raw } as Partial<CloudBackupConfig>);
+          } else {
+            setCloud({ [key]: raw } as Partial<CloudBackupConfig>);
+          }
+        }}
       />
       {hint ? <span className="text-xs text-ink-500">{hint}</span> : null}
     </label>
@@ -165,6 +270,61 @@ export function AppConfigDialog({ open, onOpenChange }: Props) {
                   "Lock sync wait",
                   "e.g. 90s"
                 )}
+
+                <div className="border-t border-ink-200 pt-3">
+                  <p className="mb-2 text-sm font-medium text-ink-800">
+                    Cloud backup (S3-compatible)
+                  </p>
+                  <label className="mb-2 flex items-center gap-2 text-sm text-ink-700">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(cloud.enabled)}
+                      onChange={(e) => setCloud({ enabled: e.target.checked })}
+                    />
+                    Enable automatic offsite backups
+                  </label>
+                  {cloudField(
+                    "endpoint",
+                    "Endpoint",
+                    "Empty for AWS; set for MinIO / B2 / custom"
+                  )}
+                  {cloudField("region", "Region")}
+                  {cloudField("bucket", "Bucket")}
+                  {cloudField("prefix", "Key prefix", "e.g. rubyquill/")}
+                  {cloudField(
+                    "frequency",
+                    "Frequency",
+                    "While a project is open as lock holder (e.g. 6h)"
+                  )}
+                  {cloudField("keep", "Keep count", "Oldest beyond this are deleted", "number")}
+                  {cloudField(
+                    "credentials_file",
+                    "Credentials file",
+                    "TOML with access_key_id + secret_access_key (chmod 600)"
+                  )}
+                  <label className="mt-2 flex items-center gap-2 text-sm text-ink-700">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(cloud.path_style)}
+                      onChange={(e) => setCloud({ path_style: e.target.checked })}
+                    />
+                    Path-style URLs (recommended for MinIO / custom endpoints)
+                  </label>
+                  <div className="mt-2 flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={testingCloud}
+                      onClick={() => void testCloud()}
+                    >
+                      {testingCloud ? "Testing…" : "Test connection"}
+                    </Button>
+                    {cloudTestMsg ? (
+                      <span className="text-xs text-ink-600">{cloudTestMsg}</span>
+                    ) : null}
+                  </div>
+                </div>
               </>
             ) : (
               <p className="text-sm text-ink-500">Loading…</p>

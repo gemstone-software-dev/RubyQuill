@@ -7,6 +7,7 @@ import type {
   CoreFont,
   CustomSubstitutionRule,
   AppConfig,
+  CloudBackupResult,
   CustomStyles,
   LockInfo,
   LockRequest,
@@ -182,6 +183,28 @@ export const api = {
     request<{ config: AppConfig; session: { session_id: string } }>(
       "/api/config/instance-id/regenerate",
       { method: "POST", body: "{}" }
+    ),
+
+  testCloudBackup: () =>
+    request<{ ok: boolean; detail?: string }>(
+      "/api/config/cloud-backup/test",
+      { method: "POST", body: "{}" }
+    ),
+
+  cloudBackupProject: (
+    slug: string,
+    opts: { tab_id: string; force?: boolean; lock_id?: string }
+  ) =>
+    request<CloudBackupResult>(
+      `/api/projects/${encodeSlug(slug)}/cloud-backup`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          tab_id: opts.tab_id,
+          force: opts.force ?? false,
+          lock_id: opts.lock_id ?? null,
+        }),
+      }
     ),
 
   createProject: (

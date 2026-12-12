@@ -76,6 +76,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
         "app.fs.scenes",
         "app.fs.gitops",
         "app.fs.backup_restore",
+        "app.fs.cloud_backup",
         "app.fs.trash",
         "app.fs.tree",
         "app.fs.lore",

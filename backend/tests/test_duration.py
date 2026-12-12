@@ -112,6 +112,8 @@ def test_default_toml_comments_out_durations():
     assert '# git_auto_commit = "10m"' in text
     assert '# wal_max_flush = "3m"' in text
     assert '# lock_heartbeat_disk = "2m"' in text
+    assert "# [cloud_backup]" in text
+    assert '# frequency = "6h"' in text
     live = [
         line
         for line in text.splitlines()

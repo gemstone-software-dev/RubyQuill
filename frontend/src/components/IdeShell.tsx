@@ -388,6 +388,13 @@ export function IdeShell({
   const [flushIdleMs, setFlushIdleMs] = useState(45_000);
   const [flushMaxMs, setFlushMaxMs] = useState(180_000);
   const [flushNonSharedMs, setFlushNonSharedMs] = useState(30_000);
+  const [cloudBackupEnabled, setCloudBackupEnabled] = useState(false);
+  const [cloudBackupIntervalMs, setCloudBackupIntervalMs] = useState(
+    6 * 60 * 60 * 1000
+  );
+  const [cloudBackupNotice, setCloudBackupNotice] = useState<string | null>(
+    null
+  );
   const [footnoteMarkerStyle, setFootnoteMarkerStyle] = useState<
     "ordinal" | "symbol" | "id"
   >("ordinal");
@@ -466,6 +473,11 @@ export function IdeShell({
         setFlushMaxMs((r.config.wal_max_flush_seconds ?? 180) * 1000);
         setFlushNonSharedMs(
           (r.config.wal_checkpoint_interval_seconds ?? 30) * 1000
+        );
+        const cb = r.config.cloud_backup;
+        setCloudBackupEnabled(Boolean(cb?.enabled));
+        setCloudBackupIntervalMs(
+          Math.max(60, Number(cb?.frequency_seconds ?? 6 * 60 * 60)) * 1000
         );
       })
       .catch(() => undefined);
@@ -1387,6 +1399,59 @@ export function IdeShell({
     await saveBackupBlob(projectTitle, blob, filename);
   }, [projectSlug, projectTitle]);
 
+  const runCloudBackup = useCallback(
+    async (force: boolean) => {
+      if (modeRef.current !== "read_write") return;
+      try {
+        const res = await api.cloudBackupProject(projectSlug, {
+          tab_id: callerTabId,
+          force,
+          lock_id: lockId || undefined,
+        });
+        if (res.status === "error") {
+          setCloudBackupNotice(res.detail || "Cloud backup failed");
+        } else if (res.status === "uploaded") {
+          setCloudBackupNotice(
+            force ? `Cloud backup uploaded${res.key ? `: ${res.key}` : ""}` : null
+          );
+        } else {
+          setCloudBackupNotice(null);
+        }
+      } catch (e) {
+        setCloudBackupNotice(
+          e instanceof Error ? e.message : String(e)
+        );
+      }
+    },
+    [projectSlug, callerTabId, lockId]
+  );
+
+  useEffect(() => {
+    if (!cloudBackupEnabled || readOnly) return;
+    const t = window.setInterval(() => {
+      void runCloudBackup(false);
+    }, cloudBackupIntervalMs);
+    // Kick once shortly after open so first enable does not wait a full interval
+    const kick = window.setTimeout(() => {
+      void runCloudBackup(false);
+    }, 15_000);
+    return () => {
+      window.clearInterval(t);
+      window.clearTimeout(kick);
+    };
+  }, [
+    cloudBackupEnabled,
+    readOnly,
+    cloudBackupIntervalMs,
+    runCloudBackup,
+  ]);
+
+  useEffect(() => {
+    if (!cloudBackupNotice) return;
+    const t = window.setTimeout(() => setCloudBackupNotice(null), 8_000);
+    return () => window.clearTimeout(t);
+  }, [cloudBackupNotice]);
+
   const renameProject = useCallback(async () => {
     const next = window.prompt("Rename project", projectTitle);
     if (!next?.trim() || next.trim() === projectTitle) return;
@@ -1513,6 +1578,13 @@ export function IdeShell({
       onBackup: () => {
         void downloadBackup().catch((e: Error) => window.alert(e.message));
       },
+      onCloudBackup: cloudBackupEnabled
+        ? () => {
+            void runCloudBackup(true).then(() => {
+              /* notice banner handles soft errors */
+            });
+          }
+        : undefined,
       onRestore: () => restoreInputRef.current?.click(),
       onRename: () => {
         void renameProject();
@@ -1535,6 +1607,8 @@ export function IdeShell({
       closeProject,
       createRestorePoint,
       downloadBackup,
+      cloudBackupEnabled,
+      runCloudBackup,
       renameProject,
       deleteProject,
       tree,
@@ -1842,6 +1916,12 @@ export function IdeShell({
         <div className="bg-quill-600/10 px-3 py-1.5 text-center text-xs text-quill-600">
           Another session holds the lock. Editing is disabled until you force
           acquire.
+        </div>
+      )}
+
+      {cloudBackupNotice && (
+        <div className="bg-ink-100 px-3 py-1.5 text-center text-xs text-ink-700">
+          {cloudBackupNotice}
         </div>
       )}
 

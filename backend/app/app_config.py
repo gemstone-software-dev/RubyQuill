@@ -38,6 +38,12 @@ DEFAULT_LOCK_SYNC_WAIT = "90s"
 DEFAULT_LOCK_HEARTBEAT_DISK = "2m"
 DEFAULT_USER_NAME_FALLBACK = "local_admin"
 
+DEFAULT_CLOUD_BACKUP_FREQUENCY = "6h"
+DEFAULT_CLOUD_BACKUP_FREQUENCY_SECONDS = 6 * 60 * 60
+DEFAULT_CLOUD_BACKUP_KEEP = 14
+DEFAULT_CLOUD_BACKUP_PREFIX = "rubyquill/"
+DEFAULT_CLOUD_BACKUP_REGION = "us-east-1"
+
 # Human TOML key → (legacy *_seconds key, default display, default seconds)
 _DURATION_SPECS: dict[str, tuple[str, str, int]] = {
     "lock_stale": ("lock_stale_seconds", DEFAULT_LOCK_STALE, DEFAULT_LOCK_STALE_SECONDS),
@@ -131,6 +137,103 @@ def app_config_path() -> Path:
     return xdg_config_home() / APP_NAME / "config.toml"
 
 
+def default_cloud_backup_credentials_file() -> str:
+    return str(xdg_config_home() / APP_NAME / "cloud_backup.credentials.toml")
+
+
+def default_cloud_backup_config() -> dict[str, Any]:
+    return {
+        "enabled": False,
+        "endpoint": "",
+        "region": DEFAULT_CLOUD_BACKUP_REGION,
+        "bucket": "",
+        "prefix": DEFAULT_CLOUD_BACKUP_PREFIX,
+        "frequency": DEFAULT_CLOUD_BACKUP_FREQUENCY,
+        "frequency_seconds": DEFAULT_CLOUD_BACKUP_FREQUENCY_SECONDS,
+        "keep": DEFAULT_CLOUD_BACKUP_KEEP,
+        "credentials_file": default_cloud_backup_credentials_file(),
+        "path_style": True,
+    }
+
+
+def resolve_cloud_backup_config(raw: Any) -> dict[str, Any]:
+    """Normalize a [cloud_backup] table (or missing) into resolved keys."""
+    base = default_cloud_backup_config()
+    if not isinstance(raw, dict):
+        return base
+
+    enabled = bool(raw.get("enabled", False))
+    endpoint = str(raw.get("endpoint") or "").strip()
+    region = str(raw.get("region") or DEFAULT_CLOUD_BACKUP_REGION).strip() or (
+        DEFAULT_CLOUD_BACKUP_REGION
+    )
+    bucket = str(raw.get("bucket") or "").strip()
+    prefix = str(raw.get("prefix") or DEFAULT_CLOUD_BACKUP_PREFIX).strip()
+    if prefix and not prefix.endswith("/"):
+        prefix = prefix + "/"
+
+    freq_display, freq_seconds = _pick_duration(
+        raw,
+        "frequency",
+        "frequency_seconds",
+        DEFAULT_CLOUD_BACKUP_FREQUENCY,
+        DEFAULT_CLOUD_BACKUP_FREQUENCY_SECONDS,
+    )
+
+    keep_raw = raw.get("keep", DEFAULT_CLOUD_BACKUP_KEEP)
+    try:
+        keep = int(keep_raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("cloud_backup.keep must be an integer") from exc
+    if keep < 1:
+        raise ValueError("cloud_backup.keep must be >= 1")
+
+    creds = raw.get("credentials_file")
+    if creds is None or str(creds).strip() == "":
+        credentials_file = default_cloud_backup_credentials_file()
+    else:
+        credentials_file = str(Path(str(creds)).expanduser())
+
+    path_style = raw.get("path_style")
+    if path_style is None:
+        path_style = True
+    else:
+        path_style = bool(path_style)
+
+    return {
+        "enabled": enabled,
+        "endpoint": endpoint,
+        "region": region,
+        "bucket": bucket,
+        "prefix": prefix,
+        "frequency": freq_display,
+        "frequency_seconds": freq_seconds,
+        "keep": keep,
+        "credentials_file": credentials_file,
+        "path_style": path_style,
+    }
+
+
+def cloud_backup_toml_payload(resolved: dict[str, Any]) -> dict[str, Any]:
+    """Human-facing keys for writing the [cloud_backup] table."""
+    return {
+        "enabled": bool(resolved.get("enabled", False)),
+        "endpoint": str(resolved.get("endpoint") or ""),
+        "region": str(resolved.get("region") or DEFAULT_CLOUD_BACKUP_REGION),
+        "bucket": str(resolved.get("bucket") or ""),
+        "prefix": str(resolved.get("prefix") or DEFAULT_CLOUD_BACKUP_PREFIX),
+        "frequency": str(
+            resolved.get("frequency") or DEFAULT_CLOUD_BACKUP_FREQUENCY
+        ),
+        "keep": int(resolved.get("keep") or DEFAULT_CLOUD_BACKUP_KEEP),
+        "credentials_file": str(
+            resolved.get("credentials_file")
+            or default_cloud_backup_credentials_file()
+        ),
+        "path_style": bool(resolved.get("path_style", True)),
+    }
+
+
 def _display_for_seconds(seconds: int, preferred_default: str) -> str:
     """Prefer the known default string when seconds match; else compact format."""
     try:
@@ -186,6 +289,7 @@ def resolve_app_config(raw: dict[str, Any]) -> dict[str, Any]:
         out[human] = display
         out[legacy] = seconds
 
+    out["cloud_backup"] = resolve_cloud_backup_config(raw.get("cloud_backup"))
     return out
 
 
@@ -214,6 +318,18 @@ def default_config_toml_text(projects_dir: str | None = None) -> str:
         f'# lock_request_timeout = "{DEFAULT_LOCK_REQUEST_TIMEOUT}"\n'
         f'# lock_sync_wait = "{DEFAULT_LOCK_SYNC_WAIT}"\n'
         f'# lock_heartbeat_disk = "{DEFAULT_LOCK_HEARTBEAT_DISK}"\n'
+        "\n"
+        "# Offsite S3-compatible backups (secrets live in credentials_file)\n"
+        "# [cloud_backup]\n"
+        "# enabled = false\n"
+        '# endpoint = ""\n'
+        f'# region = "{DEFAULT_CLOUD_BACKUP_REGION}"\n'
+        '# bucket = ""\n'
+        f'# prefix = "{DEFAULT_CLOUD_BACKUP_PREFIX}"\n'
+        f'# frequency = "{DEFAULT_CLOUD_BACKUP_FREQUENCY}"\n'
+        f"# keep = {DEFAULT_CLOUD_BACKUP_KEEP}\n"
+        f'# credentials_file = "{default_cloud_backup_credentials_file()}"\n'
+        "# path_style = true\n"
     )
 
 
@@ -262,6 +378,10 @@ def _normalize_updates(updates: dict[str, Any]) -> dict[str, Any]:
             if not cleaned:
                 raise ValueError(f"{key} must not be empty")
             raw[key] = cleaned
+        elif key == "cloud_backup":
+            if not isinstance(value, dict):
+                raise ValueError("cloud_backup must be a table/object")
+            raw[key] = value
         else:
             raw[key] = value
     return raw
@@ -280,6 +400,7 @@ def save_app_config(config: dict[str, Any]) -> Path:
     }
     for human in _DURATION_SPECS:
         payload[human] = resolved[human]
+    payload["cloud_backup"] = cloud_backup_toml_payload(resolved["cloud_backup"])
 
     # Validate before write
     resolve_app_config(payload)
@@ -302,6 +423,12 @@ def update_app_config(updates: dict[str, Any]) -> dict[str, Any]:
     # Drop legacy second keys whenever we touch the human form.
     normalized = _normalize_updates(updates)
     for key, value in normalized.items():
+        if key == "cloud_backup" and isinstance(value, dict):
+            existing = raw.get("cloud_backup")
+            merged = dict(existing) if isinstance(existing, dict) else {}
+            merged.update(value)
+            raw["cloud_backup"] = merged
+            continue
         raw[key] = value
         if key in _DURATION_SPECS:
             raw.pop(_DURATION_SPECS[key][0], None)
