@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from app.fs import assets as assets_fs
 from app.fs import fonts as fonts_fs
+from app.fs import image_optimize as image_optimize_fs
 from app.fs.paths import normalize_api_slug
 
 router = APIRouter(prefix="/api/projects", tags=["assets"])
@@ -38,16 +39,43 @@ def list_images(slug: str) -> dict[str, Any]:
 
 
 @router.post("/{slug}/assets/images")
-async def upload_image(slug: str, file: UploadFile = File(...)) -> dict[str, Any]:
+async def upload_image(
+    slug: str,
+    file: UploadFile = File(...),
+    optimize: str | None = Form(default=None),
+) -> Any:
     project_slug = _slug_param(slug)
     raw = await file.read()
+    do_optimize = image_optimize_fs.parse_optimize_flag(optimize)
     try:
-        item = assets_fs.save_image(project_slug, file.filename or "image.png", raw)
+        if not do_optimize:
+            item = assets_fs.save_image(
+                project_slug, file.filename or "image.png", raw
+            )
+            return {"image": item}
+        job = image_optimize_fs.start_optimize(
+            project_slug, file.filename or "image.png", raw
+        )
+        return JSONResponse(
+            status_code=202,
+            content={"job_id": job["id"], "job": job},
+        )
+    except image_optimize_fs.AssetOptimizeBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"image": item}
+
+
+@router.get("/{slug}/assets/images/jobs/{job_id}")
+def image_optimize_job_status(slug: str, job_id: str) -> dict[str, Any]:
+    project_slug = _slug_param(slug)
+    try:
+        job = image_optimize_fs.get_job(project_slug, job_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"job": job}
 
 
 @router.get("/{slug}/assets/images/{name}")

@@ -165,6 +165,28 @@ export type AssetImage = {
   url: string;
 };
 
+export type AssetOptimizeStrategy =
+  | "raw_skip"
+  | "lossless_png"
+  | "palette_png"
+  | "unchanged";
+
+export type AssetOptimizeJob = {
+  id: string;
+  project_slug?: string;
+  status: "queued" | "running" | "done" | "error" | string;
+  percent: number;
+  message: string;
+  name?: string | null;
+  bytes_in?: number | null;
+  bytes_out?: number | null;
+  strategy?: AssetOptimizeStrategy | string | null;
+  image?: AssetImage | null;
+  error?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
 export type CoreFont = {
   family: string;
   role: string;

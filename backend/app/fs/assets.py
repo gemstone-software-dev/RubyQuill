@@ -9,7 +9,8 @@ from typing import Any
 from app.config import Settings, get_settings
 from app.fs.paths import resolve_project
 
-_IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif"}
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif"}
+_IMAGE_EXT = IMAGE_EXT  # back-compat alias
 _SAFE_NAME = re.compile(r"[^A-Za-z0-9._-]+")
 
 

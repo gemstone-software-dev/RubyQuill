@@ -37,6 +37,8 @@ LICENSE files in the local venv used for this audit):
 | spylls | MPL-2.0 | metadata says UNKNOWN; LICENSE file is MPL-2.0 |
 | dulwich | Apache-2.0 **OR** GPL-2.0-or-later | **We use Apache-2.0** |
 | minio | Apache-2.0 | S3-compatible cloud backup client |
+| Pillow | HPND (PIL License) | Image decode / palette / print color (future) |
+| pyoxipng | MIT | Python wheels wrapping Rust oxipng (`import oxipng`) |
 
 Notable transitive licenses (also compatible): Starlette (BSD-3-Clause),
 certifi (MPL-2.0), `typing_extensions` (PSF-2.0), packaging

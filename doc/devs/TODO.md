@@ -45,7 +45,10 @@ Product direction: own a print-ready interior PDF (fonts stay embedded) rather t
 Default for typical novels (&lt;500 pp): `inside: 0.625in`, `outside/y: 0.5in`. Estimate pages → pick tier → layout; if final count crosses a KDP band, bump inside and recompile once. `large_print` uses the same gutter table (type size is a style override, not a different margin pack).
 
 ### Images & color (PDF path)
-- [ ] **Upload: lossless PNG optimize (optional gated palette):** Masters stay under `assets/images/` as color/original. Safe default: oxipng/zopfli-class lossless recompress. Do **not** unconditionally convert to 8-bit indexed — quantization is lossy (gradients/photos band); only keep a palette encode if a quality gate (ΔE/SSIM/etc.) passes.
+- [x] **Upload: optimize file size (default on):** UI checkbox **“Optimize file size”** (default checked; remember in `sessionStorage`). Form field `optimize` on `POST …/assets/images`.
+  - `optimize=false` → sync **200**, store bytes unchanged (`save_image`).
+  - `optimize=true` (default if omitted) → async job **202** `{ job_id, job }`; staging under `_exports/asset_optimize/<job_id>/`; poll `GET …/assets/images/jobs/{job_id}`; WS `asset_optimize_progress` (same fan-out as compile).
+  - Pipeline: **Pillow** (decode / palette / MAE quality gate) + **pyoxipng** (`oxipng.optimize_from_memory`, level=2). Skip `.svg` / leave `.gif`. Masters replaced in place with the winning candidate (JPEG→PNG-8 allowed when gate passes). No unconditional 8-bit indexed — keep palette only if size drops and downscaled MAE ≤ 12.
 - [ ] **CMYK conversion for print PDF (Pillow + ICC):** At compile, convert referenced rasters for the PDF workdir; do not rewrite masters. Greyscale books → 8-bit grey; color print → RGB→CMYK via LittleCMS (`PIL.ImageCms.profileToProfile`). Typst `cmyk()` for fills/text where ink values matter; Typst does **not** yet own a full ICC output-intent pipeline — RubyQuill owns image separation.
 
   **ICC / 240% TAC notes (implementation reference):**

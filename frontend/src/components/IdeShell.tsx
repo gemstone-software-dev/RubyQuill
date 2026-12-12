@@ -41,6 +41,7 @@ import type {
   TreeNode,
   UserPreferences,
 } from "@/api/types";
+import { publishAssetOptimizeProgress } from "@/lib/assetOptimizeEvents";
 import { AppConfigDialog } from "@/components/AppConfigDialog";
 import { CompileDialog } from "@/components/Editor/CompileDialog";
 import {
@@ -498,6 +499,10 @@ export function IdeShell({
       },
       onMessage: (data) => {
         const t = String(data.type ?? "");
+        if (t === "asset_optimize_progress") {
+          publishAssetOptimizeProgress(data);
+          return;
+        }
         if (t === "lock_lost") {
           setMode("read_only");
           setIncomingLockReq(null);

@@ -12,3 +12,5 @@ spylls>=0.1.7,<1.0
 dulwich>=0.22.0,<2.0
 fonttools[woff]>=4.55.0,<5.0
 minio>=7.2.0,<8.0
+Pillow>=10.4.0,<12.0
+pyoxipng>=9.0.0,<10.0

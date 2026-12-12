@@ -34,7 +34,6 @@ import {
   Trash2,
   UserRound,
 } from "lucide-react";
-import { api } from "@/api/client";
 import type {
   AssetImage,
   LoreCard,
@@ -43,8 +42,13 @@ import type {
   TreeNode,
 } from "@/api/types";
 import { AssetPicker } from "@/components/Editor/AssetPicker";
+import { ImageUploadControls } from "@/components/Editor/ImageUploadControls";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { setImageDragData } from "@/lib/binderImageDnD";
+import {
+  readOptimizePref,
+  uploadProjectImage,
+} from "@/lib/imageUpload";
 import { cn } from "@/lib/utils";
 import { QuillIcon } from "./QuillIcon";
 
@@ -1986,12 +1990,25 @@ export function Binder({
                   const file = e.target.files?.[0];
                   e.target.value = "";
                   if (!file || readOnly) return;
-                  void api
-                    .uploadImage(projectSlug, file)
+                  void uploadProjectImage(
+                    projectSlug,
+                    file,
+                    readOptimizePref(true),
+                    () => undefined
+                  )
                     .then(() => onImagesChanged?.())
                     .catch(console.error);
                 }}
               />
+            )}
+            {isOpen("region:images", false) && projectSlug && !readOnly && (
+              <div className="px-2 py-1" style={{ paddingLeft: 8 + 1 * 14 }}>
+                <ImageUploadControls
+                  projectSlug={projectSlug}
+                  compact
+                  onUploaded={() => onImagesChanged?.()}
+                />
+              </div>
             )}
             {isOpen("region:images", false) &&
               assetImages.map((img) => {

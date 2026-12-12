@@ -79,6 +79,7 @@ def test_image_upload_list_serve(settings: Settings, monkeypatch) -> None:
     up = client.post(
         f"/api/projects/{slug}/assets/images",
         files={"file": ("dot.png", png, "image/png")},
+        data={"optimize": "false"},
     )
     assert up.status_code == 200
     path = up.json()["image"]["path"]

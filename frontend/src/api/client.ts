@@ -2,6 +2,7 @@ import type {
   Annotation,
   AnnotationAnchor,
   AssetImage,
+  AssetOptimizeJob,
   CheckpointResult,
   CompileJob,
   CoreFont,
@@ -807,14 +808,19 @@ export const api = {
       `/api/projects/${encodeSlug(slug)}/assets/images`
     ),
 
-  uploadImage: async (slug: string, file: File) => {
+  uploadImage: async (
+    slug: string,
+    file: File,
+    opts?: { optimize?: boolean }
+  ) => {
     const form = new FormData();
     form.append("file", file);
+    form.append("optimize", opts?.optimize === false ? "false" : "true");
     const res = await fetch(
       `/api/projects/${encodeSlug(slug)}/assets/images`,
       { method: "POST", body: form }
     );
-    if (!res.ok) {
+    if (!res.ok && res.status !== 202) {
       let detail = res.statusText;
       try {
         const body = await res.json();
@@ -827,8 +833,25 @@ export const api = {
       }
       throw new Error(detail || `HTTP ${res.status}`);
     }
-    return res.json() as Promise<{ image: AssetImage }>;
+    const body = (await res.json()) as {
+      image?: AssetImage;
+      job_id?: string;
+      job?: AssetOptimizeJob;
+    };
+    if (res.status === 202 || body.job_id) {
+      return {
+        kind: "job" as const,
+        job_id: String(body.job_id || body.job?.id || ""),
+        job: body.job as AssetOptimizeJob,
+      };
+    }
+    return { kind: "image" as const, image: body.image as AssetImage };
   },
+
+  getImageOptimizeJob: (slug: string, jobId: string) =>
+    request<{ job: AssetOptimizeJob }>(
+      `/api/projects/${encodeSlug(slug)}/assets/images/jobs/${encodeURIComponent(jobId)}`
+    ),
 
   imageUrl: (slug: string, name: string) =>
     `/api/projects/${encodeSlug(slug)}/assets/images/${encodeURIComponent(name)}`,

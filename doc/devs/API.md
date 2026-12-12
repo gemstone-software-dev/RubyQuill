@@ -137,7 +137,8 @@ Prefix: `/api/projects/{slug}/lore`
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| GET/POST | `/api/projects/{slug}/assets/images` | List / upload images |
+| GET/POST | `/api/projects/{slug}/assets/images` | List / upload images (`optimize` form field; see below) |
+| GET | `/api/projects/{slug}/assets/images/jobs/{job_id}` | Image optimize job status (`queued` / `running` / `done` / `error`) |
 | GET | `/api/projects/{slug}/assets/images/{name}` | Serve image |
 | GET | `/api/projects/{slug}/assets/fonts/{path}` | Serve project font file |
 | GET | `/api/projects/{slug}/fonts` | Core + project font catalog |
@@ -146,6 +147,17 @@ Prefix: `/api/projects/{slug}/lore`
 | GET | `/api/fonts/core` | Bundled manuscript core font list (no emoji) |
 | GET | `/api/fonts/emoji` | Bundled emoji fallback fonts (mono + color) |
 | GET | `/api/fonts/google/search?q=` | Search Google Fonts catalog (`limit` 1–100) |
+
+### Image upload (`POST …/assets/images`)
+
+Multipart form: `file` (required), `optimize` (optional; default **true** if omitted — UI always sends it).
+
+| `optimize` | Response |
+|------------|----------|
+| `false` / `0` / `no` | **200** `{ "image": { name, path, size, url } }` — bytes stored as uploaded |
+| `true` (default) | **202** `{ "job_id", "job" }` — async optimize; progress via WS + job GET |
+
+Job fields include `status`, `percent`, `message`, `name`, `bytes_in`, `bytes_out`, `strategy` (`raw_skip` \| `lossless_png` \| `palette_png` \| `unchanged`), `image` (on `done`), `error`.
 
 ---
 
@@ -200,7 +212,8 @@ JSON messages:
 {"type": "wal_ack", ...}
 {"type": "checkpoint_ack", ...}
 {"type": "compile_progress", "job_id": "...", "status": "running|done|error", "percent": 0, "message": "..."}
+{"type": "asset_optimize_progress", "job_id": "...", "status": "running|done|error", "percent": 0, "message": "...", "name": "cover.jpg", "bytes_in": 0, "bytes_out": null, "strategy": null, "image": null}
 {"type": "error", "message": "..."}
 ```
 
-Prefer WS for live editing; REST scene WAL/checkpoint endpoints remain available for non-streaming clients and recovery paths. Compile UI may poll `GET …/compile/{job_id}` as a fallback.
+Prefer WS for live editing; REST scene WAL/checkpoint endpoints remain available for non-streaming clients and recovery paths. Compile UI may poll `GET …/compile/{job_id}` as a fallback. Image optimize UI may poll `GET …/assets/images/jobs/{job_id}` the same way.
