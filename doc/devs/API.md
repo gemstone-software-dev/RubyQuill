@@ -91,7 +91,7 @@ Prefix: `/api/projects`. Slugs are URL-encoded project titles (see SPEC).
 |--------|------|---------|
 | GET | `/api/projects/{slug}/tree` | Manuscript tree + `front_matter` / `back_matter` nodes |
 | PUT | `/api/projects/{slug}/tree/reorder` | `{ "folder_relpath", "order": ["uuid", ...] }` |
-| PATCH | `/api/projects/{slug}/tree/folder` | Rename / header image: `{ "folder_relpath", "title?", "header_image?", "clear_header_image?" }` |
+| PATCH | `/api/projects/{slug}/tree/folder` | Folder meta: `{ "folder_relpath", "title?", "subtitle?", "clear_subtitle?", "epigraph_quote?", "clear_epigraph_quote?", "epigraph_attribution?", "clear_epigraph_attribution?", "header_image?", "clear_header_image?" }` (`header_image` chapter-only) |
 | POST | `/api/projects/{slug}/tree/nodes` | Create section/chapter/scene/break: `{ "kind", "parent_relpath", "after_id?", "title?" }` → `{ "node", "parent_order" }` |
 | PATCH | `/api/projects/{slug}/tree/breaks/{id}` | Rename binder major break: `{ "title" }` → `{ "meta" }` |
 | POST | `/api/projects/{slug}/tree/move` | Move node: `{ "kind", "id", "from_parent_relpath", "to_parent_relpath", "after_id?" }` |

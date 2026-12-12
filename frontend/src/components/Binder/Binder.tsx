@@ -172,6 +172,16 @@ type Props = {
   readOnly?: boolean;
   projectSlug?: string;
   onSelectScene: (sceneId: string) => void;
+  /** Chapter/section focus for metadata UI (clears when a scene is selected). */
+  onSelectFolder?: (
+    focus: {
+      kind: "section" | "chapter";
+      id: string;
+      folderRelpath: string;
+      title: string;
+      meta: Record<string, unknown>;
+    } | null
+  ) => void;
   onSelectLore: (cardId: string | null) => void;
   onInsertImage?: (image: AssetImage) => void;
   onImagesChanged?: () => void;
@@ -592,6 +602,7 @@ export function Binder({
   readOnly = false,
   projectSlug,
   onSelectScene,
+  onSelectFolder,
   onSelectLore,
   onInsertImage,
   onImagesChanged,
@@ -777,6 +788,13 @@ export function Binder({
           parentRelpath: "manuscript",
           renameRelpath: `manuscript/${node.id}`,
         });
+        onSelectFolder?.({
+          kind: "section",
+          id: node.id,
+          folderRelpath: `manuscript/${node.id}`,
+          title: node.title,
+          meta: (node.meta as Record<string, unknown>) ?? {},
+        });
         startRename("section", node.id, `manuscript/${node.id}`, node.title);
       } else if (kind === "chapter") {
         const sectionId = req.parentRelpath.split("/")[1];
@@ -787,6 +805,13 @@ export function Binder({
           parentRelpath: req.parentRelpath,
           renameRelpath: `${req.parentRelpath}/${node.id}`,
           sectionId,
+        });
+        onSelectFolder?.({
+          kind: "chapter",
+          id: node.id,
+          folderRelpath: `${req.parentRelpath}/${node.id}`,
+          title: node.title,
+          meta: (node.meta as Record<string, unknown>) ?? {},
         });
         startRename(
           "chapter",
@@ -1383,6 +1408,13 @@ export function Binder({
                           parentRelpath: "manuscript",
                           renameRelpath: sectionPath,
                         });
+                        onSelectFolder?.({
+                          kind: "section",
+                          id: section.id,
+                          folderRelpath: sectionPath,
+                          title: section.title,
+                          meta: (section.meta as Record<string, unknown>) ?? {},
+                        });
                         if (!sectionEditing) toggle(section.id);
                       }}
                       onDoubleClick={(e) => {
@@ -1541,15 +1573,24 @@ export function Binder({
                                   ) : undefined
                                 }
                                 selected={isSelected("chapter", chapter.id)}
-                                onClick={() =>
+                                onClick={() => {
                                   setSelection({
                                     kind: "chapter",
                                     id: chapter.id,
                                     parentRelpath: sectionPath,
                                     renameRelpath: chapterPath,
                                     sectionId: section.id,
-                                  })
-                                }
+                                  });
+                                  onSelectFolder?.({
+                                    kind: "chapter",
+                                    id: chapter.id,
+                                    folderRelpath: chapterPath,
+                                    title: chapter.title,
+                                    meta:
+                                      (chapter.meta as Record<string, unknown>) ??
+                                      {},
+                                  });
+                                }}
                                 editing={isEditing("chapter", chapter.id)}
                                 draft={
                                   isEditing("chapter", chapter.id) && editing

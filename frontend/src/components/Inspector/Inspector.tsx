@@ -5,15 +5,50 @@ import type {
   LoreContextHit,
   SceneMeta,
 } from "@/api/types";
+import { encodeSlug } from "@/api/client";
+import { AssetPicker } from "@/components/Editor/AssetPicker";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { StoryBiblePanel } from "./StoryBiblePanel";
 
+export type FolderMetaDraft = {
+  title: string;
+  subtitle: string;
+  epigraph_quote: string;
+  epigraph_attribution: string;
+  header_image: string | null;
+};
+
+export type FolderFocus = {
+  kind: "section" | "chapter";
+  id: string;
+  folderRelpath: string;
+  title: string;
+  meta: Record<string, unknown>;
+};
+
 type Props = {
   meta: SceneMeta | null;
+  folderFocus: FolderFocus | null;
+  projectSlug: string;
+  defaultChapterHeaderImage?: string | null;
   readOnly: boolean;
   onSaveMeta: (patch: Partial<SceneMeta>) => Promise<void>;
+  onSaveFolderMeta: (
+    folderRelpath: string,
+    patch: {
+      title?: string;
+      subtitle?: string | null;
+      clear_subtitle?: boolean;
+      epigraph_quote?: string | null;
+      clear_epigraph_quote?: boolean;
+      epigraph_attribution?: string | null;
+      clear_epigraph_attribution?: boolean;
+      header_image?: string | null;
+      clear_header_image?: boolean;
+    }
+  ) => Promise<void>;
   loreCards: LoreCard[];
   loreTrashed: LoreCard[];
   loreRelated: LoreContextHit[];
@@ -26,10 +61,25 @@ type Props = {
   onRefreshRelated: () => void;
 };
 
+function metaStr(meta: Record<string, unknown>, key: string): string {
+  const v = meta[key];
+  return typeof v === "string" ? v : "";
+}
+
+function metaImage(meta: Record<string, unknown>, key: string): string | null {
+  const v = meta[key];
+  if (typeof v === "string" && v.trim()) return v.trim();
+  return null;
+}
+
 export function Inspector({
   meta,
+  folderFocus,
+  projectSlug,
+  defaultChapterHeaderImage = null,
   readOnly,
   onSaveMeta,
+  onSaveFolderMeta,
   loreCards,
   loreTrashed,
   loreRelated,
@@ -41,10 +91,30 @@ export function Inspector({
   onRestoreLore,
   onRefreshRelated,
 }: Props) {
-  const [tab, setTab] = useState<"scene" | "bible">("scene");
+  const folderKind = folderFocus?.kind ?? null;
+  const primaryTab = folderKind ?? "scene";
+  const [tab, setTab] = useState<"scene" | "chapter" | "section" | "bible">(
+    primaryTab
+  );
   const [sceneSubtab, setSceneSubtab] = useState<"meta" | "summary">("meta");
   const [draft, setDraft] = useState<Partial<SceneMeta>>({});
+  const [folderDraft, setFolderDraft] = useState<FolderMetaDraft>({
+    title: "",
+    subtitle: "",
+    epigraph_quote: "",
+    epigraph_attribution: "",
+    header_image: null,
+  });
   const [saving, setSaving] = useState(false);
+  const [headerPickerOpen, setHeaderPickerOpen] = useState(false);
+
+  useEffect(() => {
+    if (folderKind) {
+      setTab(folderKind);
+      return;
+    }
+    setTab((prev) => (prev === "chapter" || prev === "section" ? "scene" : prev));
+  }, [folderKind]);
 
   useEffect(() => {
     if (!meta) {
@@ -61,7 +131,27 @@ export function Inspector({
     });
   }, [meta]);
 
-  const save = async () => {
+  useEffect(() => {
+    if (!folderFocus) {
+      setFolderDraft({
+        title: "",
+        subtitle: "",
+        epigraph_quote: "",
+        epigraph_attribution: "",
+        header_image: null,
+      });
+      return;
+    }
+    setFolderDraft({
+      title: folderFocus.title || metaStr(folderFocus.meta, "title"),
+      subtitle: metaStr(folderFocus.meta, "subtitle"),
+      epigraph_quote: metaStr(folderFocus.meta, "epigraph_quote"),
+      epigraph_attribution: metaStr(folderFocus.meta, "epigraph_attribution"),
+      header_image: metaImage(folderFocus.meta, "header_image"),
+    });
+  }, [folderFocus]);
+
+  const saveScene = async () => {
     if (!meta || readOnly) return;
     setSaving(true);
     try {
@@ -78,15 +168,63 @@ export function Inspector({
     }
   };
 
+  const saveFolder = async () => {
+    if (!folderFocus || readOnly) return;
+    setSaving(true);
+    try {
+      const title = folderDraft.title.trim() || folderFocus.title;
+      const subtitle = folderDraft.subtitle.trim();
+      const quote = folderDraft.epigraph_quote.trim();
+      const attribution = folderDraft.epigraph_attribution.trim();
+      const patch: Parameters<typeof onSaveFolderMeta>[1] = {
+        title,
+        subtitle: subtitle || undefined,
+        clear_subtitle: !subtitle,
+        epigraph_quote: quote || undefined,
+        clear_epigraph_quote: !quote,
+        epigraph_attribution: attribution || undefined,
+        clear_epigraph_attribution: !attribution,
+      };
+      if (folderFocus.kind === "chapter") {
+        if (folderDraft.header_image) {
+          patch.header_image = folderDraft.header_image;
+        } else {
+          patch.clear_header_image = true;
+        }
+      }
+      await onSaveFolderMeta(folderFocus.folderRelpath, patch);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const assetUrl = (rel: string | null | undefined) => {
+    if (!rel) return null;
+    const name = rel.split("/").pop();
+    if (!name) return null;
+    return `/api/projects/${encodeSlug(projectSlug)}/assets/images/${encodeURIComponent(name)}`;
+  };
+
+  const chapterPreview =
+    folderDraft.header_image || defaultChapterHeaderImage || null;
+  const usingDefault =
+    folderFocus?.kind === "chapter" &&
+    !folderDraft.header_image &&
+    Boolean(defaultChapterHeaderImage);
+
+  const tabs: Array<["scene" | "chapter" | "section" | "bible", string]> = [
+    folderKind === "chapter"
+      ? ["chapter", "Chapter"]
+      : folderKind === "section"
+        ? ["section", "Section"]
+        : ["scene", "Scene"],
+    ["bible", "Story Bible"],
+  ];
+
   return (
     <div className="flex h-full flex-col bg-ink-50">
       <div className="flex gap-1 border-b border-ink-200 px-2 py-2">
-        {(
-          [
-            ["scene", "Scene"],
-            ["bible", "Story Bible"],
-          ] as const
-        ).map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -102,7 +240,148 @@ export function Inspector({
           </button>
         ))}
       </div>
-      {tab === "scene" ? (
+
+      {tab === "bible" ? (
+        <ScrollArea className="flex-1">
+          <StoryBiblePanel
+            cards={loreCards}
+            trashed={loreTrashed}
+            related={loreRelated}
+            readOnly={readOnly}
+            selectedId={selectedLoreId}
+            onSelect={onSelectLore}
+            onCreate={onCreateLore}
+            onSave={onSaveLore}
+            onDelete={onDeleteLore}
+            onRestore={onRestoreLore}
+            onRefreshRelated={onRefreshRelated}
+          />
+        </ScrollArea>
+      ) : tab === "chapter" || tab === "section" ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <ScrollArea className="flex-1">
+            <div className="space-y-3 p-3">
+              {!folderFocus ? (
+                <p className="text-sm text-ink-500">
+                  Select a {tab} in the binder.
+                </p>
+              ) : (
+                <>
+                  <Field
+                    label="Title"
+                    value={folderDraft.title}
+                    disabled={readOnly}
+                    onChange={(v) =>
+                      setFolderDraft((d) => ({ ...d, title: v }))
+                    }
+                  />
+                  <Field
+                    label="Subtitle"
+                    value={folderDraft.subtitle}
+                    disabled={readOnly}
+                    onChange={(v) =>
+                      setFolderDraft((d) => ({ ...d, subtitle: v }))
+                    }
+                  />
+                  <label className="block space-y-1">
+                    <span className="text-xs font-medium text-ink-500">
+                      Epigraph
+                    </span>
+                    <textarea
+                      className="min-h-[5rem] w-full rounded-md border border-ink-200 bg-paper px-2 py-1.5 text-sm text-ink-900 outline-none focus:ring-2 focus:ring-ink-300"
+                      value={folderDraft.epigraph_quote}
+                      disabled={readOnly}
+                      onChange={(e) =>
+                        setFolderDraft((d) => ({
+                          ...d,
+                          epigraph_quote: e.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                  <Field
+                    label="Epigraph attribution"
+                    value={folderDraft.epigraph_attribution}
+                    disabled={readOnly}
+                    onChange={(v) =>
+                      setFolderDraft((d) => ({
+                        ...d,
+                        epigraph_attribution: v,
+                      }))
+                    }
+                  />
+                  {folderFocus.kind === "chapter" ? (
+                    <div className="space-y-2">
+                      <span className="text-xs font-medium text-ink-500">
+                        Header image
+                      </span>
+                      {chapterPreview ? (
+                        <img
+                          src={assetUrl(chapterPreview) ?? undefined}
+                          alt=""
+                          className="max-h-36 w-full rounded-md border border-ink-200 object-contain bg-paper"
+                        />
+                      ) : (
+                        <p className="rounded-md border border-dashed border-ink-200 bg-paper px-2 py-6 text-center text-xs text-ink-500">
+                          No header image
+                        </p>
+                      )}
+                      {usingDefault ? (
+                        <p className="text-xs text-ink-500">
+                          Using project default
+                        </p>
+                      ) : null}
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={readOnly}
+                          onClick={() => setHeaderPickerOpen(true)}
+                        >
+                          Set…
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={readOnly || !folderDraft.header_image}
+                          onClick={() =>
+                            setFolderDraft((d) => ({
+                              ...d,
+                              header_image: null,
+                            }))
+                          }
+                        >
+                          Clear
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                </>
+              )}
+            </div>
+          </ScrollArea>
+          {folderFocus ? (
+            <div className="border-t border-ink-200 px-3 py-2">
+              <Button
+                size="sm"
+                disabled={readOnly || saving}
+                onClick={() => void saveFolder()}
+              >
+                {saving ? "Saving…" : "Save metadata"}
+              </Button>
+            </div>
+          ) : null}
+          <AssetPicker
+            open={headerPickerOpen}
+            onOpenChange={setHeaderPickerOpen}
+            projectSlug={projectSlug}
+            onSelect={(img) => {
+              setFolderDraft((d) => ({ ...d, header_image: img.path }));
+              setHeaderPickerOpen(false);
+            }}
+          />
+        </div>
+      ) : (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex gap-1 border-b border-ink-200 px-2 py-2">
             {(
@@ -192,29 +471,13 @@ export function Inspector({
               <Button
                 size="sm"
                 disabled={readOnly || saving}
-                onClick={() => void save()}
+                onClick={() => void saveScene()}
               >
                 {saving ? "Saving…" : "Save metadata"}
               </Button>
             </div>
           ) : null}
         </div>
-      ) : (
-        <ScrollArea className="flex-1">
-          <StoryBiblePanel
-            cards={loreCards}
-            trashed={loreTrashed}
-            related={loreRelated}
-            readOnly={readOnly}
-            selectedId={selectedLoreId}
-            onSelect={onSelectLore}
-            onCreate={onCreateLore}
-            onSave={onSaveLore}
-            onDelete={onDeleteLore}
-            onRestore={onRestoreLore}
-            onRefreshRelated={onRefreshRelated}
-          />
-        </ScrollArea>
       )}
     </div>
   );

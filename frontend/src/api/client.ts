@@ -713,6 +713,7 @@ export const api = {
       imprint_logo?: string | null;
       cover_image?: string | null;
       major_break_ornament?: string | null;
+      default_chapter_header_image?: string | null;
       compile_targets?: string[];
       author?: string;
       shared?: boolean;
@@ -897,6 +898,12 @@ export const api = {
       title?: string;
       header_image?: string | null;
       clear_header_image?: boolean;
+      subtitle?: string | null;
+      clear_subtitle?: boolean;
+      epigraph_quote?: string | null;
+      clear_epigraph_quote?: boolean;
+      epigraph_attribution?: string | null;
+      clear_epigraph_attribution?: boolean;
     }
   ) =>
     request<{ folder: Record<string, unknown> }>(

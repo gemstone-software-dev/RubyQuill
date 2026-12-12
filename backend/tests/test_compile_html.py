@@ -30,7 +30,7 @@ from app.config import Settings
 from app.demo.cinder_crown import AUTHOR, TITLE
 from app.fs.atomic import atomic_write_text
 from app.fs.project import ProjectService
-from app.fs.tree import FolderNode, create_node, load_manuscript_tree
+from app.fs.tree import FolderNode, create_node, load_manuscript_tree, update_folder_meta
 from app.main import app
 from app.uuid7 import uuid7_str
 
@@ -198,6 +198,85 @@ def test_rewrite_footnote_markers_ordinal():
     assert 'class="rq-fn-marker"' in out
     assert "> [1]<" in out.replace("</a>", "") or "[1]" in out
     assert 'id="fnref-n1"' in out
+
+
+def test_folder_meta_epigraph_subtitle_section_opener_and_default_header(
+    cinder_crown_project, settings, monkeypatch
+):
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    svc = ProjectService(settings)
+    cfg = svc.get(slug)
+    root = Path(cfg["path"])
+
+    assets = root / "assets" / "images"
+    assets.mkdir(parents=True, exist_ok=True)
+    header_path = assets / "default-header.png"
+    header_path.write_bytes(
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01"
+        b"\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00"
+        b"\x00\x0cIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18"
+        b"\xd8N\x00\x00\x00\x00IEND\xaeB`\x82"
+    )
+    svc.update(slug, {"default_chapter_header_image": "assets/images/default-header.png"})
+
+    tree = load_manuscript_tree(slug)
+    section = tree.root.children[0]
+    assert isinstance(section, FolderNode)
+    chapter = section.children[0]
+    assert isinstance(chapter, FolderNode)
+
+    update_folder_meta(
+        Path(section.path),
+        subtitle="The Ember Tithe begins",
+        epigraph_quote="Ash remembers fire.",
+        epigraph_attribution="— Valley proverb",
+    )
+    update_folder_meta(
+        Path(chapter.path),
+        subtitle="A Watcher's Vigil",
+        epigraph_quote="Do not mistake the great wyrm for a hound.",
+        epigraph_attribution="— Annals",
+        header_image=None,
+    )
+
+    ir = build_compile_ir(slug, settings=settings)
+    section_pages = [p for p in ir.pages if p.kind == "section"]
+    assert len(section_pages) >= 2
+    opener = next(p for p in section_pages if "Ember" in p.title)
+    assert opener.subtitle == "The Ember Tithe begins"
+    assert opener.epigraph_quote == "Ash remembers fire."
+    assert opener.epigraph_attribution == "— Valley proverb"
+    assert opener.body_html == ""
+    sec_toc = next(e for e in ir.toc_entries if e.kind == "section" and "Ember" in e.title)
+    assert sec_toc.href == opener.filename
+
+    ch_page = next(p for p in ir.pages if p.kind == "chapter" and "Smoke" in p.title)
+    assert ch_page.subtitle == "A Watcher's Vigil"
+    assert ch_page.epigraph_quote and "great wyrm" in ch_page.epigraph_quote
+    assert ch_page.epigraph_attribution == "— Annals"
+    assert ch_page.header_image_zip == "images/default-header.png"
+
+    job_id = uuid7_str()
+    (root / "_exports" / job_id).mkdir(parents=True, exist_ok=True)
+    zip_path = render_html_book_zip(slug, job_id=job_id, settings=settings)
+    with zipfile.ZipFile(zip_path) as zf:
+        names = set(zf.namelist())
+        assert opener.filename in names
+        assert "images/default-header.png" in names
+        opener_html = zf.read(opener.filename).decode("utf-8")
+        assert "Ash remembers fire." in opener_html
+        assert "Valley proverb" in opener_html
+        assert "The Ember Tithe begins" in opener_html
+        chapter_html = zf.read(ch_page.filename).decode("utf-8")
+        assert "Watcher" in chapter_html and "Vigil" in chapter_html
+        assert "rq-chapter-subtitle" in chapter_html
+        assert "great wyrm" in chapter_html
+        assert "rq-chapter-epigraph" in chapter_html
+        assert "rq-chapter-header-image" in chapter_html
+        assert "default-header.png" in chapter_html
+        index = zf.read("index.html").decode("utf-8")
+        assert f'href="{opener.filename}"' in index
 
 
 def test_ir_front_inline_back_pages(cinder_crown_project, settings, monkeypatch):

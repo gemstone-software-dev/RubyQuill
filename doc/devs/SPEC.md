@@ -186,9 +186,11 @@ Default (content = local):
   "id": "0195f8a2-...",
   "type": "chapter",
   "title": "Smoke on the Ridge",
+  "subtitle": "A Watcher’s Vigil",
   "number_display": "both",
   "header_image": "assets/images/cinder_crest.png",
   "epigraph_quote": "Do not mistake the great wyrm for a hound of the hills.",
+  "epigraph_attribution": "— Annals of the Peak Wardens",
   "drop_cap": "fancy-font",
   "order": [
     "0195f8a3-...",
@@ -196,6 +198,8 @@ Default (content = local):
   ]
 }
 ```
+
+Section folders seed `title`, `subtitle`, `epigraph_quote`, `epigraph_attribution`, and `order` (no `header_image` yet). Chapter `header_image` may be `null` to inherit project `default_chapter_header_image` at compile.
 
 Manuscript root uses `"id": "manuscript-root"` and `type`/`order` for sections. Section and chapter folders follow the same pattern with nested `order` arrays of child UUIDv7s.
 
@@ -245,6 +249,7 @@ Default seed on project create:
   "imprint_logo": null,
   "cover_image": null,
   "major_break_ornament": null,
+  "default_chapter_header_image": null,
   "custom_styles": { },
   "project_fonts": [],
   "lore_bfs": { "max_depth": 2, "max_token_budget": 4000 }
@@ -272,6 +277,7 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `imprint_logo` | Project-relative image path (`assets/images/…`) or `null`. |
 | `cover_image` | Project-relative image path for EPUB cover (`assets/images/…`) or `null`. |
 | `major_break_ornament` | Project-relative image for binder major breaks (`assets/images/…`), or `null` for the stock triple-quill SVG (`frontend/public/ornaments/major_scene_break.svg` / compile stock). |
+| `default_chapter_header_image` | Project-relative image used when a chapter’s `header_image` is null (`assets/images/…`), or `null` for none. |
 
 ### `export_font_colors`
 

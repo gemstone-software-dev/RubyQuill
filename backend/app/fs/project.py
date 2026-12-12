@@ -60,6 +60,8 @@ DEFAULT_PROJECT = {
     "cover_image": None,
     # null → stock triple-quill ornament; else project-relative assets/images/…
     "major_break_ornament": None,
+    # null chapter header_image inherits this at compile
+    "default_chapter_header_image": None,
     "custom_styles": default_custom_styles(),
     "project_fonts": [],
     "typography": normalize_preferences({})["typography"],
@@ -121,6 +123,9 @@ def _seed_content_tree(content: Path, title: str) -> tuple[str, str, str]:
             "id": section_id,
             "type": "section",
             "title": "Part One",
+            "subtitle": None,
+            "epigraph_quote": None,
+            "epigraph_attribution": None,
             "order": [chapter_id],
         },
     )
@@ -130,9 +135,11 @@ def _seed_content_tree(content: Path, title: str) -> tuple[str, str, str]:
             "id": chapter_id,
             "type": "chapter",
             "title": "Chapter 1",
+            "subtitle": None,
             "number_display": "both",
             "header_image": None,
             "epigraph_quote": None,
+            "epigraph_attribution": None,
             "drop_cap": None,
             "order": [scene_id],
         },
@@ -450,6 +457,19 @@ class ProjectService:
         if "cover_image" not in data:
             data["cover_image"] = None
             dirty = True
+        if "default_chapter_header_image" not in data:
+            data["default_chapter_header_image"] = None
+            dirty = True
+        elif data["default_chapter_header_image"] is not None:
+            dchi = data["default_chapter_header_image"]
+            if not isinstance(dchi, str) or not dchi.strip():
+                data["default_chapter_header_image"] = None
+                dirty = True
+            else:
+                cleaned_dchi = dchi.strip().replace("\\", "/")
+                if cleaned_dchi != data["default_chapter_header_image"]:
+                    data["default_chapter_header_image"] = cleaned_dchi
+                    dirty = True
         if "major_break_ornament" not in data:
             data["major_break_ornament"] = None
             dirty = True
@@ -534,6 +554,7 @@ class ProjectService:
             "imprint_logo",
             "cover_image",
             "major_break_ornament",
+            "default_chapter_header_image",
             "lore_bfs",
             "author",
             "title",

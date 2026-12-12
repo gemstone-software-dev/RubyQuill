@@ -39,6 +39,11 @@ export function ExportPanel({
   const [majorBreakOrnament, setMajorBreakOrnament] = useState<string | null>(
     (config.major_break_ornament as string | null | undefined) ?? null
   );
+  const [defaultChapterHeader, setDefaultChapterHeader] = useState<
+    string | null
+  >(
+    (config.default_chapter_header_image as string | null | undefined) ?? null
+  );
   const [htmlProfile, setHtmlProfile] = useState<"book" | "blog">(
     config.html_profile === "blog" ? "blog" : "book"
   );
@@ -53,7 +58,7 @@ export function ExportPanel({
   const [saving, setSaving] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerKind, setPickerKind] = useState<
-    "imprint" | "cover" | "ornament"
+    "imprint" | "cover" | "ornament" | "default_header"
   >("imprint");
   const [error, setError] = useState<string | null>(null);
 
@@ -68,6 +73,9 @@ export function ExportPanel({
     setCoverImage((config.cover_image as string | null | undefined) ?? null);
     setMajorBreakOrnament(
       (config.major_break_ornament as string | null | undefined) ?? null
+    );
+    setDefaultChapterHeader(
+      (config.default_chapter_header_image as string | null | undefined) ?? null
     );
     setHtmlProfile(config.html_profile === "blog" ? "blog" : "book");
     setExportFontColors(Boolean(config.export_font_colors));
@@ -102,6 +110,7 @@ export function ExportPanel({
         imprint_logo: imprintLogo,
         cover_image: coverImage,
         major_break_ornament: majorBreakOrnament,
+        default_chapter_header_image: defaultChapterHeader,
         html_profile: htmlProfile,
         export_font_colors: exportFontColors,
         compile_targets: compileTargets,
@@ -166,6 +175,42 @@ export function ExportPanel({
                   <span className="text-xs text-ink-500">None</span>
                 )}
               </div>
+            </div>
+            <div className="flex flex-col gap-1">
+              <span className="text-ink-700">Default chapter header image</span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setPickerKind("default_header");
+                    setPickerOpen(true);
+                  }}
+                >
+                  Choose…
+                </Button>
+                {defaultChapterHeader ? (
+                  <>
+                    <span className="truncate text-xs text-ink-600">
+                      {defaultChapterHeader}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setDefaultChapterHeader(null)}
+                    >
+                      Clear
+                    </Button>
+                  </>
+                ) : (
+                  <span className="text-xs text-ink-500">None</span>
+                )}
+              </div>
+              <span className="text-xs text-ink-500">
+                Used when a chapter has no header image of its own.
+              </span>
             </div>
             <div className="flex flex-col gap-1">
               <span className="text-ink-700">Major break ornament</span>
@@ -339,6 +384,8 @@ export function ExportPanel({
             setCoverImage(img.path);
           } else if (pickerKind === "ornament") {
             setMajorBreakOrnament(img.path);
+          } else if (pickerKind === "default_header") {
+            setDefaultChapterHeader(img.path);
           } else {
             setImprintLogo(img.path);
           }

@@ -135,6 +135,11 @@ export type ProjectConfig = {
    * triple-quill SVG.
    */
   major_break_ornament?: string | null;
+  /**
+   * Default chapter header when chapter `header_image` is null
+   * (`assets/images/…`), or null for none.
+   */
+  default_chapter_header_image?: string | null;
   compile_targets?: string[];
   custom_styles?: CustomStyles;
   project_fonts?: ProjectFont[];

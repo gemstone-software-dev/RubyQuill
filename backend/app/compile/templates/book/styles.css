@@ -157,6 +157,30 @@ body.rq-book {
   margin: 0;
 }
 
+.rq-chapter-subtitle {
+  font-size: 1.15rem;
+  font-weight: 400;
+  font-style: italic;
+  margin: 0.5rem 0 0;
+}
+
+.rq-chapter-epigraph {
+  margin: 1.25rem auto 0;
+  max-width: 28rem;
+  font-size: 0.98rem;
+  font-style: italic;
+}
+
+.rq-chapter-epigraph p {
+  margin: 0;
+}
+
+.rq-chapter-epigraph footer {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  font-style: normal;
+}
+
 .rq-chapter-body p {
   margin: 0 0 0.85em;
 }

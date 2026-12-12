@@ -6,6 +6,7 @@
 - [ ] **EPUB color emoji (blackrenderer):** When `.epub` ships, render used emoji clusters from the COLRv1 Noto Color master to SVG/PNG via **blackrenderer** (Apache-2.0) and embed as images — e-readers cannot be trusted with COLRv1 fonts. Add `blackrenderer` to `backend/requirements.txt` then.
 - [x] **Restore Points + Revision Compare (scene):** RP index on Save/Close/Compare; document-level del/ins decorations with linked one-click revert.
 - [ ] **Project-wide / multi-scene restore & compare:** Roll back binder structure or compare across many scenes from one RP.
+- [ ] **Binder plate leaves (verso / illustration pages):** Break-like ordered nodes under section or chapter (`type: plate`) with an `assets/images/…` path and `placement: verso | auto | standalone`. Compile: HTML/EPUB emit an illustration page in spine order (no forced blanks); Typst PDF applies verso forcing and blank rectos so openers can land on the right. Distinct from chapter/section folder `header_image` and project `default_chapter_header_image`. **Section `header_image`** (opener chrome) lands with this work.
 
 ## Print PDF (Typst) — locked decisions for implementation
 

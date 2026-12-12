@@ -44,6 +44,27 @@ def _header_image_html(zip_rel: str | None) -> str:
     )
 
 
+def _subtitle_html(subtitle: str | None) -> str:
+    if not subtitle:
+        return ""
+    return (
+        f'<p class="rq-chapter-subtitle">{html.escape(subtitle)}</p>'
+    )
+
+
+def _epigraph_html(quote: str | None, attribution: str | None) -> str:
+    if not quote:
+        return ""
+    parts = [
+        '<blockquote class="rq-chapter-epigraph">',
+        f"<p>{html.escape(quote)}</p>",
+    ]
+    if attribution:
+        parts.append(f"<footer>{html.escape(attribution)}</footer>")
+    parts.append("</blockquote>")
+    return "\n".join(parts)
+
+
 def _apply(template: str, values: dict[str, str]) -> str:
     text, _missing = expand_placeholders(template, values, unknown="keep")
     return text
@@ -209,6 +230,10 @@ def render_html_book_zip(
             "content": page.body_html,
             "chapter_title": page.heading_html,
             "chapter_header_image": _header_image_html(page.header_image_zip),
+            "chapter_subtitle": _subtitle_html(page.subtitle),
+            "chapter_epigraph": _epigraph_html(
+                page.epigraph_quote, page.epigraph_attribution
+            ),
             "nav_prev": _nav_link(
                 prev_p.filename if prev_p else None,
                 f"← {prev_p.title}" if prev_p else "←",

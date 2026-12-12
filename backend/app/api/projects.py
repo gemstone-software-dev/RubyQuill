@@ -120,6 +120,12 @@ class FolderMetaBody(BaseModel):
     title: Optional[str] = Field(default=None, min_length=1)
     header_image: Optional[str] = None
     clear_header_image: bool = False
+    subtitle: Optional[str] = None
+    clear_subtitle: bool = False
+    epigraph_quote: Optional[str] = None
+    clear_epigraph_quote: bool = False
+    epigraph_attribution: Optional[str] = None
+    clear_epigraph_attribution: bool = False
 
 
 class CreateNodeBody(BaseModel):
@@ -167,6 +173,7 @@ class ProjectConfigPatch(BaseModel):
     imprint_logo: Optional[str] = None
     cover_image: Optional[str] = None
     major_break_ornament: Optional[str] = None
+    default_chapter_header_image: Optional[str] = None
     lore_bfs: Optional[dict[str, Any]] = None
     author: Optional[str] = None
     shared: Optional[bool] = None
@@ -796,20 +803,31 @@ def patch_folder(slug: str, body: FolderMetaBody) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="Invalid folder path")
     if not folder.is_dir():
         raise HTTPException(status_code=404, detail="Folder not found")
-    if body.title is None and not body.clear_header_image and body.header_image is None:
+
+    kwargs: dict[str, Any] = {}
+    if body.title is not None:
+        kwargs["title"] = body.title
+    if body.clear_header_image:
+        kwargs["header_image"] = None
+    elif body.header_image is not None:
+        kwargs["header_image"] = body.header_image
+    if body.clear_subtitle:
+        kwargs["subtitle"] = None
+    elif body.subtitle is not None:
+        kwargs["subtitle"] = body.subtitle
+    if body.clear_epigraph_quote:
+        kwargs["epigraph_quote"] = None
+    elif body.epigraph_quote is not None:
+        kwargs["epigraph_quote"] = body.epigraph_quote
+    if body.clear_epigraph_attribution:
+        kwargs["epigraph_attribution"] = None
+    elif body.epigraph_attribution is not None:
+        kwargs["epigraph_attribution"] = body.epigraph_attribution
+
+    if not kwargs:
         raise HTTPException(status_code=400, detail="No folder fields to update")
     try:
-        if body.clear_header_image:
-            meta = update_folder_meta(
-                folder, title=body.title, header_image=None
-            )
-        elif body.header_image is not None or body.title is not None:
-            kwargs: dict[str, Any] = {"title": body.title}
-            if body.header_image is not None:
-                kwargs["header_image"] = body.header_image
-            meta = update_folder_meta(folder, **kwargs)
-        else:
-            meta = update_folder_title(folder, body.title or "")
+        meta = update_folder_meta(folder, **kwargs)
     except (ValueError, FileNotFoundError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"folder": meta}

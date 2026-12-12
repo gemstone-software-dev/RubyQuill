@@ -132,16 +132,32 @@ def update_folder_meta(
     *,
     title: str | None = None,
     header_image: str | None | object = ...,
+    subtitle: str | None | object = ...,
+    epigraph_quote: str | None | object = ...,
+    epigraph_attribution: str | None | object = ...,
 ) -> dict[str, Any]:
-    """Update folder fields. Pass ``header_image`` explicitly (incl. None to clear)."""
+    """Update folder fields.
+
+    Pass ``header_image`` / ``subtitle`` / ``epigraph_*`` explicitly (incl. None
+    to clear). ``header_image`` is chapter-only.
+    """
     meta = _read_folder(folder_dir / "_folder.json")
+    folder_type = meta.get("type")
     if title is not None:
         cleaned = title.strip()
         if not cleaned:
             raise ValueError("title must not be empty")
         meta["title"] = cleaned
     if header_image is not ...:
+        if folder_type == "section":
+            raise ValueError("header_image is not supported on sections")
         meta["header_image"] = header_image
+    if subtitle is not ...:
+        meta["subtitle"] = subtitle
+    if epigraph_quote is not ...:
+        meta["epigraph_quote"] = epigraph_quote
+    if epigraph_attribution is not ...:
+        meta["epigraph_attribution"] = epigraph_attribution
     write_folder_meta(folder_dir, meta)
     return meta
 
@@ -328,6 +344,9 @@ def _create_node_body(
             "id": new_id,
             "type": "section",
             "title": cleaned_title,
+            "subtitle": None,
+            "epigraph_quote": None,
+            "epigraph_attribution": None,
             "order": [],
         }
         if not (section_dir / "_folder.json").is_file():
@@ -349,9 +368,11 @@ def _create_node_body(
             "id": new_id,
             "type": "chapter",
             "title": cleaned_title,
+            "subtitle": None,
             "number_display": "both",
             "header_image": None,
             "epigraph_quote": None,
+            "epigraph_attribution": None,
             "drop_cap": None,
             "order": [],
         }

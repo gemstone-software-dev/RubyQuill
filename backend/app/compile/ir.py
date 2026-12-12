@@ -36,7 +36,7 @@ _STOCK_MAJOR_ORNAMENT = (
 _STOCK_MAJOR_ORNAMENT_KEY = "__stock__/ornaments/major_scene_break.svg"
 _STOCK_MAJOR_ORNAMENT_ZIP = "images/rq-major-break.svg"
 
-PageKind = Literal["chapter", "back", "front"]
+PageKind = Literal["chapter", "back", "front", "section"]
 
 _IMG_SRC_RE = re.compile(
     r'(<img\b[^>]*\bsrc=")([^"]+)(")',
@@ -77,6 +77,9 @@ class CompilePage:
     section_title: str | None = None
     number_label: str | None = None
     header_image_zip: str | None = None
+    subtitle: str | None = None
+    epigraph_quote: str | None = None
+    epigraph_attribution: str | None = None
 
 
 @dataclass
@@ -283,9 +286,10 @@ def build_toc_html(entries: list[TocEntry], *, ordered: bool) -> str:
     if not entries:
         return '<p class="rq-toc-empty">No chapters yet.</p>'
 
-    # Group: sequence of (section_title|None, chapters[]) then backs
-    groups: list[tuple[str | None, list[TocEntry]]] = []
+    # Group: sequence of (section_title|None, section_href|None, chapters[]) then backs
+    groups: list[tuple[str | None, str | None, list[TocEntry]]] = []
     current_section: str | None = None
+    current_section_href: str | None = None
     current_chapters: list[TocEntry] = []
     backs: list[TocEntry] = []
     saw_section = False
@@ -293,13 +297,14 @@ def build_toc_html(entries: list[TocEntry], *, ordered: bool) -> str:
     def flush_chapters() -> None:
         nonlocal current_chapters
         if current_chapters:
-            groups.append((current_section, current_chapters))
+            groups.append((current_section, current_section_href, current_chapters))
             current_chapters = []
 
     for entry in entries:
         if entry.kind == "section":
             flush_chapters()
             current_section = entry.title
+            current_section_href = entry.href
             saw_section = True
             continue
         if entry.kind == "back":
@@ -327,7 +332,7 @@ def build_toc_html(entries: list[TocEntry], *, ordered: bool) -> str:
     def nested_close() -> str:
         return "</ol>" if ordered else "</ul>"
 
-    for section_title, chapters in groups:
+    for section_title, section_href, chapters in groups:
         if not chapters:
             continue
         start_at = chapter_count + 1
@@ -341,11 +346,16 @@ def build_toc_html(entries: list[TocEntry], *, ordered: bool) -> str:
         inner.append(nested_close())
         nested = "\n".join(inner)
         if section_title:
-            parts.append(
-                "<li>"
-                f'<span class="rq-toc-section-name">{escape_plain(section_title)}</span>'
-                f"<br />\n{nested}\n</li>"
-            )
+            if section_href:
+                name_html = (
+                    f'<a class="rq-toc-section-name" href="{escape_plain(section_href)}">'
+                    f"{escape_plain(section_title)}</a>"
+                )
+            else:
+                name_html = (
+                    f'<span class="rq-toc-section-name">{escape_plain(section_title)}</span>'
+                )
+            parts.append(f"<li>{name_html}<br />\n{nested}\n</li>")
         else:
             parts.append(f'<li class="rq-toc-chapters">\n{nested}\n</li>')
 
@@ -382,6 +392,14 @@ def _id_included(include_ids: set[str] | None, node_id: str) -> bool:
     return include_ids is None or node_id in include_ids
 
 
+def _folder_meta_str(meta: dict[str, Any], key: str) -> str | None:
+    raw = meta.get(key)
+    if not isinstance(raw, str):
+        return None
+    cleaned = raw.strip()
+    return cleaned or None
+
+
 def build_compile_ir(
     project_slug: str,
     *,
@@ -398,6 +416,7 @@ def build_compile_ir(
                 "imprint_logo",
                 "cover_image",
                 "major_break_ornament",
+                "default_chapter_header_image",
             ):
                 config[key] = value
     tree = load_manuscript_tree(project_slug)
@@ -413,6 +432,13 @@ def build_compile_ir(
     )
     cover_zip = _map_asset_image(
         config.get("cover_image") if isinstance(config.get("cover_image"), str) else None,
+        image_map=image_map,
+        used_images=used_images,
+    )
+    default_chapter_header_zip = _map_asset_image(
+        config.get("default_chapter_header_image")
+        if isinstance(config.get("default_chapter_header_image"), str)
+        else None,
         image_map=image_map,
         used_images=used_images,
     )
@@ -556,11 +582,33 @@ def build_compile_ir(
             continue
 
         if multi_section:
+            sec_title = (section.title or "").strip() or "Section"
+            sec_slug, sec_filename = unique_filename(
+                "section", sec_title, section.id
+            )
+            ir.pages.append(
+                CompilePage(
+                    kind="section",
+                    id=section.id,
+                    title=sec_title,
+                    slug=sec_slug,
+                    filename=sec_filename,
+                    heading_html=escape_plain(sec_title),
+                    body_html="",
+                    section_id=section.id,
+                    section_title=sec_title,
+                    subtitle=_folder_meta_str(section.meta, "subtitle"),
+                    epigraph_quote=_folder_meta_str(section.meta, "epigraph_quote"),
+                    epigraph_attribution=_folder_meta_str(
+                        section.meta, "epigraph_attribution"
+                    ),
+                )
+            )
             ir.toc_entries.append(
                 TocEntry(
                     kind="section",
-                    title=section.title,
-                    href=None,
+                    title=sec_title,
+                    href=sec_filename,
                     section_id=section.id,
                 )
             )
@@ -603,16 +651,13 @@ def build_compile_ir(
                 f"chapter-{chapter_index:02d}", slug_src, chapter.id
             )
 
-            header_zip: str | None = None
-            header_image = chapter.meta.get("header_image")
-            if isinstance(header_image, str) and header_image.strip():
-                rel = header_image.strip()
-                name = Path(rel).name
-                header_zip = f"images/{name}"
-                image_map[
-                    rel if rel.startswith("assets/") else f"assets/images/{name}"
-                ] = header_zip
-                used_images.add(name)
+            header_zip = _map_asset_image(
+                _folder_meta_str(chapter.meta, "header_image"),
+                image_map=image_map,
+                used_images=used_images,
+            )
+            if header_zip is None:
+                header_zip = default_chapter_header_zip
 
             page = CompilePage(
                 kind="chapter",
@@ -626,6 +671,11 @@ def build_compile_ir(
                 section_title=section.title,
                 number_label=num_label,
                 header_image_zip=header_zip,
+                subtitle=_folder_meta_str(chapter.meta, "subtitle"),
+                epigraph_quote=_folder_meta_str(chapter.meta, "epigraph_quote"),
+                epigraph_attribution=_folder_meta_str(
+                    chapter.meta, "epigraph_attribution"
+                ),
             )
             ir.pages.append(page)
             ir.toc_entries.append(
@@ -687,13 +737,16 @@ def build_compile_ir(
         else:
             ir.warnings.append(f"Missing image: {rel}")
     ir.image_map = cleaned_map
-    # Drop cover/imprint refs if image missing
+    # Drop cover/imprint/header refs if image missing
     if meta.cover_image_src and meta.cover_image_src not in cleaned_map.values():
         meta.cover_image_src = None
     if meta.imprint_logo_src and meta.imprint_logo_src not in cleaned_map.values():
         meta.imprint_logo_src = None
     if ir.major_break_ornament_zip not in cleaned_map.values():
         ir.major_break_ornament_zip = _STOCK_MAJOR_ORNAMENT_ZIP
+    for page in ir.pages:
+        if page.header_image_zip and page.header_image_zip not in cleaned_map.values():
+            page.header_image_zip = None
     return ir
 
 

@@ -78,6 +78,27 @@ def _xhtml_void_self_close(fragment: str) -> str:
     return _VOID_TAG_RE.sub(_repl, fragment or "")
 
 
+def _subtitle_html(subtitle: str | None) -> str:
+    if not subtitle:
+        return ""
+    return (
+        f'<p class="rq-chapter-subtitle">{html.escape(subtitle)}</p>'
+    )
+
+
+def _epigraph_html(quote: str | None, attribution: str | None) -> str:
+    if not quote:
+        return ""
+    parts = [
+        '<blockquote class="rq-chapter-epigraph">',
+        f"<p>{html.escape(quote)}</p>",
+    ]
+    if attribution:
+        parts.append(f"<footer>{html.escape(attribution)}</footer>")
+    parts.append("</blockquote>")
+    return "\n".join(parts)
+
+
 def _header_image_html(zip_rel: str | None) -> str:
     if not zip_rel:
         return ""
@@ -127,21 +148,23 @@ def _toc_nav_ol(entries: list[TocEntry], *, ordered: bool) -> str:
     if not entries:
         return "<ol></ol>"
 
-    groups: list[tuple[str | None, list[TocEntry]]] = []
+    groups: list[tuple[str | None, str | None, list[TocEntry]]] = []
     current_section: str | None = None
+    current_section_href: str | None = None
     current_chapters: list[TocEntry] = []
     backs: list[TocEntry] = []
 
     def flush() -> None:
         nonlocal current_chapters
         if current_chapters:
-            groups.append((current_section, current_chapters))
+            groups.append((current_section, current_section_href, current_chapters))
             current_chapters = []
 
     for entry in entries:
         if entry.kind == "section":
             flush()
             current_section = entry.title
+            current_section_href = entry.href
             continue
         if entry.kind == "back":
             flush()
@@ -151,11 +174,18 @@ def _toc_nav_ol(entries: list[TocEntry], *, ordered: bool) -> str:
     flush()
 
     parts: list[str] = ["<ol>"]
-    for section_title, chapters in groups:
+    for section_title, section_href, chapters in groups:
         if not chapters:
             continue
         if section_title:
-            parts.append(f"<li><span>{html.escape(section_title)}</span><ol>")
+            if section_href:
+                sec_label = (
+                    f'<a href="xhtml/{html.escape(section_href)}">'
+                    f"{html.escape(section_title)}</a>"
+                )
+            else:
+                sec_label = f"<span>{html.escape(section_title)}</span>"
+            parts.append(f"<li>{sec_label}<ol>")
             for ch in chapters:
                 href = f"xhtml/{ch.href}" if ch.href else "#"
                 parts.append(
@@ -453,6 +483,8 @@ def render_epub(
             "content": _rewrite_images_for_xhtml(page.body_html),
             "chapter_title": page.heading_html,
             "chapter_header_image": "",
+            "chapter_subtitle": "",
+            "chapter_epigraph": "",
         }
         rendered = _apply(page_tpl, page_values)
         # Soften epub:type for front matter scenes
@@ -474,9 +506,18 @@ def render_epub(
             "content": _rewrite_images_for_xhtml(page.body_html),
             "chapter_title": page.heading_html,
             "chapter_header_image": _header_image_html(page.header_image_zip),
+            "chapter_subtitle": _subtitle_html(page.subtitle),
+            "chapter_epigraph": _epigraph_html(
+                page.epigraph_quote, page.epigraph_attribution
+            ),
         }
         rendered = _apply(page_tpl, page_values)
-        if page.kind == "back":
+        if page.kind == "section":
+            rendered = rendered.replace(
+                'epub:type="bodymatter chapter"',
+                'epub:type="bodymatter part"',
+            )
+        elif page.kind == "back":
             rendered = rendered.replace(
                 'epub:type="bodymatter chapter"',
                 'epub:type="backmatter"',

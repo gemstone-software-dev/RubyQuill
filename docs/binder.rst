@@ -12,9 +12,13 @@ Tree structure
 
 A typical manuscript tree contains:
 
-* **Sections** — groups of chapters (folder icon)
-* **Chapters** — containers for scenes (stacked-documents icon); may have
-  a header image
+* **Sections** — groups of chapters (folder icon); subtitle and epigraph
+  (with attribution) edit in the inspector; multi-section books get a
+  section opener page at compile
+* **Chapters** — containers for scenes (stacked-documents icon); subtitle,
+  epigraph, attribution, and header image edit in the inspector (binder
+  context menu can still set/clear the header). Null header inherits the
+  project **default chapter header image**
 * **Scenes** — editable HTML documents you open in the editor
 * **Major breaks** — structural separators between scenes (white quill
   on blue). They have no scene body; compile renders the project’s major
@@ -31,8 +35,9 @@ A typical manuscript tree contains:
   (same figure nodes as the toolbar image picker). See :ref:`help_editor`.
 * **Lore** — Characters, Locations, and Lore cards (Story Bible)
 
-Select a scene to load it in the editor. Selecting a folder focuses that
-part of the tree without changing the open scene until you pick a scene.
+Select a scene to load it in the editor. Selecting a section or chapter
+shows a quiet center placeholder and opens folder metadata in the
+inspector (scene editing resumes when you pick a scene).
 
 When **Compile** is open, checkboxes appear on binder rows so you can
 include or exclude sections, chapters, scenes, and matter for that run.

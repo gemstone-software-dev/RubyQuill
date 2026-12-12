@@ -59,8 +59,12 @@ import {
   SceneEditor,
   type SceneEditorHandle,
 } from "@/components/Editor/SceneEditor";
+import { FolderPlaceholder } from "@/components/Editor/FolderPlaceholder";
 import { RevisionCompareBar } from "@/components/Editor/RevisionCompareBar";
-import { Inspector } from "@/components/Inspector/Inspector";
+import {
+  Inspector,
+  type FolderFocus,
+} from "@/components/Inspector/Inspector";
 import { StatusBar } from "@/components/StatusBar/StatusBar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -255,6 +259,45 @@ function updateNodeTitle(node: TreeNode, id: string, title: string): TreeNode {
   };
 }
 
+function updateNodeMeta(
+  node: TreeNode,
+  id: string,
+  meta: Record<string, unknown>,
+  title?: string
+): TreeNode {
+  if (node.id === id) {
+    return {
+      ...node,
+      title: title ?? node.title,
+      meta: { ...(node.meta ?? {}), ...meta },
+    };
+  }
+  return {
+    ...node,
+    children: (node.children ?? []).map((c) =>
+      updateNodeMeta(c, id, meta, title)
+    ),
+  };
+}
+
+function findTreeNode(node: TreeNode, id: string): TreeNode | null {
+  if (node.id === id) return node;
+  for (const child of node.children ?? []) {
+    const found = findTreeNode(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+function firstSceneUnder(node: TreeNode): TreeNode | null {
+  if (node.type === "scene") return node;
+  for (const child of node.children ?? []) {
+    const found = firstSceneUnder(child);
+    if (found) return found;
+  }
+  return null;
+}
+
 function emptyMatter(type: "front_matter" | "back_matter", title: string): TreeNode {
   return {
     id: type === "front_matter" ? "front-matter-default" : "back-matter-default",
@@ -324,6 +367,7 @@ export function IdeShell({
     readLastScene(slug, openResult.tree) ??
     findFirstScene(openResult.tree.tree)
   );
+  const [folderFocus, setFolderFocus] = useState<FolderFocus | null>(null);
   const [scene, setScene] = useState<SceneDocument | null>(null);
   const [html, setHtml] = useState("<p></p>");
   const [recoverySteps, setRecoverySteps] = useState<unknown[]>([]);
@@ -882,6 +926,7 @@ export function IdeShell({
 
   const selectScene = useCallback(
     async (id: string) => {
+      setFolderFocus(null);
       if (id === sceneIdRef.current) return;
       if (dirtyRef.current && !readOnly) {
         await checkpoint();
@@ -889,6 +934,59 @@ export function IdeShell({
       setSceneId(id);
     },
     [checkpoint, readOnly]
+  );
+
+  const selectFolder = useCallback(
+    async (focus: FolderFocus | null) => {
+      if (dirtyRef.current && !readOnly && sceneIdRef.current) {
+        await checkpoint();
+      }
+      setFolderFocus(focus);
+      if (focus && inspectorCollapsed) {
+        inspectorRef.current?.expand();
+        setInspectorCollapsed(false);
+      }
+    },
+    [checkpoint, readOnly, inspectorCollapsed]
+  );
+
+  const onSaveFolderMeta = useCallback(
+    async (
+      folderRelpath: string,
+      patch: {
+        title?: string;
+        subtitle?: string | null;
+        clear_subtitle?: boolean;
+        epigraph_quote?: string | null;
+        clear_epigraph_quote?: boolean;
+        epigraph_attribution?: string | null;
+        clear_epigraph_attribution?: boolean;
+        header_image?: string | null;
+        clear_header_image?: boolean;
+      }
+    ) => {
+      if (readOnly) return;
+      const res = await api.patchFolder(projectSlug, {
+        folder_relpath: folderRelpath,
+        ...patch,
+      });
+      const folder = res.folder;
+      const id = String(folder.id ?? folderFocus?.id ?? "");
+      const nextTitle = String(folder.title ?? folderFocus?.title ?? "");
+      if (id) {
+        setTree((prev) => updateNodeMeta(prev, id, folder, nextTitle));
+      }
+      setFolderFocus((prev) =>
+        prev && prev.folderRelpath === folderRelpath
+          ? {
+              ...prev,
+              title: nextTitle || prev.title,
+              meta: { ...prev.meta, ...folder },
+            }
+          : prev
+      );
+    },
+    [projectSlug, readOnly, folderFocus?.id, folderFocus?.title]
   );
 
   const onHtmlChange = useCallback((next: string) => {
@@ -1950,11 +2048,12 @@ export function IdeShell({
             loreCards={loreCards}
             assetImages={assetImages}
             trashItems={trashItems}
-            selectedSceneId={sceneId}
+            selectedSceneId={folderFocus ? null : sceneId}
             selectedLoreId={selectedLoreId}
             readOnly={readOnly}
             projectSlug={projectSlug}
             onSelectScene={(id) => void selectScene(id)}
+            onSelectFolder={(focus) => void selectFolder(focus)}
             onSelectLore={(id) => {
               setSelectedLoreId(id);
               if (id && inspectorCollapsed) {
@@ -1990,8 +2089,7 @@ export function IdeShell({
             }}
             onSetChapterHeaderImage={async (folderRelpath, headerImage) => {
               if (readOnly) return;
-              await api.patchFolder(projectSlug, {
-                folder_relpath: folderRelpath,
+              await onSaveFolderMeta(folderRelpath, {
                 header_image: headerImage ?? undefined,
                 clear_header_image: headerImage === null,
               });
@@ -2028,41 +2126,57 @@ export function IdeShell({
               />
             )}
             <div className="min-h-0 flex-1">
-            <SceneEditor
-              ref={sceneEditorRef}
-              key={`${sceneId ?? "none"}:${JSON.stringify(
-                projectConfig?.typography || {}
-              )}:${JSON.stringify(userPreferences?.typography || {})}`}
-              html={html}
-              editable={!readOnly}
-              loreCards={loreCards}
-              projectSlug={projectSlug}
-              sceneId={sceneId ?? undefined}
-              customStyles={customStyles}
-              projectFonts={projectFonts}
-              emojiFontColor={projectConfig?.emoji_font_color}
-              emojiFontMono={projectConfig?.emoji_font_mono}
-              majorBreakOrnament={projectConfig?.major_break_ornament}
-              projectTypography={projectConfig?.typography}
-              userTypography={userPreferences?.typography}
-              footnoteMarkerStyle={footnoteMarkerStyle}
-              recoverySteps={recoverySteps}
-              fileActions={fileActions}
-              onManageStyles={() => openSettings("styles")}
-              onRecoveryApplied={() => setRecoverySteps([])}
-              onHtmlChange={onHtmlChange}
-              onSteps={onSteps}
-              onSave={() => {
-                void createRestorePoint("save").catch((e: Error) =>
-                  window.alert(e.message)
-                );
-              }}
-              compareBaseHtml={compareOpen ? compareBaseHtml : null}
-              onCompareChangeCount={setCompareChangeCount}
-              onLoreCreated={() => {
-                void refreshLore().then(() => refreshRelated());
-              }}
-            />
+            {folderFocus ? (
+              <FolderPlaceholder
+                kind={folderFocus.kind}
+                title={folderFocus.title}
+                onOpenFirstScene={(() => {
+                  const node = findTreeNode(tree, folderFocus.id);
+                  const first = node ? firstSceneUnder(node) : null;
+                  return first
+                    ? () => {
+                        void selectScene(first.id);
+                      }
+                    : undefined;
+                })()}
+              />
+            ) : (
+              <SceneEditor
+                ref={sceneEditorRef}
+                key={`${sceneId ?? "none"}:${JSON.stringify(
+                  projectConfig?.typography || {}
+                )}:${JSON.stringify(userPreferences?.typography || {})}`}
+                html={html}
+                editable={!readOnly}
+                loreCards={loreCards}
+                projectSlug={projectSlug}
+                sceneId={sceneId ?? undefined}
+                customStyles={customStyles}
+                projectFonts={projectFonts}
+                emojiFontColor={projectConfig?.emoji_font_color}
+                emojiFontMono={projectConfig?.emoji_font_mono}
+                majorBreakOrnament={projectConfig?.major_break_ornament}
+                projectTypography={projectConfig?.typography}
+                userTypography={userPreferences?.typography}
+                footnoteMarkerStyle={footnoteMarkerStyle}
+                recoverySteps={recoverySteps}
+                fileActions={fileActions}
+                onManageStyles={() => openSettings("styles")}
+                onRecoveryApplied={() => setRecoverySteps([])}
+                onHtmlChange={onHtmlChange}
+                onSteps={onSteps}
+                onSave={() => {
+                  void createRestorePoint("save").catch((e: Error) =>
+                    window.alert(e.message)
+                  );
+                }}
+                compareBaseHtml={compareOpen ? compareBaseHtml : null}
+                onCompareChangeCount={setCompareChangeCount}
+                onLoreCreated={() => {
+                  void refreshLore().then(() => refreshRelated());
+                }}
+              />
+            )}
             </div>
             <CompileDialog
               open={compileOpen}
@@ -2124,9 +2238,15 @@ export function IdeShell({
           }}
         >
           <Inspector
-            meta={scene?.meta ?? null}
+            meta={folderFocus ? null : scene?.meta ?? null}
+            folderFocus={folderFocus}
+            projectSlug={projectSlug}
+            defaultChapterHeaderImage={
+              projectConfig?.default_chapter_header_image ?? null
+            }
             readOnly={readOnly}
             onSaveMeta={onSaveMeta}
+            onSaveFolderMeta={onSaveFolderMeta}
             loreCards={loreCards}
             loreTrashed={loreTrashed}
             loreRelated={loreRelated}
