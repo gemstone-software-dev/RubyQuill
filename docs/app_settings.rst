@@ -11,13 +11,13 @@ for binder/export/styles and similar, see :ref:`help_settings`.
 Identity
 --------
 
-===========  ===============================================================
-Field        Role
-===========  ===============================================================
-User name    Local actor id on locks, Restore Points, and revision history
-Machine name Shown in lock negotiation so you can tell which computer holds
-             the write lock
-===========  ===============================================================
+=============  =============================================================
+Field          Role
+=============  =============================================================
+User name      Local actor id on locks, Restore Points, and revision history
+Machine name   Shown in lock negotiation so you can tell which computer
+               holds the write lock
+=============  =============================================================
 
 Set a distinct **machine name** on each computer when using Shared / cloud
 projects (:ref:`help_cloud_shared`).
