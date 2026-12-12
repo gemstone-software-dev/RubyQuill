@@ -295,7 +295,7 @@ secret_access_key = "YOUR_SECRET"
 | `cloud_backup.frequency` | `6h` | Upload interval while open as lock holder |
 | `cloud_backup.keep` | `14` | Retain newest N objects per project under the prefix |
 | `cloud_backup.credentials_file` | `…/cloud_backup.credentials.toml` | Path to access/secret keys (not stored in `config.toml`) |
-| `cloud_backup.path_style` | `true` | Path-style URLs (`endpoint/bucket/key`); use `false` for AWS virtual-hosted |
+| `cloud_backup.path_style` | `true` | Retained for compatibility; MinIO SDK uses virtual-hosted for AWS and path-style for custom endpoints |
 
 Durations accept bare seconds or `s` / `m` / `h` / `d` / `w` / `1y` (365d max) and are **round-tripped** to TOML in that suffixed form. Legacy `*_seconds` integer keys are still read, then rewritten as human keys on save. Change via **App Config** in the UI or `GET` / `PUT` `/api/config`. End-user prose: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html).
 

@@ -308,7 +308,8 @@ export function AppConfigDialog({ open, onOpenChange }: Props) {
                       checked={Boolean(cloud.path_style)}
                       onChange={(e) => setCloud({ path_style: e.target.checked })}
                     />
-                    Path-style URLs (recommended for MinIO / custom endpoints)
+                    Path-style preference (informational; SDK picks AWS
+                    virtual-hosted vs custom path-style)
                   </label>
                   <div className="mt-2 flex items-center gap-2">
                     <Button

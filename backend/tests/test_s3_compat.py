@@ -1,79 +1,109 @@
-"""SigV4 / S3-compat client unit tests (mocked httpx)."""
+"""MinIO-backed S3-compat adapter unit tests (mocked Minio client)."""
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-import httpx
 import pytest
+from minio.error import S3Error
 
-from app.fs.s3_compat import S3CompatClient, S3CompatError, _sha256_hex
+from app.fs.s3_compat import (
+    S3CompatClient,
+    S3CompatError,
+    _parse_endpoint,
+)
 
 
-def _mock_response(status: int = 200, text: str = "", headers: dict | None = None):
-    req = httpx.Request("GET", "https://example.com/")
-    return httpx.Response(status, text=text, headers=headers or {}, request=req)
+def _s3_error(*, status: int = 500, code: str = "InternalError", message: str = "boom"):
+    response = SimpleNamespace(status=status)
+    return S3Error(
+        response,
+        code,
+        message,
+        "/bucket",
+        "req",
+        "host",
+        bucket_name="bucket",
+    )
 
 
-def test_put_object_signs_and_sends():
+def test_parse_endpoint_aws_defaults():
+    host, secure = _parse_endpoint("", "us-east-1")
+    assert host == "s3.amazonaws.com"
+    assert secure is True
+    host2, secure2 = _parse_endpoint("", "eu-west-1")
+    assert host2 == "s3.eu-west-1.amazonaws.com"
+    assert secure2 is True
+
+
+def test_parse_endpoint_custom_scheme():
+    host, secure = _parse_endpoint("https://minio.local:9000", "us-east-1")
+    assert host == "minio.local:9000"
+    assert secure is True
+    host2, secure2 = _parse_endpoint("http://minio.local:9000", "us-east-1")
+    assert host2 == "minio.local:9000"
+    assert secure2 is False
+    host3, secure3 = _parse_endpoint("minio.local", "us-east-1")
+    assert host3 == "minio.local"
+    assert secure3 is True
+
+
+def test_put_object_uses_minio():
     mock = MagicMock()
-    mock.request.return_value = _mock_response(200)
     client = S3CompatClient(
-        access_key_id="AKIAEXAMPLE",
-        secret_access_key="secretsecretsecretsecretsecretse",
-        region="us-east-1",
-        endpoint="https://s3.example.com",
-        path_style=True,
+        access_key_id="AKIA",
+        secret_access_key="secret",
         client=mock,
     )
     client.put_object("mybucket", "rubyquill/a/a.zip", b"zipdata")
-    assert mock.request.called
-    method, url = mock.request.call_args.args[:2]
-    assert method == "PUT"
-    assert "mybucket" in url
-    assert "rubyquill/a/a.zip" in url
-    headers = mock.request.call_args.kwargs["headers"]
-    assert "Authorization" in headers
-    assert headers["Authorization"].startswith("AWS4-HMAC-SHA256")
-    assert "x-amz-date" in {k.lower() for k in headers} or "x-amz-date" in headers
+    assert mock.put_object.called
+    args, kwargs = mock.put_object.call_args
+    assert args[0] == "mybucket"
+    assert args[1] == "rubyquill/a/a.zip"
+    assert kwargs["length"] == len(b"zipdata")
+    assert kwargs["content_type"] == "application/zip"
     client.close()
 
 
-def test_list_objects_parses_namespaced_xml():
-    xml = """<?xml version="1.0"?>
-    <ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
-      <Contents>
-        <Key>rubyquill/demo/demo-20260101-000000Z.zip</Key>
-        <LastModified>2026-01-01T00:00:00.000Z</LastModified>
-        <Size>12</Size>
-        <ETag>"abc"</ETag>
-      </Contents>
-      <IsTruncated>false</IsTruncated>
-    </ListBucketResult>
-    """
+def test_list_all_objects_maps_minio_objects():
     mock = MagicMock()
-    mock.request.return_value = _mock_response(200, text=xml)
+    mock.list_objects.return_value = [
+        SimpleNamespace(
+            object_name="rubyquill/demo/demo-1.zip",
+            last_modified=datetime(2026, 1, 1, tzinfo=timezone.utc),
+            size=12,
+            etag='"abc"',
+            is_dir=False,
+        ),
+        SimpleNamespace(
+            object_name="rubyquill/demo/",
+            last_modified=None,
+            size=0,
+            etag="",
+            is_dir=True,
+        ),
+    ]
     client = S3CompatClient(
         access_key_id="AKIA",
         secret_access_key="secret",
-        endpoint="https://s3.example.com",
         client=mock,
     )
-    objs, token = client.list_objects_v2("b", prefix="rubyquill/demo/")
-    assert token is None
+    objs = client.list_all_objects("b", prefix="rubyquill/demo/")
     assert len(objs) == 1
     assert objs[0].key.endswith(".zip")
     assert objs[0].size == 12
+    assert objs[0].etag == "abc"
     client.close()
 
 
-def test_head_bucket_raises_on_404():
+def test_head_bucket_missing():
     mock = MagicMock()
-    mock.request.return_value = _mock_response(404, text="NoSuchBucket")
+    mock.bucket_exists.return_value = False
     client = S3CompatClient(
         access_key_id="AKIA",
         secret_access_key="secret",
-        endpoint="https://s3.example.com",
         client=mock,
     )
     with pytest.raises(S3CompatError) as ei:
@@ -82,7 +112,32 @@ def test_head_bucket_raises_on_404():
     client.close()
 
 
-def test_sha256_hex_empty():
-    assert _sha256_hex(b"") == (
-        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+def test_put_object_maps_s3_error():
+    mock = MagicMock()
+    mock.put_object.side_effect = _s3_error(
+        status=403, code="AccessDenied", message="nope"
     )
+    client = S3CompatClient(
+        access_key_id="AKIA",
+        secret_access_key="secret",
+        client=mock,
+    )
+    with pytest.raises(S3CompatError) as ei:
+        client.put_object("b", "k", b"x")
+    assert ei.value.status_code == 403
+    assert "AccessDenied" in str(ei.value)
+    client.close()
+
+
+def test_delete_object_ignores_missing():
+    mock = MagicMock()
+    mock.remove_object.side_effect = _s3_error(
+        status=404, code="NoSuchKey", message="gone"
+    )
+    client = S3CompatClient(
+        access_key_id="AKIA",
+        secret_access_key="secret",
+        client=mock,
+    )
+    client.delete_object("b", "missing.zip")  # should not raise
+    client.close()

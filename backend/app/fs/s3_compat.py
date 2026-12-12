@@ -1,21 +1,25 @@
-"""Minimal S3-compatible client (SigV4 over httpx). No boto3."""
+"""Thin S3-compatible client adapter over the MinIO Python SDK.
+
+Keeps a small RubyQuill-facing API (put/list/delete/head) so cloud_backup
+orchestration does not depend on MinIO types directly. Protocol/signing
+maintenance stays upstream (no hand-rolled SigV4, no boto3).
+
+``path_style`` from app config is intentionally unused: MinIO uses
+virtual-hosted style for AWS endpoints and path-style for custom endpoints.
+"""
 
 from __future__ import annotations
 
-import hashlib
-import hmac
+import io
 import logging
-import xml.etree.ElementTree as ET
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Optional
-from urllib.parse import quote, urlparse
+from typing import Any
+from urllib.parse import urlparse
 
-import httpx
+from minio import Minio
+from minio.error import S3Error
 
 logger = logging.getLogger(__name__)
-
-_S3_XML_NS = {"s3": "http://s3.amazonaws.com/doc/2006-03-01/"}
 
 
 class S3CompatError(Exception):
@@ -34,35 +38,48 @@ class S3ObjectInfo:
     etag: str = ""
 
 
-def _sha256_hex(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+def _parse_endpoint(endpoint: str, region: str) -> tuple[str, bool]:
+    """Return (host[:port], secure) for Minio().
+
+    Empty endpoint → AWS default host for region.
+    """
+    raw = (endpoint or "").strip()
+    if not raw:
+        if (region or "us-east-1") == "us-east-1":
+            return "s3.amazonaws.com", True
+        return f"s3.{region}.amazonaws.com", True
+
+    if "://" not in raw:
+        # No scheme: assume HTTPS
+        return raw.rstrip("/"), True
+
+    parsed = urlparse(raw)
+    host = parsed.netloc or parsed.path
+    host = host.rstrip("/")
+    secure = parsed.scheme != "http"
+    if not host:
+        raise S3CompatError(f"Invalid cloud_backup.endpoint: {endpoint!r}")
+    return host, secure
 
 
-def _hmac_sha256(key: bytes, msg: str) -> bytes:
-    return hmac.new(key, msg.encode("utf-8"), hashlib.sha256).digest()
-
-
-def _signing_key(secret: str, datestamp: str, region: str, service: str) -> bytes:
-    k_date = _hmac_sha256(("AWS4" + secret).encode("utf-8"), datestamp)
-    k_region = hmac.new(k_date, region.encode("utf-8"), hashlib.sha256).digest()
-    k_service = hmac.new(k_region, service.encode("utf-8"), hashlib.sha256).digest()
-    return hmac.new(k_service, b"aws4_request", hashlib.sha256).digest()
-
-
-def _uri_encode(value: str, *, encode_slash: bool = True) -> str:
-    safe = "-_.~" if encode_slash else "-_.~/"
-    return quote(value, safe=safe)
-
-
-def _canonical_query(params: dict[str, str]) -> str:
-    items = sorted(
-        (_uri_encode(k), _uri_encode(v)) for k, v in params.items()
-    )
-    return "&".join(f"{k}={v}" for k, v in items)
+def _wrap_s3_error(exc: S3Error, action: str) -> S3CompatError:
+    status = None
+    try:
+        status = int(getattr(exc.response, "status", None) or 0) or None
+    except (TypeError, ValueError):
+        status = None
+    code = getattr(exc, "code", None) or ""
+    message = getattr(exc, "message", None) or str(exc)
+    detail = f"{action} failed"
+    if code:
+        detail = f"{detail} ({code})"
+    if message:
+        detail = f"{detail}: {message}"
+    return S3CompatError(detail, status_code=status)
 
 
 class S3CompatClient:
-    """Thin Put/List/Delete/HeadBucket client for AWS S3 and compatible stores."""
+    """Thin Put/List/Delete/HeadBucket wrapper around ``minio.Minio``."""
 
     def __init__(
         self,
@@ -73,19 +90,28 @@ class S3CompatClient:
         endpoint: str = "",
         path_style: bool = True,
         timeout: float = 120.0,
-        client: httpx.Client | None = None,
+        client: Minio | None = None,
     ) -> None:
-        self.access_key_id = access_key_id
-        self.secret_access_key = secret_access_key
+        # path_style kept for call-site compatibility; MinIO chooses URL style.
+        _ = path_style
+        _ = timeout
         self.region = region or "us-east-1"
-        self.endpoint = (endpoint or "").rstrip("/")
-        self.path_style = bool(path_style)
         self._owns_client = client is None
-        self._client = client or httpx.Client(timeout=timeout)
+        if client is not None:
+            self._client = client
+        else:
+            host, secure = _parse_endpoint(endpoint, self.region)
+            self._client = Minio(
+                host,
+                access_key=access_key_id,
+                secret_key=secret_access_key,
+                secure=secure,
+                region=self.region,
+            )
 
     def close(self) -> None:
-        if self._owns_client:
-            self._client.close()
+        # Minio holds a urllib3 pool; no explicit close API in 7.x.
+        return None
 
     def __enter__(self) -> S3CompatClient:
         return self
@@ -93,153 +119,15 @@ class S3CompatClient:
     def __exit__(self, *args: Any) -> None:
         self.close()
 
-    def _host_and_url(
-        self, bucket: str, key: str = "", *, query: str = ""
-    ) -> tuple[str, str]:
-        key = key.lstrip("/")
-        if self.endpoint:
-            parsed = urlparse(
-                self.endpoint
-                if "://" in self.endpoint
-                else f"https://{self.endpoint}"
-            )
-            scheme = parsed.scheme or "https"
-            base_host = parsed.netloc or parsed.path
-            if self.path_style:
-                host = base_host
-                path = f"/{bucket}"
-                if key:
-                    path = f"{path}/{key}"
-            else:
-                host = f"{bucket}.{base_host}"
-                path = f"/{key}" if key else "/"
-            url = f"{scheme}://{host}{path}"
-        else:
-            # AWS default endpoint
-            if self.region == "us-east-1":
-                base_host = "s3.amazonaws.com"
-            else:
-                base_host = f"s3.{self.region}.amazonaws.com"
-            if self.path_style:
-                host = base_host
-                path = f"/{bucket}"
-                if key:
-                    path = f"{path}/{key}"
-            else:
-                if self.region == "us-east-1":
-                    host = f"{bucket}.s3.amazonaws.com"
-                else:
-                    host = f"{bucket}.s3.{self.region}.amazonaws.com"
-                path = f"/{key}" if key else "/"
-            url = f"https://{host}{path}"
-        if query:
-            url = f"{url}?{query}"
-        return host, url
-
-    def _sign_and_send(
-        self,
-        method: str,
-        bucket: str,
-        key: str = "",
-        *,
-        query_params: Optional[dict[str, str]] = None,
-        headers: Optional[dict[str, str]] = None,
-        body: bytes = b"",
-    ) -> httpx.Response:
-        query_params = dict(query_params or {})
-        canonical_query = _canonical_query(query_params)
-        host, url = self._host_and_url(bucket, key, query=canonical_query)
-
-        now = datetime.now(timezone.utc)
-        amz_date = now.strftime("%Y%m%dT%H%M%SZ")
-        datestamp = now.strftime("%Y%m%d")
-        payload_hash = _sha256_hex(body)
-
-        hdrs: dict[str, str] = {
-            "host": host,
-            "x-amz-content-sha256": payload_hash,
-            "x-amz-date": amz_date,
-        }
-        if headers:
-            for k, v in headers.items():
-                hdrs[k.lower()] = v
-
-        # Canonical URI: path only (no query)
-        parsed = urlparse(url)
-        canonical_uri = parsed.path or "/"
-        # Encode path segments but keep slashes
-        parts = canonical_uri.split("/")
-        canonical_uri = "/".join(_uri_encode(p, encode_slash=True) for p in parts)
-        if not canonical_uri.startswith("/"):
-            canonical_uri = "/" + canonical_uri
-
-        signed_header_keys = sorted(hdrs.keys())
-        signed_headers = ";".join(signed_header_keys)
-        canonical_headers = "".join(f"{k}:{hdrs[k].strip()}\n" for k in signed_header_keys)
-
-        canonical_request = "\n".join(
-            [
-                method.upper(),
-                canonical_uri,
-                canonical_query,
-                canonical_headers,
-                signed_headers,
-                payload_hash,
-            ]
-        )
-        credential_scope = f"{datestamp}/{self.region}/s3/aws4_request"
-        string_to_sign = "\n".join(
-            [
-                "AWS4-HMAC-SHA256",
-                amz_date,
-                credential_scope,
-                _sha256_hex(canonical_request.encode("utf-8")),
-            ]
-        )
-        sig_key = _signing_key(
-            self.secret_access_key, datestamp, self.region, "s3"
-        )
-        signature = hmac.new(
-            sig_key, string_to_sign.encode("utf-8"), hashlib.sha256
-        ).hexdigest()
-        authorization = (
-            f"AWS4-HMAC-SHA256 Credential={self.access_key_id}/{credential_scope}, "
-            f"SignedHeaders={signed_headers}, Signature={signature}"
-        )
-        send_headers = {k: v for k, v in hdrs.items() if k != "host"}
-        send_headers["Authorization"] = authorization
-
-        try:
-            resp = self._client.request(
-                method.upper(),
-                url,
-                headers=send_headers,
-                content=body if body else None,
-            )
-        except httpx.HTTPError as exc:
-            raise S3CompatError(f"S3 request failed: {exc}") from exc
-
-        return resp
-
-    def _raise_for_status(self, resp: httpx.Response, action: str) -> None:
-        if resp.is_success:
-            return
-        detail = (resp.text or "").strip()
-        if len(detail) > 400:
-            detail = detail[:400] + "…"
-        msg = f"{action} failed ({resp.status_code})"
-        if detail:
-            msg = f"{msg}: {detail}"
-        raise S3CompatError(msg, status_code=resp.status_code)
-
     def head_bucket(self, bucket: str) -> None:
-        resp = self._sign_and_send("HEAD", bucket)
-        # Some MinIO setups return 404 for missing; 403 for bad creds
-        if resp.status_code == 404:
-            raise S3CompatError(
-                f"Bucket not found: {bucket}", status_code=404
-            )
-        self._raise_for_status(resp, "HeadBucket")
+        try:
+            exists = self._client.bucket_exists(bucket)
+        except S3Error as exc:
+            raise _wrap_s3_error(exc, "HeadBucket") from exc
+        except Exception as exc:  # noqa: BLE001
+            raise S3CompatError(f"HeadBucket failed: {exc}") from exc
+        if not exists:
+            raise S3CompatError(f"Bucket not found: {bucket}", status_code=404)
 
     def put_object(
         self,
@@ -249,21 +137,36 @@ class S3CompatClient:
         *,
         content_type: str = "application/zip",
     ) -> None:
-        resp = self._sign_and_send(
-            "PUT",
-            bucket,
-            key,
-            headers={"content-type": content_type},
-            body=body,
-        )
-        self._raise_for_status(resp, "PutObject")
+        try:
+            self._client.put_object(
+                bucket,
+                key,
+                io.BytesIO(body),
+                length=len(body),
+                content_type=content_type,
+            )
+        except S3Error as exc:
+            raise _wrap_s3_error(exc, "PutObject") from exc
+        except Exception as exc:  # noqa: BLE001
+            raise S3CompatError(f"PutObject failed: {exc}") from exc
 
     def delete_object(self, bucket: str, key: str) -> None:
-        resp = self._sign_and_send("DELETE", bucket, key)
-        # 204/200 ok; treat 404 as success for prune
-        if resp.status_code == 404:
-            return
-        self._raise_for_status(resp, "DeleteObject")
+        try:
+            self._client.remove_object(bucket, key)
+        except S3Error as exc:
+            status = None
+            try:
+                status = int(getattr(exc.response, "status", None) or 0) or None
+            except (TypeError, ValueError):
+                status = None
+            if status == 404 or (getattr(exc, "code", None) or "") in (
+                "NoSuchKey",
+                "NoSuchBucket",
+            ):
+                return
+            raise _wrap_s3_error(exc, "DeleteObject") from exc
+        except Exception as exc:  # noqa: BLE001
+            raise S3CompatError(f"DeleteObject failed: {exc}") from exc
 
     def list_objects_v2(
         self,
@@ -273,90 +176,58 @@ class S3CompatClient:
         max_keys: int = 1000,
         continuation_token: str | None = None,
     ) -> tuple[list[S3ObjectInfo], str | None]:
-        params: dict[str, str] = {
-            "list-type": "2",
-            "max-keys": str(max_keys),
-        }
-        if prefix:
-            params["prefix"] = prefix
-        if continuation_token:
-            params["continuation-token"] = continuation_token
-
-        resp = self._sign_and_send("GET", bucket, query_params=params)
-        self._raise_for_status(resp, "ListObjectsV2")
-
-        try:
-            root = ET.fromstring(resp.text)
-        except ET.ParseError as exc:
-            raise S3CompatError("ListObjectsV2 returned invalid XML") from exc
-
+        # MinIO list_objects is an iterator; we materialize up to max_keys.
+        # continuation_token is unused (list_all_objects paginates via iterator).
+        _ = continuation_token
         objects: list[S3ObjectInfo] = []
-        for contents in root.findall("s3:Contents", _S3_XML_NS):
-            key_el = contents.find("s3:Key", _S3_XML_NS)
-            if key_el is None or not key_el.text:
-                continue
-            lm = contents.findtext("s3:LastModified", default="", namespaces=_S3_XML_NS)
-            size_text = contents.findtext("s3:Size", default="0", namespaces=_S3_XML_NS)
-            etag = contents.findtext("s3:ETag", default="", namespaces=_S3_XML_NS) or ""
-            try:
-                size = int(size_text or 0)
-            except ValueError:
-                size = 0
-            objects.append(
-                S3ObjectInfo(
-                    key=key_el.text,
-                    last_modified=lm or "",
-                    size=size,
-                    etag=etag.strip('"'),
-                )
-            )
-
-        # Also accept un-namespaced XML (some servers)
-        if not objects:
-            for contents in root.findall("Contents"):
-                key_el = contents.find("Key")
-                if key_el is None or not key_el.text:
+        try:
+            for obj in self._client.list_objects(
+                bucket, prefix=prefix or None, recursive=True
+            ):
+                if obj.is_dir:
                     continue
-                lm = contents.findtext("LastModified") or ""
-                size_text = contents.findtext("Size") or "0"
-                etag = contents.findtext("ETag") or ""
-                try:
-                    size = int(size_text)
-                except ValueError:
-                    size = 0
+                key = obj.object_name or ""
+                if not key:
+                    continue
+                lm = ""
+                if obj.last_modified is not None:
+                    lm = obj.last_modified.isoformat()
+                size = int(obj.size or 0)
+                etag = (obj.etag or "").strip('"')
                 objects.append(
-                    S3ObjectInfo(
-                        key=key_el.text,
-                        last_modified=lm,
-                        size=size,
-                        etag=etag.strip('"'),
-                    )
+                    S3ObjectInfo(key=key, last_modified=lm, size=size, etag=etag)
                 )
-
-        token = root.findtext(
-            "s3:NextContinuationToken", default=None, namespaces=_S3_XML_NS
-        )
-        if token is None:
-            token = root.findtext("NextContinuationToken")
-        is_truncated = root.findtext(
-            "s3:IsTruncated", default="false", namespaces=_S3_XML_NS
-        )
-        if is_truncated is None:
-            is_truncated = root.findtext("IsTruncated") or "false"
-        if str(is_truncated).lower() != "true":
-            token = None
-        return objects, token
+                if len(objects) >= max_keys:
+                    break
+        except S3Error as exc:
+            raise _wrap_s3_error(exc, "ListObjectsV2") from exc
+        except Exception as exc:  # noqa: BLE001
+            raise S3CompatError(f"ListObjectsV2 failed: {exc}") from exc
+        return objects, None
 
     def list_all_objects(
         self, bucket: str, *, prefix: str = ""
     ) -> list[S3ObjectInfo]:
-        out: list[S3ObjectInfo] = []
-        token: str | None = None
-        while True:
-            batch, token = self.list_objects_v2(
-                bucket, prefix=prefix, continuation_token=token
-            )
-            out.extend(batch)
-            if not token:
-                break
-        return out
+        objects: list[S3ObjectInfo] = []
+        try:
+            for obj in self._client.list_objects(
+                bucket, prefix=prefix or None, recursive=True
+            ):
+                if getattr(obj, "is_dir", False):
+                    continue
+                key = obj.object_name or ""
+                if not key:
+                    continue
+                lm = ""
+                if obj.last_modified is not None:
+                    lm = obj.last_modified.isoformat()
+                size = int(obj.size or 0)
+                etag = (obj.etag or "").strip('"')
+                objects.append(
+                    S3ObjectInfo(key=key, last_modified=lm, size=size, etag=etag)
+                )
+        except S3Error as exc:
+            raise _wrap_s3_error(exc, "ListObjectsV2") from exc
+        except Exception as exc:  # noqa: BLE001
+            raise S3CompatError(f"ListObjectsV2 failed: {exc}") from exc
+        return objects

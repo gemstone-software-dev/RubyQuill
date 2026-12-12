@@ -42,7 +42,7 @@ Nested `[cloud_backup]` table (offsite S3-compatible uploads of the same backup 
 |-----|---------|---------|
 | `enabled` | `false` | When true, lock-holder open projects upload on `frequency` |
 | `endpoint` | empty | Custom S3 endpoint; empty → AWS |
-| `region` | `us-east-1` | SigV4 region |
+| `region` | `us-east-1` | Signing / SDK region |
 | `bucket` | empty | Target bucket |
 | `prefix` | `rubyquill/` | Object key prefix |
 | `frequency` | `6h` | Upload interval while open as lock holder |
@@ -553,4 +553,4 @@ written into scene HTML. Compile ignores the annotation store. Legacy
 - **Backup:** zip of the project content directory (excludes lock files, `_wal/`, custom-path pointer). Archive comment is `RubyQuill-backup;v1`. Suggested download name `{title}-YYYY-MM-DD.zip` (UTC date; human title, not slug).
 - **Recovery kit** (injected at archive root, not stored in the live project tree): `Recover_my_manuscript.txt`, `recover_manuscript.py`, `recover_manuscript.ps1`. Scripts walk `_folder.json` order, emit H1/H2/H3 + `section-break` / `chapter-break` / `scene-break` separators, accept an output filepath, and leave `assets/images/` for manual recovery.
 - **Restore:** valid zip; must contain `rq.project_config.json`. Zip comment must start with `RubyQuill-backup;` **or** be empty/absent (legacy). Wrong non-empty comment → reject. Recovery kit files are stripped before writing into `projects_dir`. Existing slug → **409** unless `confirm_overwrite=true` (delete-and-replace). `new_title` restores as a new project (new slug) without deleting the source. Legacy `.rquill` uploads remain accepted.
-- **Cloud backup (optional):** Same zip uploaded via hand-rolled SigV4 client to S3-compatible storage. Only the open lock holder uploads. Object key `{prefix}{slug}/{slug}-YYYYMMDD-HHMMSSffffffZ.zip`. Skips when content mtime ≤ last successful watermark (`$XDG_DATA_HOME/RubyQuill/cloud_backup_state.json`). After put, prune oldest beyond `keep`. Soft-fail (status `error`); no restore-from-bucket UI (download object + local restore).
+- **Cloud backup (optional):** Same zip uploaded via the MinIO Python SDK to S3-compatible storage (thin adapter in `app.fs.s3_compat`). Only the open lock holder uploads. Object key `{prefix}{slug}/{slug}-YYYYMMDD-HHMMSSffffffZ.zip`. Skips when content mtime ≤ last successful watermark (`$XDG_DATA_HOME/RubyQuill/cloud_backup_state.json`). After put, prune oldest beyond `keep`. Soft-fail (status `error`); no restore-from-bucket UI (download object + local restore). `path_style` is retained in config for compatibility; the SDK chooses virtual-hosted URLs for AWS endpoints and path-style for custom endpoints.
