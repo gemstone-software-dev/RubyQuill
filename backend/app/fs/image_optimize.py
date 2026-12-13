@@ -20,7 +20,7 @@ from app.uuid7 import uuid7_str
 
 logger = logging.getLogger(__name__)
 
-MAE_THRESHOLD = 12.0
+MAE_THRESHOLD = 1.0
 MIN_SIZE_RATIO = 0.95  # keep candidate only if <= 95% of original
 OXIPNG_LEVEL = 2
 _MAX_CONCURRENT = 2
@@ -227,7 +227,8 @@ def optimize_image_bytes(
         if len(candidate) >= len(best_data):
             return
         if strategy == "palette_png":
-            if len(candidate) > int(bytes_in * MIN_SIZE_RATIO):
+            size_limit = int(bytes_in * MIN_SIZE_RATIO)
+            if len(candidate) > size_limit:
                 return
             try:
                 cand_im = Image.open(io.BytesIO(candidate))

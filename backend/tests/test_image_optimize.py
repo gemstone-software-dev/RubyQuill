@@ -124,3 +124,34 @@ def test_optimize_photo_jpeg_stays_jpeg(settings: Settings, monkeypatch) -> None
     assert job["strategy"] in {"unchanged", "lossless_png"}
     # Must not have become palette PNG for a photo-like gradient
     assert job["strategy"] != "palette_png"
+
+
+def test_optimize_photo_png_rejects_palette(settings: Settings, monkeypatch) -> None:
+    """Large soft PNG: palette is much smaller, so MAE gate must reject it."""
+    _patch_settings(settings, monkeypatch)
+    client = TestClient(app)
+    slug = client.post("/api/projects", json={"title": "Opt Photo PNG"}).json()[
+        "project"
+    ]["slug"]
+    im = Image.new("RGB", (320, 240))
+    for y in range(240):
+        for x in range(320):
+            im.putpixel(
+                (x, y),
+                (
+                    (x * 3 + y) % 256,
+                    (y * 5 + x // 2) % 256,
+                    (x + y * 2) % 256,
+                ),
+            )
+    payload = _png_bytes(im)
+    up = client.post(
+        f"/api/projects/{slug}/assets/images",
+        files={"file": ("soft.png", payload, "image/png")},
+        data={"optimize": "true"},
+    )
+    assert up.status_code == 202
+    job = _wait_job(client, slug, up.json()["job_id"], timeout=20.0)
+    assert job["status"] == "done"
+    assert job["strategy"] != "palette_png"
+    assert job["image"]["name"].lower().endswith(".png")
