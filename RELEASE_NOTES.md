@@ -1,3 +1,40 @@
+# Since 0.5.5a1 — current main / `:edge`
+
+**Date:** 2026-12-12  
+**Channel:** not yet retagged — use `:edge` (or build from `main`) until the
+next alpha. App version string remains `0.5.5a1` until a new tag.
+
+Bugfixes and UX landed after the `v0.5.5a1` tag:
+
+### Binder images
+- Soft-delete project images to binder **Trash** (context menu, preview, or
+  Delete); restore like other trash items; **Empty Trash…** removes binaries
+- Double-click / Preview opens an image preview with insert and trash actions
+- Single-click selects; click-or-drag into the open scene still inserts figures
+
+### Sections, chapters, and compile chrome
+- Section and chapter **subtitle** / **epigraph** (plus chapter attribution)
+  in the inspector; compile emits section opener pages and richer chapter heads
+- Default **chapter header image** project setting; per-chapter header images
+  unchanged
+- Hidden compile-only styles for section/chapter titles, subtitles, and
+  epigraphs; **small-caps** style attribute in the style editor and export CSS
+
+### Image optimize quality
+- Palette/optimize MAE gate tightened to **1.0** so aggressive indexed PNG
+  conversions that look soft are rejected more often
+
+### Docs
+- App settings Identity table formatting fixed (Sphinx build)
+- Binder / editor / shortcuts updated for image trash, preview, and folder meta
+
+### Still deferred
+
+- Chapter Edit / Scrivenings, project-wide restore/compare, DOCX, print PDF,
+  Windows installer (see known limitations under 0.5.0 below)
+
+---
+
 # RubyQuill 0.5.5a1 — Feature alpha
 
 **Date:** 2026-12-12  
@@ -8,7 +45,8 @@ Unstable alpha for authors willing to test new manuscript tooling before
 from 0.5.0 / 0.5.1.
 
 Container: `ghcr.io/gemstone-software-dev/rubyquill:0.5.5a1` or `:devel`  
-Preflight: Actions → **CI** → Run workflow (*build edge* on) before tagging.
+Preflight: Actions → **CI** → Run workflow (*build edge* on) before tagging.  
+Image runtime: **Python 3.13-slim** (pyoxipng has no cp314 wheels).
 
 ### Highlights since 0.5.1
 
