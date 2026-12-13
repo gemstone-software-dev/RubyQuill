@@ -37,8 +37,12 @@ Binder
 
 Common tree keys (when the binder has focus):
 
-* :kbd:`Enter` / :kbd:`Space` — activate the highlighted row
-* :kbd:`Delete` — move the selection toward trash (confirm as prompted)
+* :kbd:`Enter` / :kbd:`Space` — activate the highlighted row (for an
+  **Images** row, :kbd:`Enter` opens the preview; :kbd:`Space` selects)
+* :kbd:`Delete` — move the selection toward trash (scenes, breaks, lore,
+  and images; confirm as prompted where applicable)
+* :kbd:`Backspace` — same as :kbd:`Delete` when a project **image** is
+  selected
 * :kbd:`Escape` — cancel an in-progress rename or dismiss focus where
   applicable
 

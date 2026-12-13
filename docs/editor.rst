@@ -137,8 +137,11 @@ Images
 **Insert → Image** opens the asset picker for files under the project’s
 ``assets/images/`` library. Chapter header images and Export cover/logo
 pickers use the same library. The binder **Images** folder lists those
-assets: click a row (with a scene open) or drag it onto the editor to
-insert a figure at the caret or drop position.
+assets. To place one in the open scene: **drag** it onto the editor (drop
+position) or use the binder row context menu **Insert into scene** (caret).
+A single click only selects the asset; double-click opens a preview where
+you can insert or move the file to trash. Soft-deleted images appear under
+binder **Trash** and can be restored. See :ref:`help_binder`.
 
 When you upload, **Optimize file size** is checked by default (remembered
 for the browser session). Leave it on to shrink PNGs and suitable flat

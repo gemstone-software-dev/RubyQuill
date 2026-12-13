@@ -31,8 +31,12 @@ A typical manuscript tree contains:
 * **Images** — project files under ``assets/images/`` (sibling of Lore).
   Upload from the Images region (or its context menu). The upload control
   includes **Optimize file size** (on by default) and a progress bar when
-  optimizing. Click a row or drag into the open scene to insert a figure
-  (same figure nodes as the toolbar image picker). See :ref:`help_editor`.
+  optimizing. Click a row to select it; **drag** into the open scene (or use
+  the row context menu **Insert into scene**) to place a figure. Double-click
+  (or **Preview…** on the menu) opens a preview with insert and trash
+  actions. **Move to Trash** (menu, preview, or :kbd:`Delete` /
+  :kbd:`Backspace` when the image is selected) soft-deletes into binder
+  Trash like other items. See :ref:`help_editor`.
 * **Lore** — Characters, Locations, and Lore cards (Story Bible)
 
 Select a scene to load it in the editor. Selecting a section or chapter
@@ -60,9 +64,10 @@ Use the binder context menus and toolbar actions to:
 Trash
 -----
 
-Deleted binder items move to trash rather than disappearing immediately.
-Restore from trash when you change your mind; permanent delete removes the
-on-disk files for that item.
+Deleted binder items (scenes, breaks, lore cards, and project images) move
+to trash rather than disappearing immediately. Restore from trash when you
+change your mind; **Empty Trash…** permanently removes those on-disk files
+(including trashed image binaries).
 
 Project settings entry
 ----------------------
