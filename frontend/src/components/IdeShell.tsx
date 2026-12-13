@@ -1298,6 +1298,7 @@ export function IdeShell({
       const res = await api.restoreTrashItem(projectSlug, itemId);
       await refreshBinder();
       await refreshLore();
+      await refreshImages();
       if (res.type === "scene") {
         const item = res.item as { id?: string };
         if (item.id) setSceneId(item.id);
@@ -1306,7 +1307,7 @@ export function IdeShell({
         if (item.id) setSelectedLoreId(item.id);
       }
     },
-    [projectSlug, readOnly, refreshBinder, refreshLore]
+    [projectSlug, readOnly, refreshBinder, refreshLore, refreshImages]
   );
 
   const onEmptyTrash = useCallback(async () => {
@@ -1314,7 +1315,8 @@ export function IdeShell({
     await api.emptyTrash(projectSlug);
     setTrashItems([]);
     await refreshLore();
-  }, [projectSlug, readOnly, refreshLore]);
+    await refreshImages();
+  }, [projectSlug, readOnly, refreshLore, refreshImages]);
 
   const onSaveMeta = useCallback(
     async (patch: Partial<SceneMeta>) => {
@@ -2067,6 +2069,14 @@ export function IdeShell({
                 url: img.url,
                 name: img.name,
               });
+            }}
+            canInsertImage={!readOnly && !!sceneId}
+            onDeleteImage={async (img) => {
+              if (readOnly) return;
+              await api.deleteImage(projectSlug, img.name);
+              await refreshImages();
+              const trash = await api.listTrash(projectSlug);
+              setTrashItems(trash.items);
             }}
             onImagesChanged={() => {
               void refreshImages().catch(console.error);

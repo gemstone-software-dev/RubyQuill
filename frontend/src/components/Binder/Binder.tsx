@@ -50,6 +50,7 @@ import {
   uploadProjectImage,
 } from "@/lib/imageUpload";
 import { cn } from "@/lib/utils";
+import { ImagePreviewDialog } from "./ImagePreviewDialog";
 import { QuillIcon } from "./QuillIcon";
 
 type NodeKind = "section" | "chapter" | "scene" | "break";
@@ -184,6 +185,9 @@ type Props = {
   ) => void;
   onSelectLore: (cardId: string | null) => void;
   onInsertImage?: (image: AssetImage) => void;
+  onDeleteImage?: (image: AssetImage) => Promise<void>;
+  /** False when no open scene or read-only — disables Insert menu items. */
+  canInsertImage?: boolean;
   onImagesChanged?: () => void;
   onReorder: (folderRelpath: string, order: string[]) => Promise<void>;
   onMoveNode: (req: MoveNodeRequest) => Promise<void>;
@@ -605,6 +609,8 @@ export function Binder({
   onSelectFolder,
   onSelectLore,
   onInsertImage,
+  onDeleteImage,
+  canInsertImage = false,
   onImagesChanged,
   onReorder,
   onMoveNode,
@@ -634,6 +640,7 @@ export function Binder({
   });
   const [editing, setEditing] = useState<Editing | null>(null);
   const [headerPickerPath, setHeaderPickerPath] = useState<string | null>(null);
+  const [previewImage, setPreviewImage] = useState<AssetImage | null>(null);
   const [selection, setSelection] = useState<BinderSelection | null>(null);
   const [creating, setCreating] = useState(false);
   const sensors = useSensors(
@@ -917,12 +924,21 @@ export function Binder({
       await onDeleteNode({ kind: "section", id: selection.id });
     } else if (selection.kind === "lore_card") {
       await onDeleteNode({ kind: "lore", id: selection.id });
+    } else if (selection.kind === "image" && onDeleteImage) {
+      const img = assetImages.find((i) => i.path === selection.path);
+      if (img) {
+        setPreviewImage((prev) => (prev?.path === img.path ? null : prev));
+        await onDeleteImage(img);
+        setSelection(null);
+      }
     }
-  }, [readOnly, editing, selection, onDeleteNode]);
+  }, [readOnly, editing, selection, onDeleteNode, onDeleteImage, assetImages]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Delete") return;
+      if (e.key !== "Delete" && e.key !== "Backspace") return;
+      // Backspace only for image soft-delete (avoid browser history on other rows)
+      if (e.key === "Backspace" && selection?.kind !== "image") return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -943,7 +959,7 @@ export function Binder({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editing, handleDeleteSelection]);
+  }, [editing, handleDeleteSelection, selection?.kind]);
 
   const handleManuscriptDragEnd = async (event: DragEndEvent) => {
     const { active, over } = event;
@@ -2055,9 +2071,8 @@ export function Binder({
               assetImages.map((img) => {
                 const selected =
                   selection?.kind === "image" && selection.path === img.path;
-                return (
+                const row = (
                   <div
-                    key={img.path}
                     role="button"
                     tabIndex={0}
                     draggable={!readOnly}
@@ -2081,19 +2096,73 @@ export function Binder({
                     }}
                     onClick={() => {
                       setSelection({ kind: "image", path: img.path });
-                      onInsertImage?.(img);
+                    }}
+                    onDoubleClick={() => {
+                      setSelection({ kind: "image", path: img.path });
+                      setPreviewImage(img);
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
+                      if (e.key === "Enter") {
                         e.preventDefault();
                         setSelection({ kind: "image", path: img.path });
-                        onInsertImage?.(img);
+                        setPreviewImage(img);
+                      } else if (e.key === " ") {
+                        e.preventDefault();
+                        setSelection({ kind: "image", path: img.path });
                       }
                     }}
                   >
                     <ImageIcon className="h-3.5 w-3.5 shrink-0 opacity-70" />
                     <span className="truncate">{img.name}</span>
                   </div>
+                );
+                return (
+                  <ContextMenu.Root key={img.path}>
+                    <ContextMenu.Trigger asChild>{row}</ContextMenu.Trigger>
+                    <ContextMenu.Portal>
+                      <ContextMenu.Content
+                        className="z-50 min-w-[10rem] rounded-md border border-ink-200 bg-paper p-1 shadow-md"
+                        onCloseAutoFocus={(e) => e.preventDefault()}
+                      >
+                        <ContextMenu.Item
+                          disabled={readOnly || !canInsertImage}
+                          className={menuItemClass()}
+                          onSelect={() => onInsertImage?.(img)}
+                        >
+                          Insert into scene
+                        </ContextMenu.Item>
+                        <ContextMenu.Item
+                          className={menuItemClass()}
+                          onSelect={() => {
+                            setSelection({ kind: "image", path: img.path });
+                            setPreviewImage(img);
+                          }}
+                        >
+                          Preview…
+                        </ContextMenu.Item>
+                        {!readOnly && (
+                          <ContextMenu.Item
+                            className={menuItemClass()}
+                            onSelect={() => {
+                              void onDeleteImage?.(img).then(() => {
+                                setPreviewImage((prev) =>
+                                  prev?.path === img.path ? null : prev
+                                );
+                                setSelection((prev) =>
+                                  prev?.kind === "image" &&
+                                  prev.path === img.path
+                                    ? null
+                                    : prev
+                                );
+                              });
+                            }}
+                          >
+                            Move to Trash
+                          </ContextMenu.Item>
+                        )}
+                      </ContextMenu.Content>
+                    </ContextMenu.Portal>
+                  </ContextMenu.Root>
                 );
               })}
             {isOpen("region:images", false) && assetImages.length === 0 && (
@@ -2176,7 +2245,11 @@ export function Binder({
                                 })
                               }
                             >
-                              <FileText className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                              {item.trash_type === "image" ? (
+                                <ImageIcon className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                              ) : (
+                                <FileText className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                              )}
                               <span className="truncate">{item.title}</span>
                             </div>
                           </ContextMenu.Trigger>
@@ -2202,6 +2275,28 @@ export function Binder({
           </div>
         </div>
       </ScrollArea>
+      <ImagePreviewDialog
+        image={previewImage}
+        open={!!previewImage}
+        onOpenChange={(o) => {
+          if (!o) setPreviewImage(null);
+        }}
+        readOnly={readOnly}
+        canInsert={canInsertImage}
+        onInsert={() => {
+          if (previewImage) onInsertImage?.(previewImage);
+        }}
+        onTrash={() => {
+          if (previewImage && onDeleteImage) {
+            const img = previewImage;
+            void onDeleteImage(img).then(() => {
+              setSelection((prev) =>
+                prev?.kind === "image" && prev.path === img.path ? null : prev
+              );
+            });
+          }
+        }}
+      />
       {onOpenSettings && (
         <div className="flex shrink-0 items-center border-t border-ink-200 px-2 py-1.5">
           <button

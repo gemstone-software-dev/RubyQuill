@@ -83,6 +83,18 @@ def _recover_dispatch(
             trash_fs.restore_break(
                 project_slug, args["break_id"], settings=settings, _ops=False
             )
+    elif op == "soft_delete_image":
+        from app.fs import assets as assets_fs
+
+        assets_fs.soft_delete_image(
+            project_slug, args["name"], settings=settings, _ops=False
+        )
+    elif op == "restore_image":
+        from app.fs import assets as assets_fs
+
+        assets_fs.restore_image(
+            project_slug, args["item_id"], settings=settings, _ops=False
+        )
     else:
         raise ValueError(f"Unknown ops WAL op: {op}")
 

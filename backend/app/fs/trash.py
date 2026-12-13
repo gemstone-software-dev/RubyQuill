@@ -736,6 +736,26 @@ def list_trash(
             }
         )
 
+    for path in trash.glob("*.image.json"):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                payload = json.load(fh)
+        except (OSError, json.JSONDecodeError):
+            continue
+        token = payload.get("id") or path.name[: -len(".image.json")]
+        name = payload.get("name") or token
+        items.append(
+            {
+                "id": token,
+                "trash_type": "image",
+                "title": name,
+                "original_parent_title": payload.get("original_parent_title")
+                or "Images",
+                "deleted_at": payload.get("deleted_at"),
+                "name": name,
+            }
+        )
+
     items.sort(key=lambda x: x.get("deleted_at") or "", reverse=True)
     return items
 
@@ -752,6 +772,8 @@ def empty_trash(
     settings = settings or get_settings()
 
     def _work() -> dict[str, Any]:
+        from app.fs import assets as assets_fs
+
         root = resolve_project(project_slug, settings)
         trash = _trash_dir(root)
         removed = 0
@@ -761,6 +783,7 @@ def empty_trash(
             if path.is_file():
                 path.unlink()
                 removed += 1
+        removed += assets_fs.purge_trashed_image_binaries(root)
         write_folder_meta(
             trash,
             {"id": "trash-root", "type": "trash", "title": "Trash", "order": []},

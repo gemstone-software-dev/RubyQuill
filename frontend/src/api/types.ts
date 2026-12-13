@@ -405,11 +405,12 @@ export type LoreCategory = "character" | "location" | "lore";
 
 export type TrashItem = {
   id: string;
-  trash_type: "scene" | "break" | "lore_card";
+  trash_type: "scene" | "break" | "lore_card" | "image";
   title: string;
   original_parent_title: string;
   deleted_at?: string;
   category?: LoreCategory;
+  name?: string;
   ancestry?: { kind: string; title: string; id?: string }[];
 };
 

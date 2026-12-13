@@ -96,9 +96,9 @@ Prefix: `/api/projects`. Slugs are URL-encoded project titles (see SPEC).
 | PATCH | `/api/projects/{slug}/tree/breaks/{id}` | Rename binder major break: `{ "title" }` → `{ "meta" }` |
 | POST | `/api/projects/{slug}/tree/move` | Move node: `{ "kind", "id", "from_parent_relpath", "to_parent_relpath", "after_id?" }` |
 | POST | `/api/projects/{slug}/tree/delete` | Soft-delete to trash: `{ "kind": "section\|chapter\|scene\|break", "id", "section_id?" }` (folders cascade scenes/breaks) |
-| GET | `/api/projects/{slug}/trash` | List flat trash items (`scene` + `lore_card`) |
-| POST | `/api/projects/{slug}/trash/{id}/restore` | Restore item; recreates missing parents by title |
-| DELETE | `/api/projects/{slug}/trash?confirm=true` | Hard-empty trash |
+| GET | `/api/projects/{slug}/trash` | List flat trash items (`scene` / `break` / `lore_card` / `image`) |
+| POST | `/api/projects/{slug}/trash/{id}/restore` | Restore item; recreates missing parents by title; images return to `assets/images/` |
+| DELETE | `/api/projects/{slug}/trash?confirm=true` | Hard-empty trash (also removes `_trash/assets/`) |
 
 ---
 
@@ -140,6 +140,7 @@ Prefix: `/api/projects/{slug}/lore`
 | GET/POST | `/api/projects/{slug}/assets/images` | List / upload images (`optimize` form field; see below) |
 | GET | `/api/projects/{slug}/assets/images/jobs/{job_id}` | Image optimize job status (`queued` / `running` / `done` / `error`) |
 | GET | `/api/projects/{slug}/assets/images/{name}` | Serve image |
+| DELETE | `/api/projects/{slug}/assets/images/{name}` | Soft-delete image into `_trash/` (binary under `_trash/assets/images/` + `{id}.image.json`) |
 | GET | `/api/projects/{slug}/assets/fonts/{path}` | Serve project font file |
 | GET | `/api/projects/{slug}/fonts` | Core + project font catalog |
 | POST | `/api/projects/{slug}/fonts/google` | Download Google Font into `assets/fonts/` |

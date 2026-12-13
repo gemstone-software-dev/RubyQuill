@@ -90,6 +90,19 @@ def serve_image(slug: str, name: str) -> FileResponse:
     return FileResponse(path)
 
 
+@router.delete("/{slug}/assets/images/{name}")
+def delete_image(slug: str, name: str) -> dict[str, Any]:
+    """Soft-delete an image into project trash."""
+    project_slug = _slug_param(slug)
+    try:
+        item = assets_fs.soft_delete_image(project_slug, name)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"item": item}
+
+
 @router.get("/{slug}/assets/fonts/{path:path}")
 def serve_font(slug: str, path: str) -> FileResponse:
     project_slug = _slug_param(slug)

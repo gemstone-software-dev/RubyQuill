@@ -857,6 +857,22 @@ export const api = {
   imageUrl: (slug: string, name: string) =>
     `/api/projects/${encodeSlug(slug)}/assets/images/${encodeURIComponent(name)}`,
 
+  deleteImage: (slug: string, name: string) =>
+    request<{
+      item: {
+        id: string;
+        trash_type: "image";
+        title: string;
+        original_parent_title: string;
+        deleted_at?: string;
+        trashed?: boolean;
+        name?: string;
+      };
+    }>(
+      `/api/projects/${encodeSlug(slug)}/assets/images/${encodeURIComponent(name)}`,
+      { method: "DELETE" }
+    ),
+
   listProjectFonts: (slug: string) =>
     request<{ core: CoreFont[]; project_fonts: ProjectFont[] }>(
       `/api/projects/${encodeSlug(slug)}/fonts`

@@ -775,6 +775,7 @@ def restore_trash_item(slug: str, item_id: str) -> dict[str, Any]:
     scene_trash = root / "_trash" / f"{item_id}.scene.json"
     break_trash = root / "_trash" / f"{item_id}.break.json"
     lore_trash = root / "_trash" / f"{item_id}.lore.json"
+    image_trash = root / "_trash" / f"{item_id}.image.json"
     try:
         if scene_trash.is_file():
             return {"type": "scene", "item": trash_fs.restore_scene(project_slug, item_id)}
@@ -785,6 +786,11 @@ def restore_trash_item(slug: str, item_id: str) -> dict[str, Any]:
 
             card = lore_fs.restore_card(project_slug, item_id)
             return {"type": "lore_card", "item": card}
+        if image_trash.is_file():
+            from app.fs import assets as assets_fs
+
+            item = assets_fs.restore_image(project_slug, item_id)
+            return {"type": "image", "item": item}
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except FileExistsError as exc:
