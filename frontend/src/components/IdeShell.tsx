@@ -39,9 +39,11 @@ import type {
   SceneDocument,
   SceneMeta,
   TrashItem,
+  TrashItemDetail,
   TreeNode,
   UserPreferences,
 } from "@/api/types";
+import { formatFriendlyTime } from "@/lib/friendlyTime";
 import { publishAssetOptimizeProgress } from "@/lib/assetOptimizeEvents";
 import { AppConfigDialog } from "@/components/AppConfigDialog";
 import { CompileDialog } from "@/components/Editor/CompileDialog";
@@ -369,6 +371,9 @@ export function IdeShell({
     findFirstScene(openResult.tree.tree)
   );
   const [folderFocus, setFolderFocus] = useState<FolderFocus | null>(null);
+  const [trashPreview, setTrashPreview] = useState<TrashItemDetail | null>(
+    null
+  );
   const [scene, setScene] = useState<SceneDocument | null>(null);
   const [html, setHtml] = useState("<p></p>");
   const [recoverySteps, setRecoverySteps] = useState<unknown[]>([]);
@@ -932,6 +937,7 @@ export function IdeShell({
 
   const selectScene = useCallback(
     async (id: string) => {
+      setTrashPreview(null);
       setFolderFocus(null);
       if (id === sceneIdRef.current) return;
       if (dirtyRef.current && !readOnly) {
@@ -947,6 +953,7 @@ export function IdeShell({
       if (dirtyRef.current && !readOnly && sceneIdRef.current) {
         await checkpoint();
       }
+      setTrashPreview(null);
       setFolderFocus(focus);
       if (focus && inspectorCollapsed) {
         inspectorRef.current?.expand();
@@ -1298,6 +1305,24 @@ export function IdeShell({
     return () => window.removeEventListener("keydown", onKey);
   }, [undoStructural]);
 
+  const onSelectTrashScene = useCallback(
+    async (item: TrashItem) => {
+      if (item.trash_type !== "scene") return;
+      if (dirtyRef.current && !readOnly && sceneIdRef.current) {
+        await checkpoint();
+      }
+      try {
+        const detail = await api.getTrashItem(projectSlug, item.id);
+        setFolderFocus(null);
+        setSceneId(null);
+        setTrashPreview(detail);
+      } catch (e) {
+        window.alert(e instanceof Error ? e.message : String(e));
+      }
+    },
+    [projectSlug, readOnly, checkpoint]
+  );
+
   const onRestoreTrash = useCallback(
     async (itemId: string) => {
       if (readOnly) return;
@@ -1305,6 +1330,7 @@ export function IdeShell({
       await refreshBinder();
       await refreshLore();
       await refreshImages();
+      setTrashPreview((prev) => (prev?.id === itemId ? null : prev));
       if (res.type === "scene") {
         const item = res.item as { id?: string };
         if (item.id) setSceneId(item.id);
@@ -1320,6 +1346,7 @@ export function IdeShell({
     if (readOnly) return;
     await api.emptyTrash(projectSlug);
     setTrashItems([]);
+    setTrashPreview(null);
     await refreshLore();
     await refreshImages();
   }, [projectSlug, readOnly, refreshLore, refreshImages]);
@@ -2095,6 +2122,7 @@ export function IdeShell({
             onSplitScene={onSplitScene}
             onRestoreTrash={onRestoreTrash}
             onEmptyTrash={onEmptyTrash}
+            onSelectTrashScene={onSelectTrashScene}
             onCreateLore={async (category) => {
               await onCreateLore(category);
               if (inspectorCollapsed) {
@@ -2141,7 +2169,49 @@ export function IdeShell({
               />
             )}
             <div className="min-h-0 flex-1">
-            {folderFocus ? (
+            {trashPreview ? (
+              <div className="flex h-full flex-col">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-200 bg-ink-50 px-3 py-1.5 text-xs text-ink-700">
+                  <span>
+                    Trash · {trashPreview.title}
+                    {trashPreview.deleted_at
+                      ? ` · ${formatFriendlyTime(trashPreview.deleted_at)}`
+                      : ""}{" "}
+                    · Restore to edit
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={readOnly}
+                    onClick={() => void onRestoreTrash(trashPreview.id)}
+                  >
+                    Restore
+                  </Button>
+                </div>
+                <div className="min-h-0 flex-1">
+                  <SceneEditor
+                    key={`trash:${trashPreview.id}`}
+                    html={trashPreview.body_html || "<p></p>"}
+                    editable={false}
+                    loreCards={loreCards}
+                    projectSlug={projectSlug}
+                    customStyles={customStyles}
+                    projectFonts={projectFonts}
+                    emojiFontColor={projectConfig?.emoji_font_color}
+                    emojiFontMono={projectConfig?.emoji_font_mono}
+                    majorBreakOrnament={projectConfig?.major_break_ornament}
+                    projectTypography={projectConfig?.typography}
+                    userTypography={userPreferences?.typography}
+                    footnoteMarkerStyle={footnoteMarkerStyle}
+                    onManageStyles={() => openSettings("styles")}
+                    onHtmlChange={() => undefined}
+                    onSteps={() => undefined}
+                    onSave={() => undefined}
+                  />
+                </div>
+              </div>
+            ) : folderFocus ? (
               <FolderPlaceholder
                 kind={folderFocus.kind}
                 title={folderFocus.title}

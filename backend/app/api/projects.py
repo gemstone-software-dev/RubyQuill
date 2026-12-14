@@ -756,6 +756,16 @@ def list_trash(slug: str) -> dict[str, Any]:
     return {"items": items}
 
 
+@router.get("/{slug}/trash/{item_id}")
+def get_trash_item(slug: str, item_id: str) -> dict[str, Any]:
+    """Preview a trashed scene (body_html) or break. Lore/image → 404."""
+    project_slug = _slug_param(slug)
+    try:
+        return trash_fs.get_trash_item(project_slug, item_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @router.delete("/{slug}/trash")
 def empty_trash(slug: str, confirm: bool = False) -> dict[str, Any]:
     project_slug = _slug_param(slug)

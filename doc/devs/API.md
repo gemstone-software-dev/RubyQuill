@@ -99,6 +99,7 @@ Prefix: `/api/projects`. Slugs are URL-encoded project titles (see SPEC).
 | POST | `/api/projects/{slug}/tree/move` | Move node: `{ "kind", "id", "from_parent_relpath", "to_parent_relpath", "after_id?" }` |
 | POST | `/api/projects/{slug}/tree/delete` | Soft-delete to trash: `{ "kind": "section\|chapter\|scene\|break", "id", "section_id?" }` (folders cascade scenes/breaks) |
 | GET | `/api/projects/{slug}/trash` | List flat trash items (`scene` / `break` / `lore_card` / `image`) |
+| GET | `/api/projects/{slug}/trash/{id}` | Preview trashed scene (`body_html`) or break; lore/image → **404** |
 | POST | `/api/projects/{slug}/trash/{id}/restore` | Restore item; recreates missing parents by title; images return to `assets/images/` |
 | DELETE | `/api/projects/{slug}/trash?confirm=true` | Hard-empty trash (also removes `_trash/assets/`) |
 

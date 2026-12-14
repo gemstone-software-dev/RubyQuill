@@ -43,6 +43,7 @@ import type {
 } from "@/api/types";
 import { AssetPicker } from "@/components/Editor/AssetPicker";
 import { ImageUploadControls } from "@/components/Editor/ImageUploadControls";
+import { deletedAtMs, trashItemLabel } from "@/lib/friendlyTime";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { setImageDragData } from "@/lib/binderImageDnD";
 import {
@@ -203,6 +204,8 @@ type Props = {
   onSplitScene?: (sceneId: string) => Promise<void>;
   onRestoreTrash: (itemId: string) => Promise<void>;
   onEmptyTrash: () => Promise<void>;
+  /** Open a trashed scene read-only in the center pane. */
+  onSelectTrashScene?: (item: TrashItem) => void;
   onCreateLore: (category: LoreCategory) => Promise<void>;
   onSetChapterHeaderImage?: (
     folderRelpath: string,
@@ -621,6 +624,7 @@ export function Binder({
   onSplitScene,
   onRestoreTrash,
   onEmptyTrash,
+  onSelectTrashScene,
   onCreateLore,
   onSetChapterHeaderImage,
   onOpenSettings,
@@ -1107,7 +1111,18 @@ export function Binder({
       list.push(item);
       groups.set(key, list);
     }
-    return [...groups.entries()];
+    const entries = [...groups.entries()].map(([title, items]) => {
+      const sorted = [...items].sort(
+        (a, b) => deletedAtMs(b.deleted_at) - deletedAtMs(a.deleted_at)
+      );
+      const newest = sorted.reduce(
+        (max, it) => Math.max(max, deletedAtMs(it.deleted_at)),
+        0
+      );
+      return { title, items: sorted, newest };
+    });
+    entries.sort((a, b) => b.newest - a.newest);
+    return entries.map((e) => [e.title, e.items] as [string, TrashItem[]]);
   }, [trashItems]);
 
   const renderMatter = (
@@ -2237,20 +2252,28 @@ export function Binder({
                                   : "text-ink-800 hover:bg-ink-100"
                               )}
                               style={{ paddingLeft: 8 + 2 * 14 }}
-                              onClick={() =>
+                              onClick={() => {
                                 setSelection({
                                   kind: "trash_item",
                                   id: item.id,
                                   trashType: item.trash_type,
-                                })
-                              }
+                                });
+                                if (
+                                  item.trash_type === "scene" &&
+                                  onSelectTrashScene
+                                ) {
+                                  onSelectTrashScene(item);
+                                }
+                              }}
                             >
                               {item.trash_type === "image" ? (
                                 <ImageIcon className="h-3.5 w-3.5 shrink-0 opacity-70" />
                               ) : (
                                 <FileText className="h-3.5 w-3.5 shrink-0 opacity-70" />
                               )}
-                              <span className="truncate">{item.title}</span>
+                              <span className="truncate">
+                                {trashItemLabel(item.title, item.deleted_at)}
+                              </span>
                             </div>
                           </ContextMenu.Trigger>
                           <ContextMenu.Portal>

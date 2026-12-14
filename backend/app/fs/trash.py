@@ -760,6 +760,52 @@ def list_trash(
     return items
 
 
+def get_trash_item(
+    project_slug: str,
+    item_id: str,
+    *,
+    settings: Settings | None = None,
+) -> dict[str, Any]:
+    """Return a trash item for preview. Scenes include ``body_html``.
+
+    Lore/image items raise ``FileNotFoundError`` (preview is scene/break focused).
+    """
+    settings = settings or get_settings()
+    root = resolve_project(project_slug, settings)
+    trash = _trash_dir(root)
+
+    scene_path = trash / f"{item_id}.scene.json"
+    if scene_path.is_file():
+        with open(scene_path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+        meta = payload.get("meta") or {}
+        return {
+            "id": item_id,
+            "trash_type": "scene",
+            "title": meta.get("title") or item_id,
+            "deleted_at": payload.get("deleted_at"),
+            "original_parent_title": payload.get("original_parent_title") or "Unknown",
+            "body_html": payload.get("html") or "",
+            "meta": meta,
+        }
+
+    break_path = trash / f"{item_id}.break.json"
+    if break_path.is_file():
+        with open(break_path, encoding="utf-8") as fh:
+            payload = json.load(fh)
+        meta = payload.get("meta") or {}
+        return {
+            "id": item_id,
+            "trash_type": "break",
+            "title": meta.get("title") or item_id,
+            "deleted_at": payload.get("deleted_at"),
+            "original_parent_title": payload.get("original_parent_title") or "Unknown",
+            "meta": meta,
+        }
+
+    raise FileNotFoundError(f"Trash item not found: {item_id}")
+
+
 def empty_trash(
     project_slug: str,
     *,

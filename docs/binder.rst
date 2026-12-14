@@ -65,9 +65,15 @@ Trash
 -----
 
 Deleted binder items (scenes, breaks, lore cards, and project images) move
-to trash rather than disappearing immediately. Restore from trash when you
-change your mind; **Empty Trash…** permanently removes those on-disk files
-(including trashed image binaries).
+to trash rather than disappearing immediately. Labels show a friendly
+deleted time (today ``HH:mm``, recent weekday + time, else month/day) so
+same-titled items are distinguishable. Groups and items are ordered with the
+most recently deleted first.
+
+Click a **trashed scene** to open it **read-only** in the center editor
+(with a Trash banner and **Restore**). Restore from the context menu or
+banner when you change your mind; **Empty Trash…** permanently removes those
+on-disk files (including trashed image binaries).
 
 Project settings entry
 ----------------------

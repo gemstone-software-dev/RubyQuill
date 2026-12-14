@@ -415,6 +415,16 @@ export type TrashItem = {
   ancestry?: { kind: string; title: string; id?: string }[];
 };
 
+export type TrashItemDetail = {
+  id: string;
+  trash_type: "scene" | "break";
+  title: string;
+  deleted_at?: string;
+  original_parent_title?: string;
+  body_html?: string;
+  meta?: Record<string, unknown>;
+};
+
 export type LoreRelationship = {
   target_id: string;
   relation: string;

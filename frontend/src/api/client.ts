@@ -28,6 +28,7 @@ import type {
   SceneMeta,
   SpellcheckResult,
   TrashItem,
+  TrashItemDetail,
   TreeNode,
   TypographyBuiltinToggles,
   UserPreferences,
@@ -520,6 +521,11 @@ export const api = {
 
   listTrash: (slug: string) =>
     request<{ items: TrashItem[] }>(`/api/projects/${encodeSlug(slug)}/trash`),
+
+  getTrashItem: (slug: string, itemId: string) =>
+    request<TrashItemDetail>(
+      `/api/projects/${encodeSlug(slug)}/trash/${encodeURIComponent(itemId)}`
+    ),
 
   restoreTrashItem: (slug: string, itemId: string) =>
     request<{ type: string; item: unknown }>(
