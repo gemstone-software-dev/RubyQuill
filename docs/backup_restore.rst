@@ -72,9 +72,10 @@ MinIO Python SDK.
 * ``0`` or ``0s`` — **on-demand only**: no automatic timer; use **Cloud backup
   now** on the Project ribbon.
 
-Failures are soft (banner notice); editing continues. The ribbon control is
-always visible for the lock holder and stays disabled until offsite backups are
-enabled.
+Failures are soft: a persistent red banner stays until you dismiss it or a
+backup succeeds (expand **Technical details** for the raw message); editing
+continues. The ribbon control is always visible for the lock holder and stays
+disabled until offsite backups are enabled.
 
 **Managed credentials file (advanced)**
 

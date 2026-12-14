@@ -40,7 +40,9 @@ Compile fails                    Check the compile dialog error text; fix
 Backup/restore conflict          Choose overwrite vs restore-as when the slug
                                  already exists. Overwrite requires owner.
                                  See :ref:`help_backup`.
-Cloud backup banner / soft fail  Editing continues; check endpoint, bucket,
+Cloud backup banner / soft fail  Persistent red banner until you dismiss it or
+                                 a backup succeeds; expand **Technical details**
+                                 for the raw message. Check endpoint, bucket,
                                  **Set credentials…**, and **Test connection**
                                  under Cloud backup settings. See
                                  :ref:`help_backup`.

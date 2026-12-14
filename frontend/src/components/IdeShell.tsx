@@ -12,7 +12,7 @@ import {
   PanelResizeHandle,
   type ImperativePanelHandle,
 } from "react-resizable-panels";
-import { Info, PanelRightClose, PanelRightOpen, Save } from "lucide-react";
+import { Info, PanelRightClose, PanelRightOpen, Save, X } from "lucide-react";
 import { AboutDialog } from "@/components/AboutDialog";
 import { HelpButton } from "@/components/HelpButton";
 import {
@@ -97,6 +97,11 @@ type Props = {
   onForceAcquire: () => Promise<void>;
   onProjectMeta?: (meta: { slug: string; title: string }) => void;
 };
+
+type CloudBackupBanner =
+  | { kind: "error"; detail: string }
+  | { kind: "success"; message: string }
+  | null;
 
 type ManuscriptMetricsIndex = {
   byScene: Map<string, SceneCounts>;
@@ -443,9 +448,8 @@ export function IdeShell({
   const [cloudBackupIntervalMs, setCloudBackupIntervalMs] = useState(
     6 * 60 * 60 * 1000
   );
-  const [cloudBackupNotice, setCloudBackupNotice] = useState<string | null>(
-    null
-  );
+  const [cloudBackupBanner, setCloudBackupBanner] =
+    useState<CloudBackupBanner>(null);
 
   const applyCloudBackupConfig = useCallback((cfg: AppConfig) => {
     const cb = cfg.cloud_backup;
@@ -1547,18 +1551,29 @@ export function IdeShell({
           lock_id: lockId || undefined,
         });
         if (res.status === "error") {
-          setCloudBackupNotice(res.detail || "Cloud backup failed");
+          setCloudBackupBanner({
+            kind: "error",
+            detail: res.detail || "Unknown error",
+          });
         } else if (res.status === "uploaded") {
-          setCloudBackupNotice(
-            force ? `Cloud backup uploaded${res.key ? `: ${res.key}` : ""}` : null
-          );
-        } else {
-          setCloudBackupNotice(null);
+          // Clear any prior error; quiet success only for forced uploads
+          if (force) {
+            setCloudBackupBanner({
+              kind: "success",
+              message: res.key
+                ? `Cloud backup uploaded (${res.key})`
+                : "Cloud backup uploaded",
+            });
+          } else {
+            setCloudBackupBanner(null);
+          }
         }
+        // skipped / disabled: leave error banner alone; do not clear
       } catch (e) {
-        setCloudBackupNotice(
-          e instanceof Error ? e.message : String(e)
-        );
+        setCloudBackupBanner({
+          kind: "error",
+          detail: e instanceof Error ? e.message : String(e),
+        });
       }
     },
     [projectSlug, callerTabId, lockId]
@@ -1586,10 +1601,10 @@ export function IdeShell({
   ]);
 
   useEffect(() => {
-    if (!cloudBackupNotice) return;
-    const t = window.setTimeout(() => setCloudBackupNotice(null), 8_000);
+    if (cloudBackupBanner?.kind !== "success") return;
+    const t = window.setTimeout(() => setCloudBackupBanner(null), 6_000);
     return () => window.clearTimeout(t);
-  }, [cloudBackupNotice]);
+  }, [cloudBackupBanner]);
 
   const renameProject = useCallback(async () => {
     const next = window.prompt("Rename project", projectTitle);
@@ -2056,9 +2071,37 @@ export function IdeShell({
         </div>
       )}
 
-      {cloudBackupNotice && (
+      {cloudBackupBanner?.kind === "error" && (
+        <div className="flex items-start gap-2 border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">Cloud backup failed</p>
+            {cloudBackupBanner.detail ? (
+              <details className="mt-1 text-xs text-red-700">
+                <summary className="cursor-pointer select-none">
+                  Technical details
+                </summary>
+                <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-red-900/90">
+                  {cloudBackupBanner.detail}
+                </pre>
+              </details>
+            ) : null}
+          </div>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-7 w-7 shrink-0 text-red-800 hover:bg-red-100 hover:text-red-900"
+            title="Dismiss"
+            onClick={() => setCloudBackupBanner(null)}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
+
+      {cloudBackupBanner?.kind === "success" && (
         <div className="bg-ink-100 px-3 py-1.5 text-center text-xs text-ink-700">
-          {cloudBackupNotice}
+          {cloudBackupBanner.message}
         </div>
       )}
 
