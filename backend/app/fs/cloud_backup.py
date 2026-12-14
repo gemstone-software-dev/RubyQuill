@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import tomllib
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
+
+import tomli_w
 
 from app.app_config import (
     APP_NAME,
@@ -50,6 +53,15 @@ def cloud_backup_state_path() -> Path:
     return xdg_data_home() / APP_NAME / "cloud_backup_state.json"
 
 
+def managed_credentials_path(settings: Settings | None = None) -> Path:
+    """Resolved credentials file path (config override or XDG default)."""
+    settings = settings or get_settings()
+    raw = (settings.cloud_backup.credentials_file or "").strip()
+    if raw:
+        return Path(raw).expanduser()
+    return Path(default_cloud_backup_credentials_file())
+
+
 def load_credentials(path: str | Path) -> CloudCredentials:
     cred_path = Path(str(path)).expanduser()
     if not cred_path.is_file():
@@ -63,6 +75,56 @@ def load_credentials(path: str | Path) -> CloudCredentials:
             "credentials file must set access_key_id and secret_access_key"
         )
     return CloudCredentials(access_key_id=access, secret_access_key=secret)
+
+
+def credentials_configured(settings: Settings | None = None) -> bool:
+    """True when the managed credentials file has both keys."""
+    path = managed_credentials_path(settings)
+    if not path.is_file():
+        return False
+    try:
+        load_credentials(path)
+        return True
+    except (OSError, ValueError, tomllib.TOMLDecodeError):
+        return False
+
+
+def save_credentials(
+    access_key_id: str,
+    secret_access_key: str,
+    *,
+    settings: Settings | None = None,
+) -> Path:
+    """Write managed credentials TOML with mode 0600. Returns path written."""
+    access = access_key_id.strip()
+    secret = secret_access_key.strip()
+    if not access or not secret:
+        raise ValueError("access_key_id and secret_access_key are required")
+    path = managed_credentials_path(settings)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "access_key_id": access,
+        "secret_access_key": secret,
+    }
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "wb") as fh:
+        tomli_w.dump(payload, fh)
+    os.chmod(tmp, 0o600)
+    tmp.replace(path)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return path
+
+
+def clear_credentials(*, settings: Settings | None = None) -> bool:
+    """Remove managed credentials file. Returns True if a file was removed."""
+    path = managed_credentials_path(settings)
+    if not path.is_file():
+        return False
+    path.unlink()
+    return True
 
 
 def _load_state() -> dict[str, Any]:

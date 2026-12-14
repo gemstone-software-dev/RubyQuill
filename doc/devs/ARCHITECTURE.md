@@ -50,7 +50,7 @@ Lock file shape: [`SPEC.md`](./SPEC.md#8-lock-files-rqlock--rqlockreq).
 5. **Git auto-commit (Dulwich):** Every `git_auto_commit` interval of active editing, on manual checkpoint, or clean project close: stage all and commit as `local_admin <local@rubyquill.org>` (no system `git` binary required).
 6. **Restore Points:** Intentional revision boundaries written to `_meta/restore_points.json` on Save, Close (including Open-of-another-project via close-current), entering Revision Compare, and after whole-scene restore. Dirty → HTML checkpoint + Git commit (`restore point: <reason>`); clean → RP points at current HEAD. Periodic WAL flushes are not RPs. `created_at` is UTC `Z`; UI shows locale local time. `created_by` carries `user_id` for multi-author.
 7. **Revision Compare (open scene):** Entering compare creates an RP tip, loads an older RP’s scene HTML from Git, runs a document-level (block → inline) diff, and paints ephemeral TipTap decorations — `del` red+strikethrough, `ins` green+wavy underline, linked by `change_id` for one-click revert of a replacement pair. Marks are never persisted into scene HTML.
-8. **Cloud backup (optional):** Lock-holder IdeShell timer calls `POST …/cloud-backup`, which builds the same `RubyQuill-backup;v1` zip and uploads via the MinIO Python SDK (S3-compatible; no boto3). Secrets stay in a credentials file pointed to from `[cloud_backup]` in app TOML.
+8. **Cloud backup (optional):** Lock-holder IdeShell timer (skipped when `frequency` is `0`) calls `POST …/cloud-backup`, which builds the same `RubyQuill-backup;v1` zip and uploads via the MinIO Python SDK. Secrets are written through a credentials API into an app-managed file (UI never asks for a path; desktop may use OS keychain later).
 
 WAL line formats: [`SPEC.md`](./SPEC.md#10-wal). Restore Points: [`SPEC.md`](./SPEC.md#9-restore-points-_meta_restore_pointsjson).
 
@@ -61,7 +61,7 @@ WAL line formats: [`SPEC.md`](./SPEC.md#10-wal). Restore Points: [`SPEC.md`](./S
 ### Chrome
 
 - Fixed toolbar (tabs: **Project | Home | Lists | Table | Insert**) plus TipTap **BubbleMenu** on non-empty selection.
-- **Project** (icon ribbon): New / Open / Close (flush+release), Save (checkpoint+git), Backup (`.zip` + `RubyQuill-backup;v1` comment + recovery kit), Cloud backup now (when enabled), Restore (overwrite or restore-as; legacy `.rquill` ok), Compile, Rename, Delete.
+- **Project** (icon ribbon): New / Open / Close (flush+release), Save (checkpoint+git), Backup (`.zip` + `RubyQuill-backup;v1` comment + recovery kit), Cloud backup now (visible when editing; disabled until offsite backups enabled), Restore (overwrite or restore-as; legacy `.rquill` ok), Compile, Rename, Delete.
 - **Project settings** (binder gear or Home paintbrush → Styles): Thunderbird-style sidebar dialog — General, Export, Styles, Fonts, Footnotes (`lore_bfs` deferred).
 - Home: style pickers + paintbrush (opens Styles settings), inline marks, align/indent/blockquote. Insert: Scene Break (minor), Footnote, Comment, Image, heading shortcuts. Major breaks are binder leaves (quill icon); ornament from Export settings (`major_break_ornament` or stock triple-quill SVG). Binder can **combine** adjacent scenes or **split** the open scene at the caret (new UUIDs; inputs trashed; session structural undo).
 

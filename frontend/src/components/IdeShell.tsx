@@ -22,6 +22,7 @@ import {
 } from "@/lib/help";
 import { api, connectProjectSocket, encodeSlug } from "@/api/client";
 import type {
+  AppConfig,
   AssetImage,
   CustomStyles,
   LockInfo,
@@ -440,6 +441,15 @@ export function IdeShell({
   const [cloudBackupNotice, setCloudBackupNotice] = useState<string | null>(
     null
   );
+
+  const applyCloudBackupConfig = useCallback((cfg: AppConfig) => {
+    const cb = cfg.cloud_backup;
+    setCloudBackupEnabled(Boolean(cb?.enabled));
+    const secs = Number(cb?.frequency_seconds ?? 6 * 60 * 60);
+    setCloudBackupIntervalMs(
+      Number.isFinite(secs) && secs >= 0 ? secs * 1000 : 6 * 60 * 60 * 1000
+    );
+  }, []);
   const [footnoteMarkerStyle, setFootnoteMarkerStyle] = useState<
     "ordinal" | "symbol" | "id"
   >("ordinal");
@@ -519,14 +529,10 @@ export function IdeShell({
         setFlushNonSharedMs(
           (r.config.wal_checkpoint_interval_seconds ?? 30) * 1000
         );
-        const cb = r.config.cloud_backup;
-        setCloudBackupEnabled(Boolean(cb?.enabled));
-        setCloudBackupIntervalMs(
-          Math.max(60, Number(cb?.frequency_seconds ?? 6 * 60 * 60)) * 1000
-        );
+        applyCloudBackupConfig(r.config);
       })
       .catch(() => undefined);
-  }, []);
+  }, [applyCloudBackupConfig]);
 
   // WebSocket heartbeat + WAL channel
   useEffect(() => {
@@ -1532,7 +1538,8 @@ export function IdeShell({
   );
 
   useEffect(() => {
-    if (!cloudBackupEnabled || readOnly) return;
+    // frequency 0 / 0s = on-demand only (no timer or kick)
+    if (!cloudBackupEnabled || readOnly || cloudBackupIntervalMs <= 0) return;
     const t = window.setInterval(() => {
       void runCloudBackup(false);
     }, cloudBackupIntervalMs);
@@ -1683,13 +1690,11 @@ export function IdeShell({
       onBackup: () => {
         void downloadBackup().catch((e: Error) => window.alert(e.message));
       },
-      onCloudBackup: cloudBackupEnabled
-        ? () => {
-            void runCloudBackup(true).then(() => {
-              /* notice banner handles soft errors */
-            });
-          }
-        : undefined,
+      onCloudBackup: () => {
+        if (!cloudBackupEnabled) return;
+        void runCloudBackup(true);
+      },
+      cloudBackupEnabled,
       onRestore: () => restoreInputRef.current?.click(),
       onRename: () => {
         void renameProject();
@@ -2280,7 +2285,11 @@ export function IdeShell({
         saving={saving}
       />
 
-      <AppConfigDialog open={appConfigOpen} onOpenChange={setAppConfigOpen} />
+      <AppConfigDialog
+        open={appConfigOpen}
+        onOpenChange={setAppConfigOpen}
+        onCloudBackupConfigChange={applyCloudBackupConfig}
+      />
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
 
       {incomingLockReq && mode === "read_write" && (

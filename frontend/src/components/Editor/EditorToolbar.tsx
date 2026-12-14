@@ -57,7 +57,10 @@ export type ProjectTabActions = {
   onClose: () => void;
   onSave: () => void;
   onBackup: () => void;
+  /** Always provided when Project ribbon is shown; may be a no-op when disabled. */
   onCloudBackup?: () => void;
+  /** When false, Cloud backup control is visible but disabled. */
+  cloudBackupEnabled?: boolean;
   onRestore: () => void;
   onRename: () => void;
   onDelete: () => void;
@@ -237,8 +240,16 @@ export function EditorToolbar({
             </ToolBtn>
             {fileActions.onCloudBackup && (
               <ToolBtn
-                title="Cloud backup now"
-                disabled={fileActions.disabled || !editable}
+                title={
+                  fileActions.cloudBackupEnabled
+                    ? "Cloud backup now"
+                    : "Enable offsite backups in App Config"
+                }
+                disabled={
+                  fileActions.disabled ||
+                  !editable ||
+                  !fileActions.cloudBackupEnabled
+                }
                 onClick={fileActions.onCloudBackup}
               >
                 <CloudUpload className="h-3.5 w-3.5" />

@@ -94,18 +94,26 @@ Cloud backup
 ------------
 
 Optional S3-compatible offsite backups of the same project zip used by local
-**Backup**. Full behavior: :ref:`help_backup`. In App Config:
+**Backup**. Full behavior: :ref:`help_backup`.
 
-* **Enable automatic offsite backups**
-* **Endpoint** (empty for AWS; set for MinIO / B2 / custom)
-* **Region**, **Bucket**, **Key prefix**
-* **Frequency** (duration while open as lock holder, e.g. ``6h``)
-* **Keep count** (newest N objects retained per project)
-* **Credentials file** (TOML with access/secret keys — not in ``config.toml``)
-* **Test connection** — HeadBucket probe without exposing secrets
+In App Config:
 
-Use **Cloud backup now** on the Project ribbon for an immediate upload when
-enabled.
+* **Enable offsite backups** — master switch for scheduled and on-demand uploads
+* **Cloud backup settings…** — opens the S3 settings dialog:
+
+  * **Endpoint** (empty for AWS; set for MinIO / B2 / custom)
+  * **Region**, **Bucket**, **Key prefix**
+  * **Frequency** — duration while open as lock holder (e.g. ``6h``).
+    ``0`` or ``0s`` means **on-demand only** (no automatic timer)
+  * **Keep count** — newest N objects retained per project
+  * **Set credentials…** — access key ID + secret (password field); RubyQuill
+    stores them in an app-managed file (not in ``config.toml``). Clear removes
+    them. Desktop builds may use the system keychain later.
+  * **Test connection** — HeadBucket probe without exposing secrets
+
+Use **Cloud backup now** on the Project ribbon for an immediate upload. The
+control is always visible while you hold the edit lock; it stays disabled until
+offsite backups are enabled.
 
 Install and data volumes (container)
 ------------------------------------

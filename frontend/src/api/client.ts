@@ -192,6 +192,22 @@ export const api = {
       { method: "POST", body: "{}" }
     ),
 
+  putCloudBackupCredentials: (body: {
+    access_key_id: string;
+    secret_access_key: string;
+  }) =>
+    request<{ ok: boolean; credentials_configured: boolean }>(
+      "/api/config/cloud-backup/credentials",
+      { method: "PUT", body: JSON.stringify(body) }
+    ),
+
+  deleteCloudBackupCredentials: () =>
+    request<{
+      ok: boolean;
+      credentials_configured: boolean;
+      cleared: boolean;
+    }>("/api/config/cloud-backup/credentials", { method: "DELETE" }),
+
   cloudBackupProject: (
     slug: string,
     opts: { tab_id: string; force?: boolean; lock_id?: string }

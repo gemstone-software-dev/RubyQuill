@@ -40,15 +40,15 @@ Nested `[cloud_backup]` table (offsite S3-compatible uploads of the same backup 
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `enabled` | `false` | When true, lock-holder open projects upload on `frequency` |
+| `enabled` | `false` | When true, lock holder may upload (timer and/or on-demand) |
 | `endpoint` | empty | Custom S3 endpoint; empty → AWS |
 | `region` | `us-east-1` | Signing / SDK region |
 | `bucket` | empty | Target bucket |
 | `prefix` | `rubyquill/` | Object key prefix |
-| `frequency` | `6h` | Upload interval while open as lock holder |
+| `frequency` | `6h` | Upload interval while open as lock holder; `0` / `0s` = on-demand only |
 | `keep` | `14` | Retain newest N objects per project |
-| `credentials_file` | `$XDG_CONFIG_HOME/RubyQuill/cloud_backup.credentials.toml` | Access/secret keys (TOML; not in `config.toml`) |
-| `path_style` | `true` | Path-style URLs |
+| `credentials_file` | `$XDG_CONFIG_HOME/RubyQuill/cloud_backup.credentials.toml` | Advanced path override; UI writes the managed default via credentials API |
+| `path_style` | `true` | Informational; SDK chooses URL style |
 
 Duration values are stored as suffixed strings and round-trip that way on save. Legacy `*_seconds` integer keys are still accepted on read. Resolved integer seconds are exposed in the API/config dict alongside the display keys for runtime use.
 
@@ -560,4 +560,4 @@ written into scene HTML. Compile ignores the annotation store. Legacy
 - **Backup:** zip of the project content directory (excludes lock files, `_wal/`, custom-path pointer). Archive comment is `RubyQuill-backup;v1`. Suggested download name `{title}-YYYY-MM-DD.zip` (UTC date; human title, not slug).
 - **Recovery kit** (injected at archive root, not stored in the live project tree): `Recover_my_manuscript.txt`, `recover_manuscript.py`, `recover_manuscript.ps1`. Scripts walk `_folder.json` order, emit H1/H2/H3 + `section-break` / `chapter-break` / `scene-break` separators, accept an output filepath, and leave `assets/images/` for manual recovery.
 - **Restore:** valid zip; must contain `rq.project_config.json`. Zip comment must start with `RubyQuill-backup;` **or** be empty/absent (legacy). Wrong non-empty comment → reject. Recovery kit files are stripped before writing into `projects_dir`. Existing slug → **409** unless `confirm_overwrite=true` (delete-and-replace). `new_title` restores as a new project (new slug) without deleting the source. Legacy `.rquill` uploads remain accepted.
-- **Cloud backup (optional):** Same zip uploaded via the MinIO Python SDK to S3-compatible storage (thin adapter in `app.fs.s3_compat`). Only the open lock holder uploads. Object key `{prefix}{slug}/{slug}-YYYYMMDD-HHMMSSffffffZ.zip`. Skips when content mtime ≤ last successful watermark (`$XDG_DATA_HOME/RubyQuill/cloud_backup_state.json`). After put, prune oldest beyond `keep`. Soft-fail (status `error`); no restore-from-bucket UI (download object + local restore). `path_style` is retained in config for compatibility; the SDK chooses virtual-hosted URLs for AWS endpoints and path-style for custom endpoints.
+- **Cloud backup (optional):** Same zip uploaded via the MinIO Python SDK to S3-compatible storage (thin adapter in `app.fs.s3_compat`). Only the open lock holder uploads. Object key `{prefix}{slug}/{slug}-YYYYMMDD-HHMMSSffffffZ.zip`. Skips when content mtime ≤ last successful watermark (`$XDG_DATA_HOME/RubyQuill/cloud_backup_state.json`). After put, prune oldest beyond `keep`. Soft-fail (status `error`); no restore-from-bucket UI (download object + local restore). Credentials are app-managed (`PUT/DELETE /api/config/cloud-backup/credentials`); GET config exposes `credentials_configured` only. `frequency` `0` disables the IdeShell timer (on-demand ribbon only).

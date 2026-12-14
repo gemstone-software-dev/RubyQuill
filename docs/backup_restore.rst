@@ -54,15 +54,39 @@ Optional **offsite** retention uploads the same ``RubyQuill-backup`` zip to an
 S3-compatible bucket (AWS S3, Backblaze B2, MinIO server, and similar) using the
 MinIO Python SDK.
 
-Configure under **App Config → Cloud backup**, or the ``[cloud_backup]`` table
-in ``config.toml``. Access keys live in a separate credentials file pointed to
-by ``credentials_file`` (never inside a project folder).
+**Setup (UI)**
 
-While a project is open as the **lock holder**, RubyQuill uploads on the
-configured ``frequency`` (default ``6h``), keeps the newest ``keep`` objects
-per project, and skips unchanged content. Failures are soft (banner notice);
-editing continues. Use **Cloud backup now** on the Project ribbon to force an
-upload, and **Test connection** in App Config to verify credentials.
+1. Open **App Config**.
+2. Check **Enable offsite backups**.
+3. Open **Cloud backup settings…** — set endpoint (empty for AWS), region,
+   bucket, prefix, frequency, and keep count.
+4. Choose **Set credentials…** and enter access key ID + secret access key.
+   RubyQuill writes an app-managed credentials file (never into a project
+   folder or ``config.toml``).
+5. Use **Test connection** to verify the bucket.
+
+**Frequency**
+
+* Default ``6h`` — while the project is open as the **lock holder**, RubyQuill
+  uploads on that interval (skipping when content is unchanged).
+* ``0`` or ``0s`` — **on-demand only**: no automatic timer; use **Cloud backup
+  now** on the Project ribbon.
+
+Failures are soft (banner notice); editing continues. The ribbon control is
+always visible for the lock holder and stays disabled until offsite backups are
+enabled.
+
+**Managed credentials file (advanced)**
+
+The UI owns the credentials file. Power users who edit it by hand will find it
+at ``$XDG_CONFIG_HOME/RubyQuill/cloud_backup.credentials.toml`` (typically
+``~/.config/RubyQuill/…``), mode ``0600``::
+
+   access_key_id = "YOUR_KEY"
+   secret_access_key = "YOUR_SECRET"
+
+An optional ``credentials_file`` path in ``config.toml`` can override the
+default location; the App Config UI does not expose that path.
 
 Restore remains the local zip **Restore…** flow. Download an object from your
 bucket manually if you need to recover from offsite storage.

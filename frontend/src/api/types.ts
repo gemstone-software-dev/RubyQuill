@@ -282,8 +282,9 @@ export type CloudBackupConfig = {
   frequency?: string | number;
   frequency_seconds?: number;
   keep?: number;
-  credentials_file?: string;
   path_style?: boolean;
+  /** True when managed credentials file has both keys (never returns secrets). */
+  credentials_configured?: boolean;
 };
 
 export type CloudBackupResult = {

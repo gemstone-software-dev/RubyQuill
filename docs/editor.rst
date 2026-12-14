@@ -13,9 +13,10 @@ Toolbar tabs
 The fixed toolbar uses tabs:
 
 **Project**
-  New, Open, Close, Save, Backup, Restore, Compile, Revision Compare,
-  Rename, Delete. When cloud backup is enabled in App Config, **Cloud
-  backup now** appears on the ribbon as well.
+  New, Open, Close, Save, Backup, Cloud backup now, Restore, Compile,
+  Revision Compare, Rename, Delete. **Cloud backup now** is always shown while
+  you hold the edit lock; it stays disabled until **Enable offsite backups** is
+  on in App Config (:ref:`help_backup`).
   **Save** and **Close** create a :ref:`Restore Point <help_restore_points>` (and Close
   releases the write lock). Opening another project closes the current one
   the same way. Compile opens the compile dialog (:ref:`help_compile`).

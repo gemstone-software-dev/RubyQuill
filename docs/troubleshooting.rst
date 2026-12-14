@@ -41,8 +41,12 @@ Backup/restore conflict          Choose overwrite vs restore-as when the slug
                                  already exists. Overwrite requires owner.
                                  See :ref:`help_backup`.
 Cloud backup banner / soft fail  Editing continues; check endpoint, bucket,
-                                 credentials file, and **Test connection** in
-                                 App Config. See :ref:`help_backup`.
+                                 **Set credentials…**, and **Test connection**
+                                 under Cloud backup settings. See
+                                 :ref:`help_backup`.
+Cloud backup button disabled     Enable **Enable offsite backups** in App
+                                 Config, then save. Frequency ``0`` is
+                                 on-demand only (button works; no timer).
 Image upload stuck optimizing    Wait for the progress bar; uncheck
                                  **Optimize file size** and re-upload to store
                                  bytes unchanged. See :ref:`help_editor`.

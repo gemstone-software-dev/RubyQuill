@@ -23,9 +23,11 @@ Auth today: `get_current_user()` returns `{ id: user_name, machine: machine_name
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| GET | `/api/config` | Read app TOML settings (includes nested `cloud_backup`) |
+| GET | `/api/config` | Read app TOML settings (includes nested `cloud_backup` with `credentials_configured`; never secrets or credentials path) |
 | PUT | `/api/config` | Update settings (`projects_dir`, `user_name`, `machine_name`, `lock_stale`, flush/lock timeouts, `cloud_backup`, …) |
 | POST | `/api/config/cloud-backup/test` | HeadBucket probe with current `cloud_backup` settings → `{ ok, detail? }` (never returns secrets) |
+| PUT | `/api/config/cloud-backup/credentials` | Body `{ access_key_id, secret_access_key }` → write managed credentials file (`0600`) → `{ ok, credentials_configured }` |
+| DELETE | `/api/config/cloud-backup/credentials` | Remove managed credentials file → `{ ok, credentials_configured, cleared }` |
 | POST | `/api/config/instance-id/regenerate` | Rotate app `instance_id` (in data dir) and session cookie namespace |
 
 ---

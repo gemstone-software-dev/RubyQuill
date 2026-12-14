@@ -16,7 +16,13 @@ from app.app_config import (
     update_app_config,
 )
 from app.config import CloudBackupSettings, Settings
-from app.fs.cloud_backup import load_credentials, run_cloud_backup
+from app.fs.cloud_backup import (
+    clear_credentials,
+    credentials_configured,
+    load_credentials,
+    run_cloud_backup,
+    save_credentials,
+)
 from app.fs.s3_compat import S3CompatError, S3ObjectInfo
 from app.main import app
 
@@ -275,3 +281,68 @@ def test_api_cloud_backup_test_endpoint(
     body = res.json()
     assert body["ok"] is False
     assert "not found" in body["detail"].lower() or "Credentials" in body["detail"]
+
+
+def test_frequency_zero_resolves_on_demand():
+    resolved = resolve_app_config(
+        {
+            "projects_dir": "/tmp/rq",
+            "cloud_backup": {"frequency": "0s"},
+        }
+    )
+    assert resolved["cloud_backup"]["frequency_seconds"] == 0
+    assert resolved["cloud_backup"]["frequency"] in ("0s", "0")
+
+
+def test_save_clear_credentials(
+    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    cred_path = tmp_path / "managed.credentials.toml"
+    settings.cloud_backup = CloudBackupSettings(credentials_file=str(cred_path))
+    _patch_settings(settings, monkeypatch)
+
+    assert credentials_configured(settings) is False
+    path = save_credentials("AKIATEST", "sekrit", settings=settings)
+    assert path == cred_path
+    assert path.is_file()
+    assert (path.stat().st_mode & 0o777) == 0o600
+    assert credentials_configured(settings) is True
+    loaded = load_credentials(path)
+    assert loaded.access_key_id == "AKIATEST"
+    assert loaded.secret_access_key == "sekrit"
+    assert clear_credentials(settings=settings) is True
+    assert credentials_configured(settings) is False
+
+
+def test_api_credentials_put_delete_and_get_flag(
+    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    cred_path = tmp_path / "api.credentials.toml"
+    settings.cloud_backup = CloudBackupSettings(credentials_file=str(cred_path))
+    _patch_settings(settings, monkeypatch)
+    client = TestClient(app)
+
+    got = client.get("/api/config")
+    assert got.status_code == 200
+    cb = got.json()["config"]["cloud_backup"]
+    assert cb["credentials_configured"] is False
+    assert "credentials_file" not in cb
+
+    put = client.put(
+        "/api/config/cloud-backup/credentials",
+        json={"access_key_id": "AKIATEST", "secret_access_key": "topsecret"},
+    )
+    assert put.status_code == 200
+    assert put.json()["credentials_configured"] is True
+    assert cred_path.is_file()
+
+    got2 = client.get("/api/config")
+    assert got2.json()["config"]["cloud_backup"]["credentials_configured"] is True
+    blob = got2.text
+    assert "topsecret" not in blob
+    assert "AKIATEST" not in blob
+
+    delete = client.delete("/api/config/cloud-backup/credentials")
+    assert delete.status_code == 200
+    assert delete.json()["credentials_configured"] is False
+    assert not cred_path.is_file()

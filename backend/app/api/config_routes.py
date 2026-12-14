@@ -11,7 +11,12 @@ from pydantic import BaseModel, Field
 from app.app_config import load_app_config, update_app_config
 from app.config import get_settings, reload_settings
 from app.duration import DurationError
-from app.fs.cloud_backup import test_connection
+from app.fs.cloud_backup import (
+    clear_credentials,
+    credentials_configured,
+    save_credentials,
+    test_connection,
+)
 from app.fs.instance import get_or_create_instance_id, regenerate_instance_id
 from app.fs.sessions import (
     LEGACY_COOKIE_NAME,
@@ -32,8 +37,12 @@ class CloudBackupUpdate(BaseModel):
     prefix: Optional[str] = None
     frequency: Optional[DurationValue] = None
     keep: Optional[int] = Field(default=None, ge=1)
-    credentials_file: Optional[str] = None
     path_style: Optional[bool] = None
+
+
+class CloudBackupCredentialsBody(BaseModel):
+    access_key_id: str = Field(min_length=1)
+    secret_access_key: str = Field(min_length=1)
 
 
 class UpdateConfigBody(BaseModel):
@@ -84,10 +93,21 @@ def _with_instance_fields(cfg: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _public_config(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Attach instance fields + credentials_configured; never expose secrets."""
+    out = _with_instance_fields(cfg)
+    cb = dict(out.get("cloud_backup") or {})
+    # Path is advanced/power-user only — omit from API responses for UI.
+    cb.pop("credentials_file", None)
+    cb["credentials_configured"] = credentials_configured()
+    out["cloud_backup"] = cb
+    return out
+
+
 @router.get("")
 def get_config() -> dict[str, Any]:
     cfg = load_app_config(create_if_missing=True)
-    return {"config": _with_instance_fields(cfg)}
+    return {"config": _public_config(cfg)}
 
 
 @router.put("")
@@ -104,13 +124,35 @@ def put_config(body: UpdateConfigBody) -> dict[str, Any]:
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     reload_settings()
-    return {"config": _with_instance_fields(cfg)}
+    return {"config": _public_config(cfg)}
 
 
 @router.post("/cloud-backup/test")
 def post_cloud_backup_test() -> dict[str, Any]:
     """Probe HeadBucket with current cloud_backup settings (never returns secrets)."""
     return test_connection()
+
+
+@router.put("/cloud-backup/credentials")
+def put_cloud_backup_credentials(body: CloudBackupCredentialsBody) -> dict[str, Any]:
+    """Write managed credentials file (never echoed back)."""
+    try:
+        save_credentials(body.access_key_id, body.secret_access_key)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return {"ok": True, "credentials_configured": True}
+
+
+@router.delete("/cloud-backup/credentials")
+def delete_cloud_backup_credentials() -> dict[str, Any]:
+    """Remove managed credentials file."""
+    try:
+        cleared = clear_credentials()
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return {"ok": True, "credentials_configured": False, "cleared": cleared}
 
 
 @router.post("/instance-id/regenerate")
@@ -132,7 +174,7 @@ def post_regenerate_instance_id(
             response.delete_cookie(key=old_cookie, path="/")
         if LEGACY_COOKIE_NAME != new_cookie:
             response.delete_cookie(key=LEGACY_COOKIE_NAME, path="/")
-        cfg = _with_instance_fields(load_app_config(create_if_missing=True))
+        cfg = _public_config(load_app_config(create_if_missing=True))
         return {"config": cfg, "session": doc}
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
