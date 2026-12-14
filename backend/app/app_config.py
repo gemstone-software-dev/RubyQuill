@@ -168,9 +168,12 @@ def resolve_cloud_backup_config(raw: Any) -> dict[str, Any]:
         DEFAULT_CLOUD_BACKUP_REGION
     )
     bucket = str(raw.get("bucket") or "").strip()
-    prefix = str(raw.get("prefix") or DEFAULT_CLOUD_BACKUP_PREFIX).strip()
-    if prefix and not prefix.endswith("/"):
-        prefix = prefix + "/"
+    # Collapse leading/duplicate slashes; ensure trailing `/` when non-empty
+    prefix_raw = str(raw.get("prefix") or DEFAULT_CLOUD_BACKUP_PREFIX).strip().replace(
+        "\\", "/"
+    )
+    prefix_parts = [p for p in prefix_raw.split("/") if p]
+    prefix = "/".join(prefix_parts) + "/" if prefix_parts else ""
 
     freq_display, freq_seconds = _pick_duration(
         raw,

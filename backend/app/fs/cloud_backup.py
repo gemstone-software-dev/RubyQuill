@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import unquote
 
 import tomli_w
 
@@ -163,12 +164,40 @@ def project_content_mtime(project_slug: str, settings: Settings) -> float:
     return newest
 
 
+def normalize_object_prefix(prefix: str) -> str:
+    """Normalize a key prefix: no leading slash, collapsed ``//``, trailing ``/``.
+
+    Empty / whitespace-only prefixes stay empty (no leading ``/`` on object keys).
+    """
+    raw = (prefix or "").strip().replace("\\", "/")
+    parts = [p for p in raw.split("/") if p]
+    if not parts:
+        return ""
+    return "/".join(parts) + "/"
+
+
+def s3_project_segment(slug: str) -> str:
+    """Decode the API/filesystem slug for an S3 key path segment.
+
+    Filesystem slugs are percent-encoded (``My%20Novel``). Passing that form
+    into MinIO causes a second encode on the wire (``%2520``), which breaks
+    consoles like RustFS. Decode once here; the SDK encodes for HTTP.
+    """
+    name = unquote(slug).strip()
+    # Decoded titles must not introduce extra key components
+    name = name.replace("/", "_").replace("\\", "_")
+    if not name or name in {".", ".."}:
+        raise ValueError(f"Invalid S3 project segment from slug {slug!r}")
+    return name
+
+
 def _object_key(prefix: str, slug: str, when: datetime | None = None) -> str:
     when = when or datetime.now(timezone.utc)
     # Include microseconds so rapid force-uploads in the same second stay unique
     stamp = when.strftime("%Y%m%d-%H%M%S") + f"{when.microsecond:06d}Z"
-    base = prefix if prefix.endswith("/") else prefix + "/"
-    return f"{base}{slug}/{slug}-{stamp}.zip"
+    segment = s3_project_segment(slug)
+    base = normalize_object_prefix(prefix)
+    return f"{base}{segment}/{segment}-{stamp}.zip"
 
 
 def _make_client(
@@ -287,8 +316,10 @@ def run_cloud_backup(
             body,
             content_type="application/zip",
         )
-        project_prefix = cfg.prefix if cfg.prefix.endswith("/") else cfg.prefix + "/"
-        project_prefix = f"{project_prefix}{project_slug}/"
+        project_prefix = (
+            f"{normalize_object_prefix(cfg.prefix)}"
+            f"{s3_project_segment(project_slug)}/"
+        )
         _prune_old(
             client,
             bucket=cfg.bucket.strip(),

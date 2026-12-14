@@ -17,10 +17,13 @@ from app.app_config import (
 )
 from app.config import CloudBackupSettings, Settings
 from app.fs.cloud_backup import (
+    _object_key,
     clear_credentials,
     credentials_configured,
     load_credentials,
+    normalize_object_prefix,
     run_cloud_backup,
+    s3_project_segment,
     save_credentials,
 )
 from app.fs.s3_compat import S3CompatError, S3ObjectInfo
@@ -61,6 +64,56 @@ def test_resolve_cloud_backup_defaults():
     assert cb["frequency_seconds"] == DEFAULT_CLOUD_BACKUP_FREQUENCY_SECONDS
     assert cb["prefix"] == "rubyquill/"
     assert cb["path_style"] is True
+
+
+def test_resolve_cloud_backup_normalizes_messy_prefix():
+    resolved = resolve_app_config(
+        {
+            "projects_dir": "/tmp/rq",
+            "cloud_backup": {"prefix": "//rubyquill///backups"},
+        }
+    )
+    assert resolved["cloud_backup"]["prefix"] == "rubyquill/backups/"
+
+    empty = resolve_app_config(
+        {"projects_dir": "/tmp/rq", "cloud_backup": {"prefix": "///"}}
+    )
+    assert empty["cloud_backup"]["prefix"] == ""
+
+
+def test_normalize_object_prefix():
+    assert normalize_object_prefix("rubyquill/") == "rubyquill/"
+    assert normalize_object_prefix("/rubyquill") == "rubyquill/"
+    assert normalize_object_prefix("//a///b//") == "a/b/"
+    assert normalize_object_prefix("") == ""
+    assert normalize_object_prefix("   ") == ""
+    assert normalize_object_prefix("\\rubyquill\\") == "rubyquill/"
+
+
+def test_s3_project_segment_decodes_slug():
+    assert s3_project_segment("Ashes%20of%20the%20Cinder%20Crown") == (
+        "Ashes of the Cinder Crown"
+    )
+    assert s3_project_segment("Plain") == "Plain"
+    # Decoded separators must not become extra key components
+    assert s3_project_segment("A%2FB") == "A_B"
+
+
+def test_object_key_uses_decoded_title_not_percent_slug():
+    key = _object_key("rubyquill/", "Ashes%20of%20the%20Cinder%20Crown")
+    assert key.startswith("rubyquill/Ashes of the Cinder Crown/")
+    assert "%20" not in key
+    assert "%2520" not in key
+    assert key.endswith(".zip")
+
+    # No leading slash when prefix is empty/messy
+    key2 = _object_key("", "My%20Novel")
+    assert not key2.startswith("/")
+    assert key2.startswith("My Novel/")
+
+    key3 = _object_key("//rubyquill//", "My%20Novel")
+    assert key3.startswith("rubyquill/My Novel/")
+    assert "//" not in key3
 
 
 def test_cloud_backup_survives_save_round_trip(
@@ -137,7 +190,9 @@ def test_run_upload_skip_prune(
     class FakeClient:
         def put_object(self, bucket, key, body, *, content_type="application/zip"):
             assert bucket == "backups"
-            assert key.startswith("rubyquill/")
+            # Decoded title segment — never the %20 filesystem slug
+            assert key.startswith("rubyquill/Test Manuscript/")
+            assert "%20" not in key
             assert body
             # Upsert by key (mirrors S3 overwrite semantics)
             stored[:] = [o for o in stored if o.key != key]
