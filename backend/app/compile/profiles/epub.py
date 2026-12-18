@@ -36,9 +36,12 @@ ProgressCb = Callable[[int, str], None]
 
 _IMG_SRC_RE = re.compile(r'(<img\b[^>]*\bsrc=")(images/)([^"]+)(")', re.I)
 # HTML5 void elements must be self-closed in EPUB XHTML.
+# Attribute values may contain "/" (image paths, text/css). The closing slash
+# is only the optional one immediately before ">".
 _VOID_TAG_RE = re.compile(
-    r"<(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)"
-    r"(\s[^>/]*)?\s*/?>",
+    r"<(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)\b"
+    r"((?:[^>\"']|\"[^\"]*\"|'[^']*')*?)"
+    r"\s*/?\s*>",
     re.I,
 )
 _MEDIA_TYPES = {
@@ -73,8 +76,10 @@ def _xhtml_void_self_close(fragment: str) -> str:
 
     def _repl(match: re.Match[str]) -> str:
         tag = match.group(1)
-        attrs = match.group(2) or ""
-        return f"<{tag}{attrs} />"
+        attrs = (match.group(2) or "").rstrip()
+        if attrs:
+            return f"<{tag}{attrs} />"
+        return f"<{tag} />"
 
     return _VOID_TAG_RE.sub(_repl, fragment or "")
 

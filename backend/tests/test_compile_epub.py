@@ -7,13 +7,14 @@ import shutil
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
 from app.compile.ir import build_compile_ir
-from app.compile.profiles.epub import render_epub
+from app.compile.profiles.epub import _xhtml_void_self_close, render_epub
 from app.compile.seed import (
     ensure_export_layout,
     project_epub_templates_dir,
@@ -46,6 +47,14 @@ def _patch_settings(settings: Settings, monkeypatch) -> None:
         if mod is not None and hasattr(mod, "get_settings"):
             monkeypatch.setattr(mod, "get_settings", _get)
     monkeypatch.setattr("app.config.get_settings", _get)
+
+
+def _parse_xml(text: str) -> ET.Element:
+    """Parse EPUB XML/XHTML. ElementTree rejects an encoding declaration on a str."""
+    payload = text.lstrip("\ufeff")
+    if payload.startswith("<?xml"):
+        payload = payload.split("?>", 1)[1].lstrip()
+    return ET.fromstring(payload)
 
 
 def _wait_job(client: TestClient, slug: str, job_id: str, timeout: float = 60):
@@ -145,6 +154,75 @@ def test_html_ir_excludes_epub_role_scenes(project, settings, monkeypatch):
     epub = next(c for c in front.children if getattr(c, "type", None) == "front_matter_epub")
     role_ids = {c.id for c in epub.children}  # type: ignore[union-attr]
     assert all(p.id not in role_ids for p in ir.front_pages)
+
+
+def test_xhtml_void_self_close_allows_slash_in_attributes():
+    """Image paths contain '/' so a void tag must still be matched through '>'."""
+    raw = (
+        '<p><span data-rq-figure="">'
+        '<img src="../images/dot.png" alt="dot.png">'
+        "</span></p>"
+        '<img class="already" src="../images/dot.png" alt="say /> hi" />'
+        "<br><hr class=\"scene\">"
+        '<link rel="stylesheet" type="text/css" href="../css/book.css" />'
+    )
+    out = _xhtml_void_self_close(raw)
+    assert '<img src="../images/dot.png" alt="dot.png" />' in out
+    assert '<img class="already" src="../images/dot.png" alt="say /> hi" />' in out
+    assert "<br />" in out
+    assert '<hr class="scene" />' in out
+    assert '<link rel="stylesheet" type="text/css" href="../css/book.css" />' in out
+    assert "//>" not in out
+    assert out.count("<img") == 2
+    _parse_xml(f"<div>{out}</div>")
+
+
+def test_epub_figure_img_is_self_closed(project, settings, monkeypatch):
+    _patch_settings(settings, monkeypatch)
+    slug = project["slug"]
+    svc = ProjectService(settings)
+    root = Path(svc.get(slug)["path"])
+    images = root / "assets" / "images"
+    images.mkdir(parents=True, exist_ok=True)
+    (images / "dot.png").write_bytes(_PNG)
+
+    tree = load_manuscript_tree(slug)
+    section = tree.root.children[0]
+    assert isinstance(section, FolderNode)
+    chapter = section.children[0]
+    assert isinstance(chapter, FolderNode)
+    scene = chapter.children[0]
+    assert isinstance(scene, SceneNode)
+    html_path = root / "manuscript" / section.id / chapter.id / f"{scene.id}.html"
+    html_path.write_text(
+        f'<!-- rq:scene id="{scene.id}" title="Scene" meta="{scene.id}.json" -->\n'
+        '<p><span data-rq-figure="" data-align="left" class="rq-figure rq-figure-left">'
+        '<img src="assets/images/dot.png" alt="dot.png"></span></p>\n',
+        encoding="utf-8",
+    )
+
+    job_id = uuid7_str()
+    (root / "_exports" / job_id).mkdir(parents=True, exist_ok=True)
+    epub_path = render_epub(slug, job_id=job_id, settings=settings)
+    with zipfile.ZipFile(epub_path) as zf:
+        documents = {
+            name: zf.read(name).decode("utf-8")
+            for name in zf.namelist()
+            if name.endswith((".xhtml", ".opf", ".xml"))
+        }
+    chapter_name = next(name for name in documents if "/xhtml/chapter-" in name)
+    body = documents[chapter_name]
+
+    assert '<img src="../images/dot.png" alt="dot.png" />' in body
+    assert '<meta charset="utf-8" />' in body
+    assert '<link rel="stylesheet" type="text/css" href="../css/book.css" />' in body
+    assert "//>" not in body
+    assert documents
+    for name, text in sorted(documents.items()):
+        try:
+            _parse_xml(text)
+        except ET.ParseError as exc:
+            raise AssertionError(f"{name} is not well-formed XML: {exc}") from exc
 
 
 def test_epub_package_contents(cinder_crown_project, settings, monkeypatch):
