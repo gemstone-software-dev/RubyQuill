@@ -56,6 +56,35 @@ def test_backup_and_restore_create(settings: Settings, user_id: str):
         assert not (restored / kit).exists()
 
 
+def test_restore_reassigns_owner_to_current_user(settings: Settings, user_id: str):
+    """A restore keeps the byline and gives ownership to this install."""
+    root = create_project_layout(user_id, title="Foreign Novel", settings=settings)
+    slug = root.name
+    cfg_path = root / PROJECT_CONFIG_NAME
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    cfg["owner"] = "Other Author"
+    cfg["author"] = "Pen Name"
+    cfg_path.write_text(
+        json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    archive = backup_project(slug, settings=settings)
+
+    import shutil
+
+    shutil.rmtree(root)
+    result = restore_project(archive, confirm_overwrite=False, settings=settings)
+    assert result.overwritten is False
+    assert result.config["owner"] == settings.user_name
+    assert result.config["author"] == "Pen Name"
+    restored_cfg = json.loads(
+        (settings.projects_dir / slug / PROJECT_CONFIG_NAME).read_text(
+            encoding="utf-8"
+        )
+    )
+    assert restored_cfg["owner"] == settings.user_name
+    assert restored_cfg["author"] == "Pen Name"
+
+
 def test_restore_conflict_requires_confirm(settings: Settings, user_id: str):
     root = create_project_layout(user_id, title="Conflict Novel", settings=settings)
     slug = root.name
