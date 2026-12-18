@@ -1,7 +1,8 @@
-"""Emoji cluster scan + COLRv1 subset helpers for HTML export."""
+"""Emoji cluster scan, EPUB outline-font embed, and COLRv1 subset helpers."""
 
 from __future__ import annotations
 
+import html
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -142,6 +143,154 @@ def subset_colrv1_to_woff2(
     font.save(str(dest_woff2))
     font.close()
     return dest_woff2
+
+
+# Tags whose text is not chapter content (a span inside <title> is invalid).
+_SKIP_TEXT_TAGS = frozenset({"title", "script", "style"})
+_VOID_TAGS = frozenset(
+    {
+        "area",
+        "base",
+        "br",
+        "col",
+        "embed",
+        "hr",
+        "img",
+        "input",
+        "link",
+        "meta",
+        "param",
+        "source",
+        "track",
+        "wbr",
+    }
+)
+_HTML_TAG_RE = re.compile(
+    r"<!--.*?-->|<!\[CDATA\[.*?\]\]>|<(?:[^>\"']|\"[^\"]*\"|'[^']*')*>",
+    re.S,
+)
+_TAG_NAME_RE = re.compile(r"^<\s*(/?)\s*([A-Za-z][A-Za-z0-9]*)")
+
+
+def wrap_emoji_spans(fragment: str, *, family: str) -> str:
+    """Wrap each emoji cluster in a span whose only face is ``family``.
+
+    Kindle applies an embedded font to emoji when that face is named on the
+    element itself, and ignores a fallback list. Text inside ``<title>``,
+    ``<script>``, ``<style>``, and attributes is left alone.
+    """
+    if not fragment or not family.strip():
+        return fragment or ""
+    quoted = html.escape(family.strip(), quote=True)
+    style = (
+        f"font-family: &quot;{quoted}&quot;; "
+        "font-style: normal; font-weight: normal"
+    )
+
+    def _repl_text(text: str) -> str:
+        def _one(match: re.Match[str]) -> str:
+            return f'<span class="rq-emoji" style="{style}">{match.group(0)}</span>'
+
+        return _EMOJI_CLUSTER_RE.sub(_one, text)
+
+    parts: list[str] = []
+    skip: list[str] = []
+    pos = 0
+    for match in _HTML_TAG_RE.finditer(fragment):
+        text = fragment[pos : match.start()]
+        parts.append(_repl_text(text) if not skip else text)
+        tag = match.group(0)
+        parts.append(tag)
+        pos = match.end()
+        name_match = _TAG_NAME_RE.match(tag)
+        if not name_match:
+            continue
+        closing, name = name_match.group(1), name_match.group(2).lower()
+        if closing:
+            if skip and skip[-1] == name:
+                skip.pop()
+            continue
+        if tag.rstrip().endswith("/>") or name in _VOID_TAGS:
+            continue
+        is_emoji_span = name == "span" and "rq-emoji" in tag
+        if name in _SKIP_TEXT_TAGS or is_emoji_span:
+            skip.append(name)
+    tail = fragment[pos:]
+    parts.append(_repl_text(tail) if not skip else tail)
+    return "".join(parts)
+
+
+def build_emoji_outline_ttf(
+    *,
+    woff2_paths: list[Path],
+    text: str,
+    dest_ttf: Path,
+    family: str,
+) -> Path:
+    """Merge outline WOFF2 splits that cover ``text`` and write one TrueType file.
+
+    The bundled Noto Emoji face is unicode-range WOFF2. Kindle Previewer does
+    not use WOFF2, so EPUB embeds a subset TrueType (OpenType glyf) font.
+    """
+    from fontTools.merge import Merger
+    from fontTools.subset import Options, Subsetter
+    from fontTools.ttLib import TTFont
+
+    if not text:
+        raise ValueError("subset text is empty")
+    if not woff2_paths:
+        raise FileNotFoundError("no emoji outline fonts")
+
+    codepoints = {ord(ch) for ch in text}
+    owned: list[Any] = []
+    merged: Any = None
+    try:
+        chosen: list[Any] = []
+        for path in woff2_paths:
+            font = TTFont(path)
+            font.flavor = None
+            owned.append(font)
+            cmap = font.getBestCmap() or {}
+            if codepoints.intersection(cmap):
+                chosen.append(font)
+        if not chosen:
+            raise FileNotFoundError("no emoji outline covers the used clusters")
+        merged = chosen[0] if len(chosen) == 1 else Merger().merge(chosen)
+
+        options = Options()
+        options.layout_features = ["*"]
+        options.glyph_names = True
+        options.notdef_outline = True
+        options.ignore_missing_glyphs = True
+        options.ignore_missing_unicodes = True
+        subsetter = Subsetter(options=options)
+        subsetter.populate(text=text)
+        subsetter.subset(merged)
+        _rename_font_family(merged, family)
+        merged.flavor = None
+        dest_ttf.parent.mkdir(parents=True, exist_ok=True)
+        merged.save(str(dest_ttf))
+        return dest_ttf
+    finally:
+        seen: set[int] = set()
+        for font in owned:
+            font.close()
+            seen.add(id(font))
+        if merged is not None and id(merged) not in seen:
+            merged.close()
+
+
+def _rename_font_family(font: Any, family: str) -> None:
+    """Point name IDs at ``family`` so the reader binds the CSS face."""
+    name = font["name"]
+    ps = re.sub(r"[^A-Za-z0-9]", "", family)[:63] or "Emoji"
+    for name_id, value in ((1, family), (4, family), (6, ps), (16, family)):
+        records = [rec for rec in name.names if rec.nameID == name_id]
+        if not records:
+            name.setName(value, name_id, 3, 1, 0x409)
+            continue
+        for rec in records:
+            name.setName(value, name_id, rec.platformID, rec.platEncID, rec.langID)
 
 
 def resolve_colrv1_master(core_root: Path | None) -> Path | None:

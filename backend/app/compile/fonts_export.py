@@ -10,6 +10,7 @@ from typing import Any
 
 from app.compile.css_export import collect_used_font_families
 from app.compile.emoji_export import (
+    build_emoji_outline_ttf,
     resolve_colrv1_master,
     resolve_emoji_export_mode,
     resolve_emoji_fonts,
@@ -112,33 +113,122 @@ def copy_fonts_for_export(
     if clusters:
         mono_family, color_family, export_mode = resolve_emoji_fonts(project_config)
         mode = resolve_emoji_export_mode(export_mode, target=compile_target)
-        # Mono fallback whenever emoji appear
-        if mono_family.lower() not in {f.lower() for f in families}:
-            if core_root is not None:
-                css_chunks.append(
-                    _copy_core_font(core_root, mono_family, dest_fonts_dir)
-                )
+        if compile_target == "epub":
+            # Kindle Previewer does not use WOFF2 for emoji. Embed one TrueType
+            # face and let the XHTML wrap clusters in a span that names it.
+            outline_css = _embed_epub_emoji_outline(
+                core_root=core_root,
+                dest_fonts_dir=dest_fonts_dir,
+                family=mono_family,
+                clusters=clusters,
+            )
+            if outline_css:
+                css_chunks.append(outline_css)
             else:
-                proj = project_font_by_family.get(mono_family.lower())
-                if proj:
-                    css_chunks.append(
-                        _copy_project_font(
-                            project_root, proj, dest_fonts_dir, mono_family
-                        )
+                css_chunks.append(
+                    _embed_mono_emoji_woff2(
+                        core_root=core_root,
+                        project_root=project_root,
+                        project_font_by_family=project_font_by_family,
+                        dest_fonts_dir=dest_fonts_dir,
+                        mono_family=mono_family,
+                        families=families,
                     )
-        if mode == "color":
+                )
+        else:
             css_chunks.append(
-                _embed_color_emoji_subset(
+                _embed_mono_emoji_woff2(
                     core_root=core_root,
                     project_root=project_root,
                     project_font_by_family=project_font_by_family,
                     dest_fonts_dir=dest_fonts_dir,
-                    color_family=color_family,
-                    clusters=clusters,
+                    mono_family=mono_family,
+                    families=families,
                 )
             )
+            if mode == "color":
+                css_chunks.append(
+                    _embed_color_emoji_subset(
+                        core_root=core_root,
+                        project_root=project_root,
+                        project_font_by_family=project_font_by_family,
+                        dest_fonts_dir=dest_fonts_dir,
+                        color_family=color_family,
+                        clusters=clusters,
+                    )
+                )
 
     return "\n".join(c for c in css_chunks if c)
+
+
+def _css_family(family: str) -> str:
+    escaped = family.replace("\\", "\\\\").replace("'", "\\'")
+    return f"'{escaped}'"
+
+
+def _embed_mono_emoji_woff2(
+    *,
+    core_root: Path | None,
+    project_root: Path,
+    project_font_by_family: dict[str, dict[str, Any]],
+    dest_fonts_dir: Path,
+    mono_family: str,
+    families: set[str],
+) -> str:
+    if mono_family.lower() in {f.lower() for f in families}:
+        return ""
+    if core_root is not None:
+        return _copy_core_font(core_root, mono_family, dest_fonts_dir)
+    proj = project_font_by_family.get(mono_family.lower())
+    if proj:
+        return _copy_project_font(project_root, proj, dest_fonts_dir, mono_family)
+    return ""
+
+
+def _embed_epub_emoji_outline(
+    *,
+    core_root: Path | None,
+    dest_fonts_dir: Path,
+    family: str,
+    clusters: set[str],
+) -> str:
+    """Subset bundled outline WOFF2s to one TrueType file for the EPUB span."""
+    if core_root is None:
+        return ""
+    src_dir = core_root / "NotoEmoji"
+    if not src_dir.is_dir():
+        alt = core_root / _family_dir_name(family)
+        src_dir = alt if alt.is_dir() else src_dir
+    paths = sorted(src_dir.glob("*.woff2"))
+    if not paths:
+        return ""
+    dir_name = _family_dir_name(family)
+    dest_dir = dest_fonts_dir / dir_name
+    dest_file = dest_dir / "outline.ttf"
+    try:
+        build_emoji_outline_ttf(
+            woff2_paths=paths,
+            text="".join(sorted(clusters)),
+            dest_ttf=dest_file,
+            family=family,
+        )
+    except Exception:
+        return ""
+    quoted = _css_family(family)
+    url = f"../fonts/{dir_name}/outline.ttf"
+    return (
+        "@font-face {\n"
+        f"  font-family: {quoted};\n"
+        "  font-style: normal;\n"
+        "  font-weight: 400;\n"
+        f"  src: url('{url}') format('truetype');\n"
+        "}\n"
+        ".rq-emoji {\n"
+        f"  font-family: {quoted};\n"
+        "  font-style: normal;\n"
+        "  font-weight: normal;\n"
+        "}"
+    )
 
 
 def _embed_color_emoji_subset(

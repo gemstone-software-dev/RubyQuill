@@ -15,7 +15,11 @@ from app.compile.css_export import (
     collect_custom_color_classes,
     custom_color_css,
 )
-from app.compile.emoji_export import collect_emoji_clusters, resolve_emoji_fonts
+from app.compile.emoji_export import (
+    collect_emoji_clusters,
+    resolve_emoji_fonts,
+    wrap_emoji_spans,
+)
 from app.compile.fonts_export import copy_fonts_for_export
 from app.compile.ir import (
     CompileIR,
@@ -442,9 +446,18 @@ def render_epub(
     spine: list[str] = []
     landmarks: list[tuple[str, str, str]] = []  # epub:type, href, label
 
+    # Present only when the TrueType emoji face was embedded. The span names
+    # that face alone so Kindle does not walk the body fallback stack.
+    wrap_family = emoji_mono if ".rq-emoji" in font_css else ""
+
+    def _prepare_xhtml(content: str) -> str:
+        if wrap_family:
+            content = wrap_emoji_spans(content, family=wrap_family)
+        return _xhtml_void_self_close(content)
+
     def add_xhtml(file_id: str, filename: str, content: str, *, linear: bool = True) -> None:
         path = xhtml_dir / filename
-        path.write_text(_xhtml_void_self_close(content), encoding="utf-8")
+        path.write_text(_prepare_xhtml(content), encoding="utf-8")
         href = f"xhtml/{filename}"
         manifest.append((file_id, href, "application/xhtml+xml"))
         if linear:
@@ -605,7 +618,7 @@ def render_epub(
 </body>
 </html>
 """
-    (epub_root / "nav.xhtml").write_text(nav_xhtml, encoding="utf-8")
+    (epub_root / "nav.xhtml").write_text(_prepare_xhtml(nav_xhtml), encoding="utf-8")
     manifest.append(("nav", "nav.xhtml", "application/xhtml+xml"))
     spine.append("nav")
 

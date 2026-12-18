@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -11,7 +12,9 @@ from fastapi.testclient import TestClient
 from app.compile.emoji_export import (
     collect_emoji_clusters,
     resolve_emoji_export_mode,
+    wrap_emoji_spans,
 )
+from app.compile.profiles.epub import render_epub
 from app.compile.fonts_export import resolve_core_fonts_root
 from app.compile.profiles.book import render_html_book_zip
 from app.config import Settings
@@ -45,6 +48,22 @@ def test_collect_emoji_clusters_from_html():
     assert "😀" in found
     assert "🇨🇦" in found
     assert "👨‍👩‍👧‍👦" in found
+
+
+def test_wrap_emoji_spans_names_only_that_face():
+    raw = (
+        "<title>😀 in the title</title>"
+        '<p>Hi 😀 <img src="x" alt="👋"></p>'
+        "<p>Family 👨‍👩‍👧‍👦</p>"
+    )
+    out = wrap_emoji_spans(raw, family="Noto Emoji")
+    assert out.startswith("<title>😀 in the title</title>")
+    assert 'alt="👋"' in out
+    assert out.count('class="rq-emoji"') == 2
+    assert "👨‍👩‍👧‍👦" in out
+    span = out.split('class="rq-emoji"', 1)[1].split(">", 1)[0]
+    assert "font-family: &quot;Noto Emoji&quot;" in span
+    assert "," not in span
 
 
 def test_resolve_emoji_export_auto_html_is_color():
@@ -107,6 +126,56 @@ def test_html_export_subsets_color_emoji(project, settings, monkeypatch) -> None
             next(n for n in names if n.endswith("NotoColorEmoji/subset.woff2"))
         )
         assert subset_info.file_size < master.stat().st_size
+
+
+def _parse_xml(text: str) -> None:
+    payload = text.lstrip("\ufeff")
+    if payload.startswith("<?xml"):
+        payload = payload.split("?>", 1)[1].lstrip()
+    ET.fromstring(payload)
+
+
+def test_epub_emoji_uses_truetype_span(project, settings, monkeypatch) -> None:
+    _patch_settings(settings, monkeypatch)
+    core = resolve_core_fonts_root()
+    assert core is not None
+    assert (core / "NotoEmoji").is_dir()
+
+    slug = project["slug"]
+    tree = load_manuscript_tree(slug)
+    chapter = tree.root.children[0].children[0]  # type: ignore[index]
+    assert isinstance(chapter, FolderNode)
+    scene = chapter.children[0]
+    assert isinstance(scene, SceneNode)
+    atomic_write_text(
+        Path(scene.path),
+        f'<!-- rq:scene id="{scene.id}" title="{scene.title}" meta="{scene.id}.json" -->\n'
+        "<p>Smile 😀 and wave.</p>\n",
+    )
+
+    job_id = uuid7_str()
+    root = Path(ProjectService(settings).get(slug)["path"])
+    (root / "_exports" / job_id).mkdir(parents=True, exist_ok=True)
+    epub_path = render_epub(slug, job_id=job_id, settings=settings)
+    with zipfile.ZipFile(epub_path, "r") as zf:
+        names = zf.namelist()
+        assert any(n.endswith("NotoEmoji/outline.ttf") for n in names)
+        assert not any("NotoEmoji/" in n and n.endswith(".woff2") for n in names)
+        css = zf.read(next(n for n in names if n.endswith("book.css"))).decode("utf-8")
+        assert "format('truetype')" in css
+        assert ".rq-emoji" in css
+        chapter_name = next(n for n in names if "/xhtml/chapter-" in n)
+        body = zf.read(chapter_name).decode("utf-8")
+        documents = [
+            zf.read(n).decode("utf-8")
+            for n in names
+            if n.endswith((".xhtml", ".opf", ".xml"))
+        ]
+    assert 'class="rq-emoji"' in body
+    assert "font-family: &quot;Noto Emoji&quot;" in body
+    assert ">😀</span>" in body
+    for text in documents:
+        _parse_xml(text)
 
 
 def test_html_export_skips_emoji_fonts_when_unused(
