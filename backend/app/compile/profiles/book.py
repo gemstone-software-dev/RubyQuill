@@ -16,6 +16,7 @@ from app.compile.css_export import (
 from app.compile.emoji_export import collect_emoji_clusters, resolve_emoji_fonts
 from app.compile.fonts_export import copy_fonts_for_export
 from app.compile.ir import CompileIR, CompilePage, base_placeholder_values, build_compile_ir
+from app.compile.xrefs import rewrite_xrefs
 from app.compile.placeholders import expand_placeholders, normalize_var_spans_to_tokens
 from app.compile.seed import ensure_export_layout, project_book_templates_dir
 from app.config import Settings, get_settings
@@ -25,6 +26,14 @@ from app.fs.project import ProjectService
 
 
 ProgressCb = Callable[[int, str], None]
+
+
+def _chapter_dom_id(page: CompilePage) -> str:
+    if page.kind == "chapter":
+        return f"rq-chapter-{page.id}"
+    if page.kind == "section":
+        return f"rq-section-{page.id}"
+    return f"rq-page-{page.id}"
 
 
 def _nav_link(href: str | None, label: str, *, rel: str) -> str:
@@ -136,6 +145,9 @@ def render_html_book_zip(
 
     # Refresh TOC/front in base after expansions
     base = base_placeholder_values(ir)
+    base["front_matter"] = rewrite_xrefs(
+        ir.front_matter_html, ir, mode="html", settings=settings
+    )
 
     report(25, "Preparing template pack")
     tpl_dir = project_book_templates_dir(root)
@@ -230,7 +242,10 @@ def render_html_book_zip(
         next_p: CompilePage | None = pages[i + 1] if i + 1 < len(pages) else None
         page_values = {
             **base,
-            "content": page.body_html,
+            "content": rewrite_xrefs(
+                page.body_html, ir, mode="html", settings=settings
+            ),
+            "chapter_dom_id": _chapter_dom_id(page),
             "chapter_title": page.heading_html,
             "chapter_title_class": (
                 "rq-section-title"

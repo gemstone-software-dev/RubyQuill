@@ -161,7 +161,9 @@ def test_combine_rejects_break_between(project: dict, settings: Settings):
         assert "adjacent" in str(exc).lower()
 
 
-def test_combine_undo_via_trash_restore(project: dict, settings: Settings):
+def test_combine_undo_restores_from_lineage(project: dict, settings: Settings):
+    from app.fs import lineage as lineage_fs
+
     slug = project["slug"]
     tree = load_manuscript_tree(slug)
     section = tree.root.children[0]
@@ -195,8 +197,15 @@ def test_combine_undo_via_trash_restore(project: dict, settings: Settings):
         slug, scene_a.id, sc_b["node"]["id"], settings=settings  # type: ignore[union-attr]
     )
     new_id = result["created"][0]["id"]
-    trash_fs.soft_delete_scene(slug, new_id, settings=settings)
-    trash_fs.restore_scene(slug, scene_a.id, settings=settings)  # type: ignore[union-attr]
-    trash_fs.restore_scene(slug, sc_b["node"]["id"], settings=settings)
+    trashed_ids = {item["id"] for item in trash_fs.list_trash(slug, settings=settings)}
+    assert scene_a.id not in trashed_ids  # type: ignore[union-attr]
+    assert sc_b["node"]["id"] not in trashed_ids
+    undone = lineage_fs.undo_lineage(slug, settings=settings)
+    assert undone["focus_id"] == scene_a.id  # type: ignore[union-attr]
     assert find_scene_paths(slug, scene_a.id)  # type: ignore[union-attr]
     assert find_scene_paths(slug, sc_b["node"]["id"])
+    assert find_scene_paths(slug, new_id) is None
+    redone = lineage_fs.redo_lineage(slug, settings=settings)
+    assert redone["focus_id"] == new_id
+    assert find_scene_paths(slug, new_id)
+    assert find_scene_paths(slug, scene_a.id) is None  # type: ignore[union-attr]

@@ -7,7 +7,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import Typography from "@tiptap/extension-typography";
@@ -56,6 +56,10 @@ import { FontColor } from "./extensions/fontColor";
 import { ListStyle } from "./extensions/listStyle";
 import { Figure } from "./extensions/figure";
 import { TemplateVar } from "./extensions/templateVar";
+import { CrossRef } from "./extensions/crossRef";
+import { RqAnchor } from "./extensions/anchorMark";
+import { XrefDialog } from "./XrefDialog";
+import { isValidFootnoteId } from "@/lib/footnotes";
 import { CustomSubstitutions } from "./extensions/customSubstitutions";
 import { AltX } from "./extensions/altX";
 import { FontColorPicker } from "./FontColorPicker";
@@ -98,6 +102,8 @@ export type SceneEditorHandle = {
   getSplitPayload: () => SceneSplitPayload | null;
   /** True when TipTap history can undo. */
   canUndo: () => boolean;
+  /** True when TipTap history can redo. */
+  canRedo: () => boolean;
   /** Clear TipTap undo/redo stacks after a structural op. */
   clearHistory: () => void;
 };
@@ -127,8 +133,25 @@ type Props = {
   onLoreCreated?: () => void;
   /** When set, paint revision compare decorations vs this older body HTML. */
   compareBaseHtml?: string | null;
+  /** Scroll the named anchor into view after the scene loads. */
+  scrollToAnchor?: string | null;
   onCompareChangeCount?: (n: number) => void;
 };
+
+function insertAnchor(editor: Editor | null) {
+  if (!editor) return;
+  const slug = window.prompt("Anchor name (letters, numbers, _ or -)", "");
+  if (slug == null) return;
+  const cleaned = slug.trim();
+  if (!isValidFootnoteId(cleaned)) {
+    window.alert("Use letters, numbers, _ or -.");
+    return;
+  }
+  const ok = editor.chain().focus().insertAnchor(cleaned).run();
+  if (!ok) {
+    window.alert("That anchor name is already used in this project.");
+  }
+}
 
 export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEditor(
   {
@@ -155,10 +178,12 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
     onLoreCreated,
     compareBaseHtml = null,
     onCompareChangeCount,
+    scrollToAnchor = null,
   },
   ref
 ) {
   const applyingExternal = useRef(false);
+  const [xrefOpen, setXrefOpen] = useState(false);
   const initialHtml = migrateLegacyFootnotesHtml(html || "<p></p>");
   const lastHtml = useRef(initialHtml);
   const pendingRecovery = useRef<unknown[]>(recoverySteps);
@@ -223,6 +248,8 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
       ListStyle,
       Figure,
       TemplateVar,
+      CrossRef,
+      RqAnchor,
     ],
     content: initialHtml,
     editable,
@@ -321,6 +348,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
         return { beforeHtml, afterHtml, cutPos };
       },
       canUndo: () => Boolean(editor?.can().undo()),
+      canRedo: () => Boolean(editor?.can().redo()),
       clearHistory: () => {
         // Scene switches remount the editor (fresh history). No-op when staying put.
       },
@@ -332,6 +360,18 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
     if (!editor) return;
     editor.setEditable(editable);
   }, [editor, editable]);
+
+  useEffect(() => {
+    if (!editor || !scrollToAnchor) return;
+    const escaped =
+      typeof CSS !== "undefined" && CSS.escape
+        ? CSS.escape(scrollToAnchor)
+        : scrollToAnchor.replace(/"/g, "");
+    const el = editor.view.dom.querySelector(
+      `[data-rq-anchor="${escaped}"]`
+    );
+    el?.scrollIntoView({ block: "center" });
+  }, [editor, scrollToAnchor, html]);
 
   useEffect(() => {
     if (!editor) return;
@@ -445,6 +485,8 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
       sceneId={sceneId}
       onLoreCreated={onLoreCreated}
       onInsertImage={() => setPickerOpen(true)}
+      onInsertCrossRef={() => setXrefOpen(true)}
+      onInsertAnchor={() => insertAnchor(editor)}
     >
       <div className="flex h-full flex-col bg-paper">
         <style>{styleCss}</style>
@@ -460,6 +502,8 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
             sceneId={sceneId}
             onManageStyles={() => onManageStyles?.()}
             onInsertImage={() => setPickerOpen(true)}
+            onInsertCrossRef={() => setXrefOpen(true)}
+            onInsertAnchor={() => insertAnchor(editor)}
           />
         )}
         <div
@@ -565,6 +609,13 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
           />
         )}
       </div>
+      <XrefDialog
+        open={xrefOpen}
+        onOpenChange={setXrefOpen}
+        onInsert={(attrs) => {
+          editor.chain().focus().insertCrossRef(attrs).run();
+        }}
+      />
     </EditorContextMenu>
   );
 });

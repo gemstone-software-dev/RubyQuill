@@ -118,6 +118,7 @@ Default (content = local):
 │   └── rq-git.json                 # Shared: { git_sha, created_at, machine_name, ... }
 ├── _trash/                         # Soft-deleted scenes and lore cards (never hard-unlink)
 │   └── _folder.json
+├── _lineage/                       # Combine/split id maps + parked scene payloads (not trash)
 ├── _spell/
 │   └── project.dic                 # Hunspell-style custom word list (one word per line)
 ├── manuscript/                     # Section → Chapter → Scene
@@ -173,7 +174,15 @@ Default (content = local):
    </div>
    ```
    Ids are user-assignable slugs matching `[A-Za-z0-9_-]+` (default next integer). Multiple refs may share one id. Deleting the last ref removes its aside (no orphans).
-8. **Annotations (comments):** Not embedded in scene HTML. Each note is
+8. **Cross-references and anchors:** An inline atom stores the target, not the words:
+
+   ```html
+   <a data-rq-xref="chapter|scene|anchor" data-rq-target="…" data-rq-format="number|title|both|label">Chapter 3</a>
+   <span data-rq-anchor="wal" id="rq-wal"></span>
+   ```
+
+   `data-rq-target` is a chapter or scene UUIDv7, or an anchor slug (`[A-Za-z0-9_-]+`, unique in the project). The element text is the last resolved label. Compile rewrites `href` (chapter file, `#rq-scene-{id}`, or `#rq-{slug}`) and numbers chapters from the include set. A scene reference follows `_lineage` (active combine/split → `outputs[0]`, so a split lands on the before-half). An undone record maps outputs back to `inputs[0]`. Named anchors do not follow that chain; they travel inside the scene HTML.
+9. **Annotations (comments):** Not embedded in scene HTML. Each note is
    `<scene_id>.annotations/<uuid7>.json` beside the scene (see §12a). Legacy
    `<mark data-rq-comment="…">` marks are migrated out of HTML on scene load.
 
@@ -211,12 +220,12 @@ Typical fields written alongside the scene HTML (status, POV, setting, notes, su
 
 ### Combine / split scenes
 
-Structural ops (API `POST …/scenes/combine` and `…/scenes/split`) create **new** UUIDv7 scene(s) and soft-delete inputs to trash:
+Structural ops (API `POST …/scenes/combine` and `…/scenes/split`) create **new** UUIDv7 scene(s) and park inputs under `_lineage/` (not trash):
 
 - **Combine** adjacent scenes A then B (same parent `order`, no node between): body is A+B concatenated (no break); title = A’s; sidecar merged (A wins `status`/`pov`/`setting` when set; `notes`/`summary` concatenated); B footnote ids renamed on clash; annotations remapped with an offset.
 - **Split** at caret: before → B (A’s title), after → C (`"{title} (cont)"`); sidecar duplicated; footnotes follow refs (aside duplicated if both sides still reference); spanning annotations duplicated with clipped anchors.
 
-Session UI keeps a one-level structural undo (trash created + restore trashed).
+Each op writes `_lineage/<op_id>.json` (`op`, `parent_relpath`, `order_index`, `inputs`, `outputs`, `cut_pos`, `undone`, `stale`) and one payload per parked scene (`<op_id>/<scene_id>.json`: html, sidecar, annotations). Outputs stay live. Undo snapshots the live outputs into that folder, restores inputs at `order_index`, and sets `undone`. Redo requires those restored inputs to still match the snapshot hash; an edit or a deleted output marks the record `stale`. Ctrl+Z / Ctrl+Shift+Z run after TipTap history is empty. Empty Trash does not remove `_lineage/`.
 
 ---
 

@@ -75,6 +75,8 @@ type Props = {
   styles: CustomStyles | undefined;
   onManageStyles: () => void;
   onInsertImage: () => void;
+  onInsertCrossRef?: () => void;
+  onInsertAnchor?: () => void;
   fileActions?: ProjectTabActions;
   projectSlug?: string;
   sceneId?: string;
@@ -143,6 +145,8 @@ export function EditorToolbar({
   styles,
   onManageStyles,
   onInsertImage,
+  onInsertCrossRef,
+  onInsertAnchor,
   fileActions,
   projectSlug,
   sceneId,
@@ -651,6 +655,24 @@ export function EditorToolbar({
               }}
             >
               Note
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs"
+              disabled={disabled}
+              onClick={() => onInsertCrossRef?.()}
+            >
+              Cross-ref
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs"
+              disabled={disabled}
+              onClick={() => onInsertAnchor?.()}
+            >
+              Anchor
             </Button>
             <Button
               size="sm"

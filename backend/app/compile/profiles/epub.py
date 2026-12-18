@@ -25,6 +25,7 @@ from app.compile.ir import (
     build_compile_ir,
 )
 from app.compile.placeholders import expand_placeholders, normalize_var_spans_to_tokens
+from app.compile.xrefs import rewrite_xrefs
 from app.compile.seed import ensure_export_layout, project_epub_templates_dir
 from app.config import Settings, get_settings
 from app.fs.fonts import manuscript_font_family_stack
@@ -100,6 +101,14 @@ def _epigraph_html(quote: str | None, attribution: str | None) -> str:
         )
     parts.append("</blockquote>")
     return "\n".join(parts)
+
+
+def _chapter_dom_id(page: CompilePage) -> str:
+    if page.kind == "chapter":
+        return f"rq-chapter-{page.id}"
+    if page.kind == "section":
+        return f"rq-section-{page.id}"
+    return f"rq-page-{page.id}"
 
 
 def _header_image_html(zip_rel: str | None) -> str:
@@ -483,7 +492,10 @@ def render_epub(
         fname = page.filename.replace(".html", ".xhtml")
         page_values = {
             **values,
-            "content": _rewrite_images_for_xhtml(page.body_html),
+            "content": _rewrite_images_for_xhtml(
+                rewrite_xrefs(page.body_html, ir, mode="epub", settings=settings)
+            ),
+            "chapter_dom_id": _chapter_dom_id(page),
             "chapter_title": page.heading_html,
             "chapter_title_class": "rq-chapter-title",
             "chapter_header_image": "",
@@ -507,7 +519,10 @@ def render_epub(
         # Update toc hrefs to .xhtml
         page_values = {
             **values,
-            "content": _rewrite_images_for_xhtml(page.body_html),
+            "content": _rewrite_images_for_xhtml(
+                rewrite_xrefs(page.body_html, ir, mode="epub", settings=settings)
+            ),
+            "chapter_dom_id": _chapter_dom_id(page),
             "chapter_title": page.heading_html,
             "chapter_title_class": (
                 "rq-section-title"

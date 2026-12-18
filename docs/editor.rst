@@ -38,9 +38,29 @@ The fixed toolbar uses tabs:
   alignment. Cell merge/split is not available yet.
 
 **Insert**
-  Scene break (minor), footnote, comment, image, and heading shortcuts.
-  Major breaks live in the binder (see :ref:`help_binder`), not as
-  in-scene inserts.
+  Scene break (minor), footnote, cross-reference, anchor, comment, image,
+  and heading shortcuts. Major breaks live in the binder
+  (see :ref:`help_binder`), not as in-scene inserts.
+
+.. _help_cross_references:
+
+Cross-references
+----------------
+
+**Insert → Cross-ref** (or right-click **Insert Cross-reference**) cites a
+chapter, scene, or named anchor. The pill shows the current label
+(“Chapter 3”, the scene title, or the anchor name) and stays tied to that
+target if you rename or reorder. Click the pill to jump there.
+
+A reference to a scene that was later split follows the first new scene
+(the text before the caret). Combine points both old scenes at the new one.
+Undo of that structure points the citation back the other way.
+
+**Insert → Anchor** drops a named marker at the caret. The name is unique in
+the project and uses letters, numbers, ``_``, or ``-``. Anchors in the open
+scene are listed in the inspector. Compile turns citations into links;
+a missing target keeps its last label and is reported with the compile
+warnings.
 
 .. _help_restore_points:
 

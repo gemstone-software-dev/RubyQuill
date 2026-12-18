@@ -16,6 +16,8 @@ type Props = {
   sceneId?: string;
   onLoreCreated?: () => void;
   onInsertImage?: () => void;
+  onInsertCrossRef?: () => void;
+  onInsertAnchor?: () => void;
   children: ReactNode;
 };
 
@@ -62,6 +64,8 @@ export function EditorContextMenu({
   sceneId,
   onLoreCreated,
   onInsertImage,
+  onInsertCrossRef,
+  onInsertAnchor,
   children,
 }: Props) {
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -226,6 +230,8 @@ export function EditorContextMenu({
           {item("Insert Footnote", () => {
             editor.chain().focus().insertFootnote().run();
           })}
+          {item("Insert Cross-reference", () => onInsertCrossRef?.())}
+          {item("Insert Anchor", () => onInsertAnchor?.())}
           {item(
             "Mark as Comment",
             () => {

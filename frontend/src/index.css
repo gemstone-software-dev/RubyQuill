@@ -173,6 +173,33 @@ body {
   vertical-align: super;
 }
 
+.prose-editor .rq-xref {
+  display: inline;
+  padding: 0 0.15em;
+  border-radius: 0.2rem;
+  background: color-mix(in srgb, var(--rq-page-fg) 8%, transparent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.prose-editor .rq-xref-broken {
+  text-decoration: underline wavy;
+  color: #b42318;
+}
+
+.prose-editor .rq-anchor {
+  display: inline-block;
+  margin: 0 0.1em;
+  padding: 0 0.3em;
+  border-radius: 0.25rem;
+  border: 1px dashed color-mix(in srgb, var(--rq-page-fg) 35%, transparent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75em;
+  line-height: 1.4;
+  user-select: none;
+}
+
 .prose-editor .rq-template-var {
   display: inline-block;
   margin: 0 0.1em;

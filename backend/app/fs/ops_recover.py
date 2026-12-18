@@ -117,6 +117,7 @@ def _recover_combine_scenes(
         scene_a_id,
         scene_b_id,
         new_id=new_id,
+        lineage_id=args.get("lineage_id"),
         settings=settings,
         _ops=False,
     )
@@ -128,7 +129,6 @@ def _recover_split_scene(
     """Split recovery cannot replay HTML from ops args; confirm if already done."""
     from app.fs.tree import find_scene_paths
 
-    del settings
     new_b_id = args.get("new_b_id")
     new_c_id = args.get("new_c_id")
     scene_id = args.get("scene_id")
@@ -137,8 +137,24 @@ def _recover_split_scene(
         and new_c_id
         and find_scene_paths(project_slug, new_b_id)
         and find_scene_paths(project_slug, new_c_id)
+        and scene_id
         and not find_scene_paths(project_slug, scene_id)
     ):
+        lineage_id = args.get("lineage_id")
+        if lineage_id:
+            from app.fs.scene_operations import _finish_lineage
+
+            _finish_lineage(
+                project_slug,
+                op="split",
+                parent_relpath="",
+                order_index=0,
+                input_ids=[str(scene_id)],
+                output_ids=[str(new_b_id), str(new_c_id)],
+                cut_pos=args.get("cut_pos") if isinstance(args.get("cut_pos"), int) else None,
+                lineage_id=str(lineage_id),
+                settings=settings,
+            )
         return
     raise ValueError("Incomplete split_scene cannot be recovered without HTML halves")
 

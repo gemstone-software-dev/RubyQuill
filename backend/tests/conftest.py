@@ -81,6 +81,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
         "app.fs.tree",
         "app.fs.lore",
         "app.fs.ops_wal",
+        "app.fs.lineage",
         "app.fs.ops_recover",
         "app.fs.restore_points",
         "app.fs.epub_matter",

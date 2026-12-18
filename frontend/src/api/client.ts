@@ -575,6 +575,43 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  lineageUndoState: (slug: string) =>
+    request<{
+      can_undo: boolean;
+      can_redo: boolean;
+      records: {
+        id: string;
+        op: "combine" | "split";
+        inputs: string[];
+        outputs: string[];
+        undone: boolean;
+        stale: boolean;
+      }[];
+    }>(`/api/projects/${encodeSlug(slug)}/scenes/lineage/undo-state`),
+
+  lineageUndo: (slug: string) =>
+    request<{
+      focus_id: string | null;
+      restored: string[];
+      removed: string[];
+    }>(`/api/projects/${encodeSlug(slug)}/scenes/lineage/undo`, {
+      method: "POST",
+    }),
+
+  lineageRedo: (slug: string) =>
+    request<{
+      focus_id: string | null;
+      restored: string[];
+      removed: string[];
+    }>(`/api/projects/${encodeSlug(slug)}/scenes/lineage/redo`, {
+      method: "POST",
+    }),
+
+  listAnchors: (slug: string) =>
+    request<{
+      anchors: { slug: string; scene_id: string; scene_title: string }[];
+    }>(`/api/projects/${encodeSlug(slug)}/scenes/xrefs/anchors`),
+
   splitScene: (
     slug: string,
     body: {

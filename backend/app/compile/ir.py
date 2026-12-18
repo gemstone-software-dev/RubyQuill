@@ -112,6 +112,10 @@ class CompileIR:
     major_break_ornament_zip: str = _STOCK_MAJOR_ORNAMENT_ZIP
     warnings: list[str] = field(default_factory=list)
     glossary_values: dict[str, str] = field(default_factory=dict)
+    # Cross-reference targets among included pages. Scene ids are live ids.
+    xref_chapters: dict[str, dict[str, str]] = field(default_factory=dict)
+    xref_scenes: dict[str, dict[str, str]] = field(default_factory=dict)
+    xref_anchors: dict[str, str] = field(default_factory=dict)
 
 
 def slugify(text: str, fallback: str = "page") -> str:
@@ -203,28 +207,50 @@ def join_scene_bodies(bodies: list[str]) -> str:
     return f"\n{_SCENE_BOUNDARY_BREAK}\n".join(bodies)
 
 
-def join_chapter_segments(segments: list[tuple[str, str | None]]) -> str:
+def _anchor_slugs(html_text: str) -> list[str]:
+    from app.compile.xrefs import find_anchor_slugs
+
+    return find_anchor_slugs(html_text)
+
+
+def scene_boundary_html(scene_id: str) -> str:
+    """Invisible compile target for a scene cross-reference."""
+    return (
+        f'<span id="rq-scene-{scene_id}" data-rq-scene="{scene_id}"></span>'
+    )
+
+
+def join_chapter_segments(
+    segments: list[tuple[str, str | None] | tuple[str, str | None, str | None]],
+) -> str:
     """Join ordered chapter segments.
 
-    Each segment is ``(\"scene\", html)`` or ``(\"break\", None)``. Consecutive
-    scenes get a minor break; a binder break between scenes emits a major break
-    instead (no extra minor).
+    Each segment is ``(\"scene\", html)`` or ``(\"scene\", html, scene_id)``
+    or ``(\"break\", None)``. Consecutive scenes get a minor break; a binder
+    break between scenes emits a major break instead (no extra minor).
+    A scene id prefixes an invisible ``rq-scene-`` anchor.
     """
     parts: list[str] = []
     pending_major = False
     have_content = False
-    for kind, html in segments:
+    for seg in segments:
+        kind = seg[0]
+        html_part = seg[1] if len(seg) > 1 else None
+        scene_id = seg[2] if len(seg) > 2 else None
         if kind == "break":
             if have_content:
                 pending_major = True
             continue
-        if not html:
+        if not html_part:
             continue
         if have_content:
             parts.append(
                 _MAJOR_BOUNDARY_BREAK if pending_major else _SCENE_BOUNDARY_BREAK
             )
-        parts.append(html)
+        chunk = html_part
+        if scene_id:
+            chunk = f"{scene_boundary_html(scene_id)}\n{html_part}"
+        parts.append(chunk)
         have_content = True
         pending_major = False
     return "\n".join(parts) if parts else ""
@@ -507,8 +533,17 @@ def build_compile_ir(
         body = rewrite_footnote_markers(body, marker_style)
         if not body:
             continue
+        for slug_anchor in _anchor_slugs(body):
+            ir.xref_anchors.setdefault(slug_anchor, child.id)
+        body = f"{scene_boundary_html(child.id)}\n{body}"
         front_parts.append(body)
         slug, filename = unique_filename("front", child.title or child.id, child.id)
+        ir.xref_scenes[child.id] = {
+            "filename": filename,
+            "title": child.title or "Front Matter",
+            "fragment": f"rq-scene-{child.id}",
+            "placement": "front",
+        }
         ir.front_pages.append(
             CompilePage(
                 kind="front",
@@ -629,10 +664,10 @@ def build_compile_ir(
                 toc_label = display
 
             selected_ids = {s.id for s in selected_scenes}
-            segments: list[tuple[str, str | None]] = []
+            segments: list[tuple[str, str | None, str | None]] = []
             for child in chapter.children:
                 if isinstance(child, BreakNode):
-                    segments.append(("break", None))
+                    segments.append(("break", None, None))
                     continue
                 if not isinstance(child, SceneNode) or child.id not in selected_ids:
                     continue
@@ -641,7 +676,9 @@ def build_compile_ir(
                     body, image_map=image_map, used_names=used_images
                 )
                 if body:
-                    segments.append(("scene", body))
+                    for slug_anchor in _anchor_slugs(body):
+                        ir.xref_anchors.setdefault(slug_anchor, child.id)
+                    segments.append(("scene", body, child.id))
 
             body_html = rewrite_footnote_markers(
                 join_chapter_segments(segments), marker_style
@@ -650,6 +687,28 @@ def build_compile_ir(
             slug, filename = unique_filename(
                 f"chapter-{chapter_index:02d}", slug_src, chapter.id
             )
+            raw_title = (chapter.title or "").strip() or f"Chapter {chapter_index}"
+            both_label, _both_num, _both_has = chapter_display_title(
+                chapter.title, chapter_index, "both"
+            )
+            title_label, _title_num, title_real = chapter_display_title(
+                chapter.title, chapter_index, "title"
+            )
+            ir.xref_chapters[chapter.id] = {
+                "filename": filename,
+                "fragment": f"rq-chapter-{chapter.id}",
+                "label_number": f"Chapter {chapter_index}",
+                "label_title": raw_title if title_real else title_label,
+                "label_both": both_label,
+                "placement": "chapter",
+            }
+            for scene in selected_scenes:
+                ir.xref_scenes[scene.id] = {
+                    "filename": filename,
+                    "title": scene.title or "Scene",
+                    "fragment": f"rq-scene-{scene.id}",
+                    "placement": "chapter",
+                }
 
             header_zip = _map_asset_image(
                 _folder_meta_str(chapter.meta, "header_image"),
@@ -696,7 +755,17 @@ def build_compile_ir(
         body = _read_scene_body(Path(child.path))
         body = _rewrite_images(body, image_map=image_map, used_names=used_images)
         body = rewrite_footnote_markers(body, marker_style)
+        if body:
+            for slug_anchor in _anchor_slugs(body):
+                ir.xref_anchors.setdefault(slug_anchor, child.id)
+            body = f"{scene_boundary_html(child.id)}\n{body}"
         slug, filename = unique_filename("back", child.title or child.id, child.id)
+        ir.xref_scenes[child.id] = {
+            "filename": filename,
+            "title": child.title or "Back Matter",
+            "fragment": f"rq-scene-{child.id}",
+            "placement": "back",
+        }
         page = CompilePage(
             kind="back",
             id=child.id,
@@ -747,6 +816,9 @@ def build_compile_ir(
     for page in ir.pages:
         if page.header_image_zip and page.header_image_zip not in cleaned_map.values():
             page.header_image_zip = None
+    from app.compile.xrefs import collect_xref_warnings
+
+    ir.warnings.extend(collect_xref_warnings(ir, settings=settings))
     return ir
 
 

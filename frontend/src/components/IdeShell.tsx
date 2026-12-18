@@ -78,6 +78,14 @@ import {
   type TextMetrics,
 } from "@/lib/metrics";
 import { saveBackupBlob } from "@/lib/downloadBackup";
+import {
+  anchorsInHtml,
+  getXrefIndex,
+  indexFromTrees,
+  setXrefIndex,
+  type AnchorTarget,
+  type LineageRecord,
+} from "@/lib/xrefs";
 import { getTabId, patchAppSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import type { ProjectTabActions } from "@/components/Editor/EditorToolbar";
@@ -402,10 +410,9 @@ export function IdeShell({
   const [loreRelated, setLoreRelated] = useState<LoreContextHit[]>([]);
   const [assetImages, setAssetImages] = useState<AssetImage[]>([]);
   const sceneEditorRef = useRef<SceneEditorHandle | null>(null);
-  const structuralUndoRef = useRef<{
-    createdIds: string[];
-    trashedIds: string[];
-  } | null>(null);
+  const [lineageRecords, setLineageRecords] = useState<LineageRecord[]>([]);
+  const [serverAnchors, setServerAnchors] = useState<AnchorTarget[]>([]);
+  const [scrollToAnchor, setScrollToAnchor] = useState<string | null>(null);
   const [selectedLoreId, setSelectedLoreId] = useState<string | null>(null);
   const [customStyles, setCustomStyles] = useState<CustomStyles | undefined>();
   const [projectFonts, setProjectFonts] = useState<ProjectFont[]>([]);
@@ -722,7 +729,36 @@ export function IdeShell({
       binder.back_matter ?? emptyMatter("back_matter", "Back Matter")
     );
     setTrashItems(trash.items);
+    try {
+      const [lineage, anchors] = await Promise.all([
+        api.lineageUndoState(projectSlug),
+        api.listAnchors(projectSlug),
+      ]);
+      setLineageRecords(
+        lineage.records.map((record) => ({
+          id: record.id,
+          op: record.op,
+          inputs: record.inputs,
+          outputs: record.outputs,
+          undone: record.undone,
+          stale: record.stale,
+        }))
+      );
+      setServerAnchors(
+        anchors.anchors.map((anchor) => ({
+          slug: anchor.slug,
+          sceneId: anchor.scene_id,
+          sceneTitle: anchor.scene_title,
+        }))
+      );
+    } catch (e) {
+      console.error(e);
+    }
   }, [projectSlug]);
+
+  useEffect(() => {
+    void refreshBinder();
+  }, [refreshBinder]);
 
   const refreshImages = useCallback(async () => {
     const res = await api.listImages(projectSlug);
@@ -1181,41 +1217,110 @@ export function IdeShell({
     [projectSlug, readOnly, refreshBinder, refreshLore, selectedLoreId]
   );
 
-  const pushStructuralUndo = useCallback(
-    (createdIds: string[], trashedIds: string[]) => {
-      structuralUndoRef.current = { createdIds, trashedIds };
-      sceneEditorRef.current?.clearHistory();
-    },
-    []
-  );
-
   const undoStructural = useCallback(async () => {
     if (readOnly) return false;
-    const entry = structuralUndoRef.current;
-    if (!entry) return false;
-    structuralUndoRef.current = null;
-    for (const id of entry.createdIds) {
-      try {
-        await api.deleteTreeNode(projectSlug, { kind: "scene", id });
-      } catch (e) {
-        console.error(e);
+    try {
+      const state = await api.lineageUndoState(projectSlug);
+      if (!state.can_undo) return false;
+      const result = await api.lineageUndo(projectSlug);
+      await refreshBinder();
+      if (result.focus_id) {
+        setFolderFocus(null);
+        setSceneId(result.focus_id);
       }
+      return true;
+    } catch (e) {
+      console.error(e);
+      return false;
     }
-    for (const id of entry.trashedIds) {
-      try {
-        await api.restoreTrashItem(projectSlug, id);
-      } catch (e) {
-        console.error(e);
-      }
-    }
-    await refreshBinder();
-    const trash = await api.listTrash(projectSlug);
-    setTrashItems(trash.items);
-    if (entry.trashedIds[0]) {
-      setSceneId(entry.trashedIds[0]);
-    }
-    return true;
   }, [projectSlug, readOnly, refreshBinder]);
+
+  const redoStructural = useCallback(async () => {
+    if (readOnly) return false;
+    try {
+      const state = await api.lineageUndoState(projectSlug);
+      if (!state.can_redo) return false;
+      const result = await api.lineageRedo(projectSlug);
+      await refreshBinder();
+      if (result.focus_id) {
+        setFolderFocus(null);
+        setSceneId(result.focus_id);
+      }
+      return true;
+    } catch (e) {
+      console.error(e);
+      return false;
+    }
+  }, [projectSlug, readOnly, refreshBinder]);
+
+  useEffect(() => {
+    const local = sceneId
+      ? anchorsInHtml(
+          html,
+          sceneId,
+          scene?.meta?.title || scene?.title || "Scene"
+        )
+      : [];
+    const merged = [
+      ...serverAnchors.filter((anchor) => anchor.sceneId !== sceneId),
+      ...local,
+    ];
+    setXrefIndex(
+      indexFromTrees(tree, frontMatter, backMatter, lineageRecords, merged)
+    );
+  }, [
+    tree,
+    frontMatter,
+    backMatter,
+    lineageRecords,
+    serverAnchors,
+    html,
+    sceneId,
+    scene?.meta?.title,
+    scene?.title,
+  ]);
+
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        kind?: string;
+        chapterId?: string;
+        sceneId?: string;
+        anchorSlug?: string;
+        broken?: boolean;
+      }>).detail;
+      if (!detail || detail.broken) return;
+      if (detail.kind === "chapter" && detail.chapterId) {
+        const chapter = getXrefIndex().chapters.find(
+          (item) => item.id === detail.chapterId
+        );
+        if (!chapter) return;
+        void selectFolder({
+          kind: "chapter",
+          id: chapter.id,
+          folderRelpath: chapter.folderRelpath,
+          title: chapter.title,
+          meta: chapter.meta,
+        });
+        return;
+      }
+      if (!detail.sceneId) return;
+      if (
+        detail.anchorSlug &&
+        detail.sceneId === sceneIdRef.current
+      ) {
+        const escaped = CSS.escape(detail.anchorSlug);
+        document
+          .querySelector(`[data-rq-anchor="${escaped}"]`)
+          ?.scrollIntoView({ block: "center" });
+        return;
+      }
+      setScrollToAnchor(detail.anchorSlug ?? null);
+      void selectScene(detail.sceneId);
+    };
+    window.addEventListener("rq-xref-open", onOpen);
+    return () => window.removeEventListener("rq-xref-open", onOpen);
+  }, [selectFolder, selectScene]);
 
   const onCombineScenes = useCallback(
     async (sceneAId: string, sceneBId: string) => {
@@ -1231,20 +1336,14 @@ export function IdeShell({
           scene_a_id: sceneAId,
           scene_b_id: sceneBId,
         });
-        pushStructuralUndo(
-          result.created.map((c) => c.id),
-          result.trashed
-        );
         await refreshBinder();
-        const trash = await api.listTrash(projectSlug);
-        setTrashItems(trash.items);
         const first = result.created[0]?.id;
         if (first) setSceneId(first);
       } catch (e) {
         window.alert(e instanceof Error ? e.message : String(e));
       }
     },
-    [readOnly, checkpoint, projectSlug, pushStructuralUndo, refreshBinder]
+    [readOnly, checkpoint, projectSlug, refreshBinder]
   );
 
   const onSplitScene = useCallback(
@@ -1269,45 +1368,43 @@ export function IdeShell({
           after_html: payload.afterHtml,
           cut_pos: payload.cutPos,
         });
-        pushStructuralUndo(
-          result.created.map((c) => c.id),
-          result.trashed
-        );
         await refreshBinder();
-        const trash = await api.listTrash(projectSlug);
-        setTrashItems(trash.items);
         const first = result.created[0]?.id;
         if (first) setSceneId(first);
       } catch (e) {
         window.alert(e instanceof Error ? e.message : String(e));
       }
     },
-    [readOnly, checkpoint, projectSlug, pushStructuralUndo, refreshBinder]
+    [readOnly, checkpoint, projectSlug, refreshBinder]
   );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || e.shiftKey) {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") {
         return;
       }
+      const redo = e.shiftKey;
       const target = e.target as HTMLElement | null;
-      if (
+      const inField =
         target &&
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
-          target.isContentEditable)
-      ) {
-        // Let TipTap / inputs handle when focused in editable content
-        if (sceneEditorRef.current?.canUndo()) return;
+          target.isContentEditable);
+      if (redo) {
+        if (inField && sceneEditorRef.current?.canRedo()) return;
+        if (sceneEditorRef.current?.canRedo()) return;
+        e.preventDefault();
+        void redoStructural();
+        return;
       }
+      if (inField && sceneEditorRef.current?.canUndo()) return;
       if (sceneEditorRef.current?.canUndo()) return;
-      if (!structuralUndoRef.current) return;
       e.preventDefault();
       void undoStructural();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [undoStructural]);
+  }, [undoStructural, redoStructural]);
 
   const onSelectTrashScene = useCallback(
     async (item: TrashItem) => {
@@ -2303,6 +2400,7 @@ export function IdeShell({
                 onLoreCreated={() => {
                   void refreshLore().then(() => refreshRelated());
                 }}
+                scrollToAnchor={scrollToAnchor}
               />
             )}
             </div>
@@ -2385,6 +2483,17 @@ export function IdeShell({
             onDeleteLore={onDeleteLore}
             onRestoreLore={onRestoreLore}
             onRefreshRelated={() => void refreshRelated()}
+            anchors={
+              sceneId
+                ? anchorsInHtml(html, sceneId, scene?.title || "Scene")
+                : []
+            }
+            onJumpAnchor={(slug) => {
+              const escaped = CSS.escape(slug);
+              document
+                .querySelector(`[data-rq-anchor="${escaped}"]`)
+                ?.scrollIntoView({ block: "center" });
+            }}
           />
         </Panel>
       </PanelGroup>

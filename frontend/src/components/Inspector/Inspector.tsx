@@ -59,6 +59,8 @@ type Props = {
   onDeleteLore: (cardId: string) => Promise<void>;
   onRestoreLore: (cardId: string) => Promise<void>;
   onRefreshRelated: () => void;
+  anchors?: { slug: string }[];
+  onJumpAnchor?: (slug: string) => void;
 };
 
 function metaStr(meta: Record<string, unknown>, key: string): string {
@@ -90,6 +92,8 @@ export function Inspector({
   onDeleteLore,
   onRestoreLore,
   onRefreshRelated,
+  anchors = [],
+  onJumpAnchor,
 }: Props) {
   const folderKind = folderFocus?.kind ?? null;
   const primaryTab = folderKind ?? "scene";
@@ -448,6 +452,28 @@ export function Inspector({
                       }
                     />
                   </label>
+                  <div className="space-y-1">
+                    <span className="text-xs font-medium text-ink-500">
+                      Anchors
+                    </span>
+                    {anchors.length === 0 ? (
+                      <p className="text-xs text-ink-400">None in this scene.</p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {anchors.map((anchor) => (
+                          <li key={anchor.slug}>
+                            <button
+                              type="button"
+                              className="text-left text-sm text-ink-800 underline decoration-ink-300 underline-offset-2 hover:text-ink-950"
+                              onClick={() => onJumpAnchor?.(anchor.slug)}
+                            >
+                              {anchor.slug}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 </>
               ) : (
                 <label className="block space-y-1">

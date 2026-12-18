@@ -9,6 +9,8 @@ from pydantic import BaseModel, Field
 
 from app.auth import get_current_user
 from app.fs.paths import normalize_api_slug
+from app.fs import lineage as lineage_fs
+from app.fs.lineage import LineageStale
 from app.fs.scene_operations import combine_scenes, split_scene
 from app.fs.scenes import SceneService
 
@@ -83,6 +85,46 @@ def split_scene_at_caret(slug: str, body: SplitBody) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/lineage/undo-state")
+def lineage_undo_state(slug: str) -> dict[str, Any]:
+    project_slug = _slug_param(slug)
+    return lineage_fs.undo_state(project_slug)
+
+
+@router.post("/lineage/undo")
+def lineage_undo(slug: str) -> dict[str, Any]:
+    project_slug = _slug_param(slug)
+    try:
+        return lineage_fs.undo_lineage(project_slug)
+    except LineageStale as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/lineage/redo")
+def lineage_redo(slug: str) -> dict[str, Any]:
+    project_slug = _slug_param(slug)
+    try:
+        return lineage_fs.redo_lineage(project_slug)
+    except LineageStale as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/xrefs/anchors")
+def list_xref_anchors(slug: str) -> dict[str, Any]:
+    from app.compile.xrefs import list_project_anchors
+
+    project_slug = _slug_param(slug)
+    return {"anchors": list_project_anchors(project_slug)}
 
 
 @router.get("/{scene_id}")

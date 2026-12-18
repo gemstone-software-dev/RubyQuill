@@ -1,4 +1,4 @@
-"""Combine / split scenes (new UUIDv7 results; inputs soft-deleted to trash)."""
+"""Combine / split scenes (new UUIDv7 results; inputs parked in lineage)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from app.auth import get_current_user
 from app.config import Settings, get_settings
 from app.fs import annotations as ann_fs
 from app.fs import footnotes as fn_fs
-from app.fs import trash as trash_fs
+from app.fs import lineage as lineage_fs
 from app.fs.atomic import atomic_write_text
 from app.fs.ops_wal import run_ops_tx
 from app.fs.paths import resolve_project
@@ -142,13 +142,15 @@ def combine_scenes(
     scene_b_id: str,
     *,
     new_id: str | None = None,
+    lineage_id: str | None = None,
     settings: Settings | None = None,
     _ops: bool = True,
 ) -> dict[str, Any]:
-    """Combine adjacent scenes A then B into a new scene; trash A and B."""
+    """Combine adjacent scenes A then B into a new scene; park A and B."""
     settings = settings or get_settings()
     user_id = get_current_user()["id"]
     allocated = new_id or uuid7_str()
+    allocated_lineage = lineage_id or uuid7_str()
 
     def _work() -> dict[str, Any]:
         return _combine_scenes_body(
@@ -156,6 +158,7 @@ def combine_scenes(
             scene_a_id,
             scene_b_id,
             new_id=allocated,
+            lineage_id=allocated_lineage,
             user_id=user_id,
             settings=settings,
         )
@@ -169,11 +172,41 @@ def combine_scenes(
             "scene_a_id": scene_a_id,
             "scene_b_id": scene_b_id,
             "new_id": allocated,
+            "lineage_id": allocated_lineage,
         },
         _work,
         user_id=user_id,
         settings=settings,
     )
+
+
+def _finish_lineage(
+    project_slug: str,
+    *,
+    op: str,
+    parent_relpath: str,
+    order_index: int,
+    input_ids: list[str],
+    output_ids: list[str],
+    cut_pos: int | None,
+    lineage_id: str,
+    settings: Settings,
+) -> None:
+    """Park inputs when their bytes are still available. Legacy trash has none."""
+    try:
+        lineage_fs.record_operation(
+            project_slug,
+            op=op,
+            parent_relpath=parent_relpath,
+            order_index=order_index,
+            input_ids=input_ids,
+            output_ids=output_ids,
+            cut_pos=cut_pos,
+            op_id=lineage_id,
+            settings=settings,
+        )
+    except FileNotFoundError:
+        return
 
 
 def _combine_scenes_body(
@@ -182,6 +215,7 @@ def _combine_scenes_body(
     scene_b_id: str,
     *,
     new_id: str,
+    lineage_id: str,
     user_id: str,
     settings: Settings,
 ) -> dict[str, Any]:
@@ -194,18 +228,49 @@ def _combine_scenes_body(
         # Idempotent: already combined?
         from app.fs.tree import find_scene_paths
 
-        if find_scene_paths(project_slug, new_id):
-            parent = loc_a["parent_relpath"] if loc_a else (
-                loc_b["parent_relpath"] if loc_b else ""
-            )
-            order = (
-                _parent_order(project_slug, parent, settings=settings) if parent else []
+        if find_scene_paths(project_slug, new_id) and not loc_a and not loc_b:
+            parent = ""
+            _finish_lineage(
+                project_slug,
+                op="combine",
+                parent_relpath=parent,
+                order_index=0,
+                input_ids=[scene_a_id, scene_b_id],
+                output_ids=[new_id],
+                cut_pos=None,
+                lineage_id=lineage_id,
+                settings=settings,
             )
             return {
                 "created": [{"id": new_id, "title": "Combined"}],
                 "trashed": [scene_a_id, scene_b_id],
+                "parked": [scene_a_id, scene_b_id],
+                "lineage_id": lineage_id,
                 "parent_relpath": parent,
-                "parent_order": order,
+                "parent_order": [],
+            }
+        if find_scene_paths(project_slug, new_id):
+            parent = loc_a["parent_relpath"] if loc_a else loc_b["parent_relpath"]  # type: ignore[index]
+            order = _parent_order(project_slug, parent, settings=settings)
+            first = scene_a_id if loc_a else scene_b_id
+            _finish_lineage(
+                project_slug,
+                op="combine",
+                parent_relpath=parent,
+                order_index=order.index(first) if first in order else 0,
+                input_ids=[scene_a_id, scene_b_id],
+                output_ids=[new_id],
+                cut_pos=None,
+                lineage_id=lineage_id,
+                settings=settings,
+            )
+            return {
+                "created": [{"id": new_id, "title": "Combined"}],
+                "trashed": [scene_a_id, scene_b_id],
+                "parked": [scene_a_id, scene_b_id],
+                "lineage_id": lineage_id,
+                "parent_relpath": parent,
+                "parent_order": _parent_order(project_slug, parent, settings=settings),
             }
         raise FileNotFoundError("One or both scenes not found")
 
@@ -261,17 +326,27 @@ def _combine_scenes_body(
         settings=settings,
     )
 
-    trash_fs.soft_delete_scene(
-        project_slug, scene_a_id, settings=settings, _ops=False
+    order_before = _parent_order(project_slug, parent_relpath, settings=settings)
+    order_index = (
+        order_before.index(scene_a_id) if scene_a_id in order_before else 0
     )
-    trash_fs.soft_delete_scene(
-        project_slug, scene_b_id, settings=settings, _ops=False
+    lineage_fs.record_operation(
+        project_slug,
+        op="combine",
+        parent_relpath=parent_relpath,
+        order_index=order_index,
+        input_ids=[scene_a_id, scene_b_id],
+        output_ids=[new_id],
+        op_id=lineage_id,
+        settings=settings,
     )
 
     parent_order = _parent_order(project_slug, parent_relpath, settings=settings)
     return {
         "created": [{"id": new_id, "title": title}],
         "trashed": [scene_a_id, scene_b_id],
+        "parked": [scene_a_id, scene_b_id],
+        "lineage_id": lineage_id,
         "parent_relpath": parent_relpath,
         "parent_order": parent_order,
         "node": created.get("node"),
@@ -287,14 +362,16 @@ def split_scene(
     cut_pos: int,
     new_b_id: str | None = None,
     new_c_id: str | None = None,
+    lineage_id: str | None = None,
     settings: Settings | None = None,
     _ops: bool = True,
 ) -> dict[str, Any]:
-    """Split scene at caret into B (before) + C (after); trash original."""
+    """Split scene at caret into B (before) + C (after); park the original."""
     settings = settings or get_settings()
     user_id = get_current_user()["id"]
     id_b = new_b_id or uuid7_str()
     id_c = new_c_id or uuid7_str()
+    allocated_lineage = lineage_id or uuid7_str()
 
     def _work() -> dict[str, Any]:
         return _split_scene_body(
@@ -305,6 +382,7 @@ def split_scene(
             cut_pos=cut_pos,
             new_b_id=id_b,
             new_c_id=id_c,
+            lineage_id=allocated_lineage,
             user_id=user_id,
             settings=settings,
         )
@@ -319,6 +397,7 @@ def split_scene(
             "new_b_id": id_b,
             "new_c_id": id_c,
             "cut_pos": cut_pos,
+            "lineage_id": allocated_lineage,
         },
         _work,
         user_id=user_id,
@@ -335,6 +414,7 @@ def _split_scene_body(
     cut_pos: int,
     new_b_id: str,
     new_c_id: str,
+    lineage_id: str,
     user_id: str,
     settings: Settings,
 ) -> dict[str, Any]:
@@ -352,12 +432,25 @@ def _split_scene_body(
         if find_scene_paths(project_slug, new_b_id) and find_scene_paths(
             project_slug, new_c_id
         ):
+            _finish_lineage(
+                project_slug,
+                op="split",
+                parent_relpath="",
+                order_index=0,
+                input_ids=[scene_id],
+                output_ids=[new_b_id, new_c_id],
+                cut_pos=cut_pos,
+                lineage_id=lineage_id,
+                settings=settings,
+            )
             return {
                 "created": [
                     {"id": new_b_id, "title": ""},
                     {"id": new_c_id, "title": ""},
                 ],
                 "trashed": [scene_id],
+                "parked": [scene_id],
+                "lineage_id": lineage_id,
                 "parent_relpath": "",
                 "parent_order": [],
             }
@@ -470,8 +563,18 @@ def _split_scene_body(
             _write(new_b_id, a_from, cut_pos)
             _write(new_c_id, 0, max(a_to - cut_pos, 1))
 
-    trash_fs.soft_delete_scene(
-        project_slug, scene_id, settings=settings, _ops=False
+    order_before = _parent_order(project_slug, parent_relpath, settings=settings)
+    order_index = order_before.index(scene_id) if scene_id in order_before else 0
+    lineage_fs.record_operation(
+        project_slug,
+        op="split",
+        parent_relpath=parent_relpath,
+        order_index=order_index,
+        input_ids=[scene_id],
+        output_ids=[new_b_id, new_c_id],
+        cut_pos=cut_pos,
+        op_id=lineage_id,
+        settings=settings,
     )
 
     parent_order = _parent_order(project_slug, parent_relpath, settings=settings)
@@ -481,6 +584,8 @@ def _split_scene_body(
             {"id": new_c_id, "title": title_c},
         ],
         "trashed": [scene_id],
+        "parked": [scene_id],
+        "lineage_id": lineage_id,
         "parent_relpath": parent_relpath,
         "parent_order": parent_order,
     }

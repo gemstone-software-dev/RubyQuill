@@ -440,3 +440,54 @@ def test_compile_job_api(cinder_crown_project, settings, monkeypatch):
     assert dl.status_code == 200
     assert dl.headers["content-type"].startswith("application/zip")
     assert dl.content[:2] == b"PK"
+
+
+def test_compile_xrefs_hrefs_and_missing_warning(project: dict, settings: Settings):
+    from app.compile.xrefs import rewrite_xrefs
+    from app.fs.paths import resolve_project
+    from app.fs.scenes import SceneService
+
+    slug = project["slug"]
+    tree = load_manuscript_tree(slug)
+    section = tree.root.children[0]
+    chapter = section.children[0]  # type: ignore[union-attr]
+    scene = chapter.children[0]  # type: ignore[union-attr]
+    chapter_dir = (
+        resolve_project(slug, settings)
+        / "manuscript"
+        / section.id  # type: ignore[union-attr]
+        / chapter.id  # type: ignore[union-attr]
+    )
+    update_folder_meta(chapter_dir, title="Smoke on the Ridge")
+    body = (
+        f'<p>See <a data-rq-xref="chapter" data-rq-target="{chapter.id}" '  # type: ignore[union-attr]
+        f'data-rq-format="both">old</a> '
+        f'<a data-rq-xref="scene" data-rq-target="{scene.id}" '  # type: ignore[union-attr]
+        f'data-rq-format="title">scene</a> '
+        f'<a data-rq-xref="anchor" data-rq-target="wal" data-rq-format="label">wal</a> '
+        f'<a data-rq-xref="scene" data-rq-target="missing-scene" '
+        f'data-rq-format="title">gone</a> '
+        f'<span data-rq-anchor="wal" id="rq-wal"></span></p>'
+    )
+    SceneService(settings).checkpoint(
+        "local_admin",
+        slug,
+        scene.id,  # type: ignore[union-attr]
+        body_html=body,
+        title=scene.title,  # type: ignore[union-attr]
+    )
+    ir = build_compile_ir(slug, settings=settings)
+    chapter_page = next(page for page in ir.pages if page.kind == "chapter")
+    assert f'id="rq-scene-{scene.id}"' in chapter_page.body_html  # type: ignore[union-attr]
+    rewritten = rewrite_xrefs(chapter_page.body_html, ir, mode="html", settings=settings)
+    assert f'{chapter_page.filename}#rq-chapter-{chapter.id}' in rewritten  # type: ignore[union-attr]
+    assert f'#rq-scene-{scene.id}' in rewritten  # type: ignore[union-attr]
+    assert "#rq-wal" in rewritten
+    assert "Chapter 1: Smoke on the Ridge" in rewritten
+    assert "rq-xref-broken" in rewritten
+    assert "gone" in rewritten
+    assert any("missing-scene" in warning for warning in ir.warnings)
+    epub_rewritten = rewrite_xrefs(
+        chapter_page.body_html, ir, mode="epub", settings=settings
+    )
+    assert chapter_page.filename.replace(".html", ".xhtml") in epub_rewritten

@@ -63,7 +63,7 @@ WAL line formats: [`SPEC.md`](./SPEC.md#10-wal). Restore Points: [`SPEC.md`](./S
 - Fixed toolbar (tabs: **Project | Home | Lists | Table | Insert**) plus TipTap **BubbleMenu** on non-empty selection.
 - **Project** (icon ribbon): New / Open / Close (flush+release), Save (checkpoint+git), Backup (`.zip` + `RubyQuill-backup;v1` comment + recovery kit), Cloud backup now (visible when editing; disabled until offsite backups enabled), Restore (overwrite or restore-as; legacy `.rquill` ok), Compile, Rename, Delete.
 - **Project settings** (binder gear or Home paintbrush → Styles): Thunderbird-style sidebar dialog — General, Export, Styles, Fonts, Footnotes (`lore_bfs` deferred).
-- Home: style pickers + paintbrush (opens Styles settings), inline marks, align/indent/blockquote. Insert: Scene Break (minor), Footnote, Comment, Image, heading shortcuts. Major breaks are binder leaves (quill icon); ornament from Export settings (`major_break_ornament` or stock triple-quill SVG). Binder can **combine** adjacent scenes or **split** the open scene at the caret (new UUIDs; inputs trashed; session structural undo).
+- Home: style pickers + paintbrush (opens Styles settings), inline marks, align/indent/blockquote. Insert: Scene Break (minor), Footnote, Comment, Image, heading shortcuts. Major breaks are binder leaves (quill icon); ornament from Export settings (`major_break_ornament` or stock triple-quill SVG). Binder can **combine** adjacent scenes or **split** the open scene at the caret (new UUIDs; inputs parked in `_lineage/`, not trash). Ctrl+Z / Ctrl+Shift+Z undo and redo that stack after TipTap history is empty.
 
 ### Named styles & fonts
 
@@ -82,7 +82,7 @@ WAL line formats: [`SPEC.md`](./SPEC.md#10-wal). Restore Points: [`SPEC.md`](./S
 
 ### Custom nodes & marks
 
-Typography (smart quotes, em-dashes, ellipses); scene markers; footnotes (inline `data-rq-fn-ref` + scene-end `data-rq-footnotes` asides with rich text; marker style `ordinal|symbol|id`); annotations/comments stored as `<scene_id>.annotations/*.json` beside each scene (editor decorations; never inlined into scene HTML; compile ignores them); underline; text align; template pills (`span data-rq-var`, displayed as `<$…>`); context menu with spellcheck, Add to Dictionary, Create Lore Card, insert helpers.
+Typography (smart quotes, em-dashes, ellipses); scene markers; footnotes (inline `data-rq-fn-ref` + scene-end `data-rq-footnotes` asides with rich text; marker style `ordinal|symbol|id`); cross-references (`a data-rq-xref` to a chapter, scene, or named anchor) and in-scene anchors (`span data-rq-anchor`); annotations/comments stored as `<scene_id>.annotations/*.json` beside each scene (editor decorations; never inlined into scene HTML; compile ignores them); underline; text align; template pills (`span data-rq-var`, displayed as `<$…>`); context menu with spellcheck, Add to Dictionary, Create Lore Card, insert helpers.
 
 ### Live metrics
 
@@ -109,7 +109,7 @@ Single-pass counter (strip tags/comments/annotations, unescape entities, em-dash
 ### HTML book zip + EPUB (shipped)
 
 1. Job API (`POST /api/projects/{slug}/compile`) builds a profile-agnostic **page IR** off the event loop (thread); status under `_exports/jobs/`. Optional `include_ids` (binder selection) and per-job `overrides` for export fields.
-2. Walk manuscript sections → chapters → children; concatenate scenes per chapter (no scene titles by default); insert minor breaks between adjacent scenes and major ornaments for binder `break` nodes.
+2. Walk manuscript sections → chapters → children; concatenate scenes per chapter (no scene titles by default); insert minor breaks between adjacent scenes and major ornaments for binder `break` nodes. Each included scene gets an invisible `rq-scene-{id}` anchor. Cross-references resolve through `_lineage` (a split scene points at the first new scene) and become fragment links; a missing target keeps its label and adds a compile warning. Chapter headings carry `id="rq-chapter-{id}"`.
 3. Strip any legacy comment marks; expand closed `<$…>` / `data-rq-var` placeholders; inject glossaries. Scene-adjacent `.annotations/` files are never part of scene HTML.
 4. **HTML book profile:** generated `index.html` from editable `export/templates/book/` — title, author, content note, **inlined binder front_matter**, TOC, copyright/imprint; one HTML file per chapter; **back_matter scenes as pages after chapters**.
 5. **EPUB 3 profile (hand-rolled, no EbookLib):** editable `export/templates/epub/` with paper-book `front_matter/` pages (cover, title, copyright/colophon, dedication, content note — vertically + horizontally centered where appropriate); `nav.xhtml` + OPF spine; mono emoji fonts; color CSS only when `export_font_colors`.
