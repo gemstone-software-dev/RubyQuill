@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { RefreshCw } from "lucide-react";
+import { Icon } from "@/components/ui/Icon";
 import { api } from "@/api/client";
 import type { AppConfig } from "@/api/types";
 import { CloudBackupSettingsDialog } from "@/components/CloudBackupSettingsDialog";
@@ -146,7 +146,7 @@ export function AppConfigDialog({
                         disabled={regenerating}
                         onClick={() => void regenerateInstanceId()}
                       >
-                        <RefreshCw className="h-4 w-4" />
+                        <Icon name="refresh" className="h-4 w-4" />
                       </Button>
                     </div>
                   </div>

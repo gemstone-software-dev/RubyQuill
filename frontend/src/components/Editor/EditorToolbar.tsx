@@ -1,40 +1,8 @@
 import { useState } from "react";
 import { useEditorState, type Editor } from "@tiptap/react";
-import {
-  AlignCenter,
-  AlignJustify,
-  AlignLeft,
-  AlignRight,
-  Bold,
-  CloudUpload,
-  Download,
-  FileArchive,
-  FilePlus,
-  FolderOpen,
-  Heading1,
-  Heading2,
-  Heading3,
-  ImageIcon,
-  Indent,
-  Italic,
-  List,
-  ListOrdered,
-  Outdent,
-  Paintbrush,
-  Pencil,
-  Quote,
-  RemoveFormatting,
-  Save,
-  Strikethrough,
-  Table as TableIcon,
-  Trash2,
-  Underline as UnderlineIcon,
-  Upload,
-  History,
-  X,
-} from "lucide-react";
 import type { CustomStyles } from "@/api/types";
 import { Button } from "@/components/ui/button";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { normalizeFontColor } from "@/lib/fontColors";
 import { cn } from "@/lib/utils";
 import { FontColorPicker } from "./FontColorPicker";
@@ -96,13 +64,15 @@ function ToolBtn({
   active,
   disabled,
   onClick,
-  children,
+  onMouseDown,
+  icon,
 }: {
   title: string;
   active?: boolean;
   disabled?: boolean;
   onClick: () => void;
-  children: React.ReactNode;
+  onMouseDown?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  icon: IconName;
 }) {
   return (
     <Button
@@ -110,11 +80,13 @@ function ToolBtn({
       size="icon"
       variant="ghost"
       title={title}
+      aria-label={title}
       disabled={disabled}
       className={cn("h-7 w-7", active && "bg-ink-100 text-ink-900")}
+      onMouseDown={onMouseDown}
       onClick={onClick}
     >
-      {children}
+      <Icon name={icon} className="h-3.5 w-3.5" />
     </Button>
   );
 }
@@ -169,6 +141,8 @@ export function EditorToolbar({
       ordered: ed?.isActive("orderedList"),
       quote: ed?.isActive("blockquote"),
       table: ed?.isActive("table"),
+      canMergeCells: Boolean(ed?.can().mergeCells()),
+      canSplitCell: Boolean(ed?.can().splitCell()),
       align: ["left", "center", "right", "justify"].find((a) =>
         ed?.isActive({ textAlign: a })
       ),
@@ -210,40 +184,35 @@ export function EditorToolbar({
           <>
             <ToolBtn
               title="New"
+              icon="note_add"
               disabled={fileActions.disabled}
               onClick={fileActions.onNew}
-            >
-              <FilePlus className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Open…"
+              icon="folder_open"
               disabled={fileActions.disabled}
               onClick={fileActions.onOpen}
-            >
-              <FolderOpen className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Close"
+              icon="close"
               disabled={fileActions.disabled}
               onClick={fileActions.onClose}
-            >
-              <X className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <Sep />
             <ToolBtn
               title="Save"
+              icon="save"
               disabled={fileActions.disabled || !editable}
               onClick={fileActions.onSave}
-            >
-              <Save className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Backup…"
+              icon="download"
               disabled={fileActions.disabled}
               onClick={fileActions.onBackup}
-            >
-              <Download className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             {fileActions.onCloudBackup && (
               <ToolBtn
                 title={
@@ -251,56 +220,50 @@ export function EditorToolbar({
                     ? "Cloud backup now"
                     : "Enable offsite backups in App Config"
                 }
+                icon="cloud_upload"
                 disabled={
                   fileActions.disabled ||
                   !editable ||
                   !fileActions.cloudBackupEnabled
                 }
                 onClick={fileActions.onCloudBackup}
-              >
-                <CloudUpload className="h-3.5 w-3.5" />
-              </ToolBtn>
+              />
             )}
             <ToolBtn
               title="Restore…"
+              icon="upload"
               disabled={fileActions.disabled}
               onClick={fileActions.onRestore}
-            >
-              <Upload className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             {fileActions.onCompile && (
               <ToolBtn
                 title="Compile…"
+                icon="book_3"
                 disabled={fileActions.disabled}
                 onClick={fileActions.onCompile}
-              >
-                <FileArchive className="h-3.5 w-3.5" />
-              </ToolBtn>
+              />
             )}
             {fileActions.onRevisionCompare && (
               <ToolBtn
                 title="Revision Compare…"
+                icon="compare_arrows"
                 disabled={fileActions.disabled || !editable}
                 onClick={fileActions.onRevisionCompare}
-              >
-                <History className="h-3.5 w-3.5" />
-              </ToolBtn>
+              />
             )}
             <Sep />
             <ToolBtn
               title="Rename…"
+              icon="edit"
               disabled={fileActions.disabled}
               onClick={fileActions.onRename}
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Delete…"
+              icon="delete"
               disabled={fileActions.disabled}
               onClick={fileActions.onDelete}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
           </>
         )}
         {tab === "home" && (
@@ -345,44 +308,39 @@ export function EditorToolbar({
             </select>
             <ToolBtn
               title="Manage styles…"
+              icon="custom_typography"
               disabled={disabled}
               onClick={onManageStyles}
-            >
-              <Paintbrush className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <Sep />
             <ToolBtn
               title="Bold"
+              icon="format_bold"
               disabled={disabled}
               active={editor.isActive("bold")}
               onClick={() => editor.chain().focus().toggleBold().run()}
-            >
-              <Bold className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Italic"
+              icon="format_italic"
               disabled={disabled}
               active={editor.isActive("italic")}
               onClick={() => editor.chain().focus().toggleItalic().run()}
-            >
-              <Italic className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Underline"
+              icon="format_underlined"
               disabled={disabled}
               active={editor.isActive("underline")}
               onClick={() => editor.chain().focus().toggleUnderline().run()}
-            >
-              <UnderlineIcon className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Strike"
+              icon="format_strikethrough"
               disabled={disabled}
               active={editor.isActive("strike")}
               onClick={() => editor.chain().focus().toggleStrike().run()}
-            >
-              <Strikethrough className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <FontColorPicker
               disabled={disabled}
               value={editorUi?.fontColor ?? null}
@@ -393,6 +351,7 @@ export function EditorToolbar({
             />
             <ToolBtn
               title="Clear formatting"
+              icon="format_clear"
               disabled={disabled}
               onClick={() =>
                 editor
@@ -403,73 +362,64 @@ export function EditorToolbar({
                   .clearNodes()
                   .run()
               }
-            >
-              <RemoveFormatting className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <Sep />
             <ToolBtn
               title="Align left"
+              icon="format_align_left"
               disabled={disabled}
               active={editor.isActive({ textAlign: "left" })}
               onClick={() => editor.chain().focus().setTextAlign("left").run()}
-            >
-              <AlignLeft className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Align center"
+              icon="format_align_center"
               disabled={disabled}
               active={editor.isActive({ textAlign: "center" })}
               onClick={() =>
                 editor.chain().focus().setTextAlign("center").run()
               }
-            >
-              <AlignCenter className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Align right"
+              icon="format_align_right"
               disabled={disabled}
               active={editor.isActive({ textAlign: "right" })}
               onClick={() => editor.chain().focus().setTextAlign("right").run()}
-            >
-              <AlignRight className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Justify"
+              icon="format_align_justify"
               disabled={disabled}
               active={editor.isActive({ textAlign: "justify" })}
               onClick={() =>
                 editor.chain().focus().setTextAlign("justify").run()
               }
-            >
-              <AlignJustify className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Indent"
+              icon="format_indent_increase"
               disabled={disabled}
               onClick={() =>
                 editor.chain().focus().sinkListItem("listItem").run() ||
                 editor.commands.focus()
               }
-            >
-              <Indent className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Outdent"
+              icon="format_indent_decrease"
               disabled={disabled}
               onClick={() =>
                 editor.chain().focus().liftListItem("listItem").run()
               }
-            >
-              <Outdent className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Block quote"
+              icon="format_quote"
               disabled={disabled}
               active={editor.isActive("blockquote")}
               onClick={() => editor.chain().focus().toggleBlockquote().run()}
-            >
-              <Quote className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
           </>
         )}
 
@@ -477,20 +427,18 @@ export function EditorToolbar({
           <>
             <ToolBtn
               title="Bullet list"
+              icon="format_list_bulleted"
               disabled={disabled}
               active={editor.isActive("bulletList")}
               onClick={() => editor.chain().focus().toggleBulletList().run()}
-            >
-              <List className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Ordered list"
+              icon="format_list_numbered"
               disabled={disabled}
               active={editor.isActive("orderedList")}
               onClick={() => editor.chain().focus().toggleOrderedList().run()}
-            >
-              <ListOrdered className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <select
               className="h-7 max-w-[7.5rem] rounded border border-ink-200 bg-paper px-1 text-xs"
               disabled={disabled}
@@ -520,22 +468,20 @@ export function EditorToolbar({
             </select>
             <ToolBtn
               title="Increase nest"
+              icon="format_indent_increase"
               disabled={disabled}
               onClick={() =>
                 editor.chain().focus().sinkListItem("listItem").run()
               }
-            >
-              <Indent className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Decrease nest"
+              icon="format_indent_decrease"
               disabled={disabled}
               onClick={() =>
                 editor.chain().focus().liftListItem("listItem").run()
               }
-            >
-              <Outdent className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <Button
               size="sm"
               variant="ghost"
@@ -559,6 +505,7 @@ export function EditorToolbar({
           <>
             <ToolBtn
               title="Insert table"
+              icon="table"
               disabled={disabled}
               onClick={() =>
                 editor
@@ -567,63 +514,67 @@ export function EditorToolbar({
                   .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
                   .run()
               }
-            >
-              <TableIcon className="h-3.5 w-3.5" />
-            </ToolBtn>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-1.5 text-[11px]"
+            />
+            <ToolBtn
+              title="Add row above"
+              icon="add_row_above"
+              disabled={disabled || !inTable}
+              onClick={() => editor.chain().focus().addRowBefore().run()}
+            />
+            <ToolBtn
+              title="Add row below"
+              icon="add_row_below"
               disabled={disabled || !inTable}
               onClick={() => editor.chain().focus().addRowAfter().run()}
-            >
-              +Row
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-1.5 text-[11px]"
+            />
+            <ToolBtn
+              title="Delete row"
+              icon="remove"
               disabled={disabled || !inTable}
               onClick={() => editor.chain().focus().deleteRow().run()}
-            >
-              −Row
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-1.5 text-[11px]"
+            />
+            <ToolBtn
+              title="Add column left"
+              icon="add_column_left"
+              disabled={disabled || !inTable}
+              onClick={() => editor.chain().focus().addColumnBefore().run()}
+            />
+            <ToolBtn
+              title="Add column right"
+              icon="add_column_right"
               disabled={disabled || !inTable}
               onClick={() => editor.chain().focus().addColumnAfter().run()}
-            >
-              +Col
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-1.5 text-[11px]"
+            />
+            <ToolBtn
+              title="Delete column"
+              icon="remove"
               disabled={disabled || !inTable}
               onClick={() => editor.chain().focus().deleteColumn().run()}
-            >
-              −Col
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-1.5 text-[11px]"
+            />
+            <ToolBtn
+              title="Merge cells"
+              icon="cell_merge"
+              disabled={disabled || !inTable || !editorUi?.canMergeCells}
+              onClick={() => editor.chain().focus().mergeCells().run()}
+            />
+            <ToolBtn
+              title="Split cell"
+              icon="call_split"
+              disabled={disabled || !inTable || !editorUi?.canSplitCell}
+              onClick={() => editor.chain().focus().splitCell().run()}
+            />
+            <ToolBtn
+              title="Header row"
+              icon="scrollable_header"
               disabled={disabled || !inTable}
               onClick={() => editor.chain().focus().toggleHeaderRow().run()}
-            >
-              Header
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-1.5 text-[11px]"
+            />
+            <ToolBtn
+              title="Delete table"
+              icon="delete"
               disabled={disabled || !inTable}
               onClick={() => editor.chain().focus().deleteTable().run()}
-            >
-              Del table
-            </Button>
+            />
           </>
         )}
 
@@ -631,55 +582,40 @@ export function EditorToolbar({
           <>
             <ToolBtn
               title="Insert image"
+              icon="image"
               disabled={disabled}
               onClick={onInsertImage}
-            >
-              <ImageIcon className="h-3.5 w-3.5" />
-            </ToolBtn>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-2 text-xs"
+            />
+            <ToolBtn
+              title="Insert scene break"
+              icon="split_scene_2"
               disabled={disabled}
               onClick={() => onInsertSceneBreak?.()}
-            >
-              Break
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-2 text-xs"
+            />
+            <ToolBtn
+              title="Insert footnote"
+              icon="footprint"
               disabled={disabled}
               onClick={() => {
                 editor.chain().focus().insertFootnote().run();
               }}
-            >
-              Note
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-2 text-xs"
+            />
+            <ToolBtn
+              title="Insert cross-reference"
+              icon="add_link"
               disabled={disabled}
               onClick={() => onInsertCrossRef?.()}
-            >
-              Cross-ref
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-2 text-xs"
+            />
+            <ToolBtn
+              title="Insert anchor"
+              icon="anchor"
               disabled={disabled}
               onClick={() => onInsertAnchor?.()}
-            >
-              Anchor
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 px-2 text-xs"
-              disabled={disabled}
+            />
+            <ToolBtn
               title="Mark selected text as a comment (hover the highlight to read it)"
+              icon="add_comment"
+              disabled={disabled}
               onMouseDown={(e) => {
                 // Keep editor selection when clicking the toolbar control.
                 e.preventDefault();
@@ -704,9 +640,7 @@ export function EditorToolbar({
                   note.trim() || "note"
                 ).catch((e: Error) => window.alert(e.message));
               }}
-            >
-              Comment
-            </Button>
+            />
             <select
               className="h-7 max-w-[9rem] rounded border border-ink-200 bg-paper px-1 text-xs"
               disabled={disabled}
@@ -730,34 +664,31 @@ export function EditorToolbar({
             <Sep />
             <ToolBtn
               title="Heading 1"
+              icon="format_h1"
               disabled={disabled}
               active={editor.isActive("heading", { level: 1 })}
               onClick={() =>
                 editor.chain().focus().setParagraphStyle("heading_1").run()
               }
-            >
-              <Heading1 className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Heading 2"
+              icon="format_h2"
               disabled={disabled}
               active={editor.isActive("heading", { level: 2 })}
               onClick={() =>
                 editor.chain().focus().setParagraphStyle("heading_2").run()
               }
-            >
-              <Heading2 className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
             <ToolBtn
               title="Heading 3"
+              icon="format_h3"
               disabled={disabled}
               active={editor.isActive("heading", { level: 3 })}
               onClick={() =>
                 editor.chain().focus().setParagraphStyle("heading_3").run()
               }
-            >
-              <Heading3 className="h-3.5 w-3.5" />
-            </ToolBtn>
+            />
           </>
         )}
       </div>

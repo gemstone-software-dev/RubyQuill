@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { Baseline } from "lucide-react";
+import { Icon } from "@/components/ui/Icon";
 import {
   NAMED_FONT_COLORS,
   NAMED_FONT_COLOR_LABELS,
@@ -50,7 +50,7 @@ export function FontColorPicker({
           )}
         >
           <span className="relative flex flex-col items-center leading-none">
-            <Baseline className="h-3.5 w-3.5" />
+            <Icon name="format_color_text" className="h-3.5 w-3.5" />
             <span
               className="mt-0.5 h-0.5 w-3.5 rounded-sm"
               style={fontColorSwatchStyle(normalized)}

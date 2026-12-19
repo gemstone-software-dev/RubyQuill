@@ -57,8 +57,7 @@ that embed Spylls’ data.
 ## Frontend (npm) — direct dependencies
 
 All direct `dependencies` / `devDependencies` in `frontend/package.json` are
-**MIT**, **Apache-2.0** (`class-variance-authority`, `typescript`), or **ISC**
-(`lucide-react`).
+**MIT** or **Apache-2.0** (`class-variance-authority`, `typescript`).
 
 Transitive license mix in `frontend/package-lock.json` at audit time (approx.):
 
@@ -85,6 +84,13 @@ compatible with MPL-2.0.
 EPUB packages are hand-rolled (stdlib `zipfile`). Do **not** add **EbookLib**
 (AGPL-3.0+). CI downloads **EPUBCheck** (BSD-3-Clause, w3c/epubcheck) as a
 validation JAR only — not shipped in the app runtime image.
+
+## Bundled UI icons
+
+Toolbar, binder, and chrome icons under `frontend/src/icons/` are SVG
+derivatives of **Material Symbols Outlined** (Google), licensed under
+**Apache-2.0**. See `frontend/src/icons/NOTICE`. The source variable font is
+not shipped with the app.
 
 ## First-party assets
 

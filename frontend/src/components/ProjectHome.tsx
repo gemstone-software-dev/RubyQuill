@@ -10,7 +10,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { openHelp } from "@/lib/help";
 import { saveBackupBlob } from "@/lib/downloadBackup";
 import { getTabId, patchAppSession } from "@/lib/session";
-import { Info } from "lucide-react";
+import { Icon } from "@/components/ui/Icon";
 
 type Props = {
   onOpened: (args: {
@@ -293,7 +293,7 @@ export function ProjectHome({ onOpened }: Props) {
           aria-label="About RubyQuill"
           onClick={() => setAboutOpen(true)}
         >
-          <Info className="h-4 w-4" />
+          <Icon name="info" className="h-4 w-4" />
         </Button>
         <HelpButton topic="getting_started" title="Help (F1)" />
       </div>

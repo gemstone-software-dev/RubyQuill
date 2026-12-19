@@ -1,4 +1,4 @@
-import { CircleHelp } from "lucide-react";
+import { Icon } from "@/components/ui/Icon";
 import { openHelp, type HelpTopic } from "@/lib/help";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -27,7 +27,7 @@ export function HelpButton({
       className={cn(size === "sm" && "gap-1 px-2", className)}
       onClick={() => openHelp(topic)}
     >
-      <CircleHelp className="h-4 w-4" />
+      <Icon name="help" className="h-4 w-4" />
       {size === "sm" ? <span className="text-xs">Help</span> : null}
     </Button>
   );

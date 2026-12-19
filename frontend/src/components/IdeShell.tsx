@@ -12,7 +12,7 @@ import {
   PanelResizeHandle,
   type ImperativePanelHandle,
 } from "react-resizable-panels";
-import { Info, PanelRightClose, PanelRightOpen, Save, X } from "lucide-react";
+import { Icon } from "@/components/ui/Icon";
 import { AboutDialog } from "@/components/AboutDialog";
 import { HelpButton } from "@/components/HelpButton";
 import {
@@ -2434,7 +2434,7 @@ export function IdeShell({
               )
             }
           >
-            <Save className="h-3.5 w-3.5" />
+            <Icon name="save" className="h-3.5 w-3.5" />
             Save
           </Button>
           <Button
@@ -2452,7 +2452,7 @@ export function IdeShell({
             aria-label="About RubyQuill"
             onClick={() => setAboutOpen(true)}
           >
-            <Info className="h-4 w-4" />
+            <Icon name="info" className="h-4 w-4" />
           </Button>
           <HelpButton topic="getting_started" title="Help (F1)" />
           <Button
@@ -2462,9 +2462,9 @@ export function IdeShell({
             onClick={toggleInspector}
           >
             {inspectorCollapsed ? (
-              <PanelRightOpen className="h-4 w-4" />
+              <Icon name="right_panel_open" className="h-4 w-4" />
             ) : (
-              <PanelRightClose className="h-4 w-4" />
+              <Icon name="right_panel_close" className="h-4 w-4" />
             )}
           </Button>
         </div>
@@ -2500,7 +2500,7 @@ export function IdeShell({
             title="Dismiss"
             onClick={() => setCloudBackupBanner(null)}
           >
-            <X className="h-4 w-4" />
+            <Icon name="close" className="h-4 w-4" />
           </Button>
         </div>
       )}

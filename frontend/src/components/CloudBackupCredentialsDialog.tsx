@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Eye, EyeOff } from "lucide-react";
+import { Icon } from "@/components/ui/Icon";
 import { api } from "@/api/client";
 import { Button } from "@/components/ui/button";
 
@@ -91,9 +91,9 @@ export function CloudBackupCredentialsDialog({
                   onClick={() => setShowSecret((v) => !v)}
                 >
                   {showSecret ? (
-                    <EyeOff className="h-4 w-4" />
+                    <Icon name="visibility_off" className="h-4 w-4" />
                   ) : (
-                    <Eye className="h-4 w-4" />
+                    <Icon name="visibility" className="h-4 w-4" />
                   )}
                 </Button>
               </div>
