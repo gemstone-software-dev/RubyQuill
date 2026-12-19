@@ -204,6 +204,13 @@ body.rq-epub-centered {
   display: block;
 }
 
+img.rq-emoji {
+  display: inline;
+  height: 1em;
+  width: 1em;
+  vertical-align: text-bottom;
+}
+
 .rq-figure [data-rq-caption] {
   margin-top: 0.4rem;
   font-size: 0.9rem;

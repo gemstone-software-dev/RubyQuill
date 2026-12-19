@@ -70,7 +70,7 @@ WAL line formats: [`SPEC.md`](./SPEC.md#10-wal). Restore Points: [`SPEC.md`](./S
 - Paragraph/character styles in `custom_styles` (SPEC). Milestone 4 consumes `export` maps — no second style model. Compile chrome (section/chapter title, subtitle, epigraph) are hidden builtins edited in Styles only; their `css_class` overrides template header CSS.
 - **Ad-hoc font color** is not a second style model: spans use `theme_<name>` / `custom_color_<6hex>` classes only. The editor remaps named tokens via `--rq-fg-*`; compile uses the light/print hex table in SPEC.
 - **Core fonts (bundled WOFF2, 9):** Source Serif 4, Libre Baskerville, EB Garamond, Crimson Pro, Source Sans 3, IBM Plex Sans, Open Sans, Source Code Pro, IBM Plex Mono. Default Normal: **Source Serif 4**. No OS/system fonts in the style picker.
-- **Emoji fonts (fallback only, not style faces):** Mono **Noto Emoji** + color **Noto Color Emoji** (COLRv1 WOFF2). Project settings choose mono/color families and `emoji_export` (`auto`|`color`|`mono`). Editor stacks always append the color emoji face (plus system color names and mono). HTML embed subsets COLRv1 to used emoji clusters; mono is the B&W/print fallback. EPUB color-as-images (blackrenderer) is parked in TODO.
+- **Emoji fonts (fallback only, not style faces):** Mono **Noto Emoji** + color **Noto Color Emoji** (COLRv1 WOFF2). Project settings choose mono/color families and `emoji_export` (`auto`|`color`|`mono`). Editor stacks always append the color emoji face (plus system color names and mono). HTML embed subsets COLRv1 to used emoji clusters; mono is the B&W/print fallback. EPUB paints each used cluster to a 1em SVG with blackrenderer and keeps the cluster as the image alt text.
 - **Project fonts:** Google Fonts → WOFF2 under `assets/fonts/` + `project_fonts` entries. Style picker = core ∪ project-added. App chrome uses bundled Plex Sans + Source Serif (no CDN).
 
 ### Lists, tables, images
@@ -112,14 +112,14 @@ Single-pass counter (strip tags/comments/annotations, unescape entities, em-dash
 2. Walk manuscript sections → chapters → children; concatenate scenes per chapter (no scene titles by default); insert minor breaks between adjacent scenes and major ornaments for binder `break` nodes. Each included scene gets an invisible `rq-scene-{id}` anchor. Cross-references resolve through `_lineage` (a split scene points at the first new scene) and become fragment links; a missing target keeps its label and adds a compile warning. Chapter headings carry `id="rq-chapter-{id}"`.
 3. Strip any legacy comment marks; expand closed `<$…>` / `data-rq-var` placeholders; inject glossaries. Scene-adjacent `.annotations/` files are never part of scene HTML.
 4. **HTML book profile:** generated `index.html` from editable `export/templates/book/` — title, author, content note, **inlined binder front_matter**, TOC, copyright/imprint; one HTML file per chapter; **back_matter scenes as pages after chapters**.
-5. **EPUB 3 profile (hand-rolled, no EbookLib):** editable `export/templates/epub/` with paper-book `front_matter/` pages (cover, title, copyright/colophon, dedication, content note — vertically + horizontally centered where appropriate); `nav.xhtml` + OPF spine; mono emoji fonts; color CSS only when `export_font_colors`.
+5. **EPUB 3 profile (hand-rolled, no EbookLib):** editable `export/templates/epub/` with paper-book `front_matter/` pages (cover, title, copyright/colophon, dedication, content note — vertically + horizontally centered where appropriate); `nav.xhtml` + OPF spine; emoji as 1em SVGs; color CSS only when `export_font_colors`.
 6. Package assets into HTML site zip and/or `.epub` (both → wrapper zip). EPUBCheck runs in CI on a fixture compile, not at runtime.
 
 TOC: section headings only when more than one section; `<ol>` when chapters have real titles, plain `<ul>` when labels are generic “Chapter N”.
 
 ### Later targets
 
-- `.docx` writer (no ODT). Image greyscale/bw variants deferred. EPUB color-emoji via blackrenderer parked in TODO.
+- `.docx` writer (no ODT). Image greyscale/bw variants deferred.
 
 ### Font colors at compile
 

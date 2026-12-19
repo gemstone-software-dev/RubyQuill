@@ -300,7 +300,7 @@ Emoji are content glyphs, not manuscript styles. Style `font_family` pickers exc
 |-------|---------|--------|
 | `emoji_font_mono` | `"Noto Emoji"` | B&W / print fallback (bundled OFL). |
 | `emoji_font_color` | `"Noto Color Emoji"` | Editor always uses this; COLRv1 WOFF2 master. |
-| `emoji_export` | `"auto"` | `"auto"` → color for HTML (and later color docx/epub); `"color"` / `"mono"` force the face. HTML embed subsets COLRv1 to used emoji clusters; skip color (and mono if unused) when the book has no emoji. |
+| `emoji_export` | `"auto"` | `"auto"` → color for HTML; `"color"` / `"mono"` force the HTML face. HTML embed subsets COLRv1 to used emoji clusters; skip color (and mono if unused) when the book has no emoji. EPUB replaces every used cluster with a 1em SVG (alt text is the cluster) regardless of this setting. |
 
 `export_font_colors` controls **text** color marks for future docx/epub. It does not select emoji fonts; use `emoji_export` / `emoji_font_*` for that.
 

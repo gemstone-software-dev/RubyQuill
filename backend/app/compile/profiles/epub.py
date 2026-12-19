@@ -17,10 +17,12 @@ from app.compile.css_export import (
 )
 from app.compile.emoji_export import (
     collect_emoji_clusters,
+    render_emoji_svgs,
+    replace_emoji_with_images,
+    resolve_colrv1_master,
     resolve_emoji_fonts,
-    wrap_emoji_spans,
 )
-from app.compile.fonts_export import copy_fonts_for_export
+from app.compile.fonts_export import copy_fonts_for_export, resolve_core_fonts_root
 from app.compile.ir import (
     CompileIR,
     CompilePage,
@@ -392,6 +394,19 @@ def render_epub(
     )
     emoji_clusters = collect_emoji_clusters(html_chunks)
     emoji_mono, emoji_color, _mode = resolve_emoji_fonts(config)
+    emoji_svgs: dict[str, str] = {}
+    master = resolve_colrv1_master(resolve_core_fonts_root())
+    if emoji_clusters and master is not None:
+        rendered = render_emoji_svgs(
+            master=master,
+            clusters=emoji_clusters,
+            dest_dir=images_dir / "emoji",
+        )
+        emoji_svgs = {
+            cluster: f"../images/emoji/{name}" for cluster, name in rendered.items()
+        }
+    # Mono WOFF2 stays only when a cluster could not become an SVG.
+    svg_complete = bool(emoji_clusters) and set(emoji_svgs) == emoji_clusters
 
     font_css = copy_fonts_for_export(
         project_root=root,
@@ -405,6 +420,7 @@ def render_epub(
         project_config=config if isinstance(config, dict) else None,
         emoji_clusters=emoji_clusters,
         compile_target="epub",
+        skip_emoji_fonts=svg_complete,
     )
     # Font CSS from HTML export uses url('../fonts/...') which matches EPUB/css/
     body_stack = manuscript_font_family_stack(
@@ -446,13 +462,9 @@ def render_epub(
     spine: list[str] = []
     landmarks: list[tuple[str, str, str]] = []  # epub:type, href, label
 
-    # Present only when the TrueType emoji face was embedded. The span names
-    # that face alone so Kindle does not walk the body fallback stack.
-    wrap_family = emoji_mono if ".rq-emoji" in font_css else ""
-
     def _prepare_xhtml(content: str) -> str:
-        if wrap_family:
-            content = wrap_emoji_spans(content, family=wrap_family)
+        if emoji_svgs:
+            content = replace_emoji_with_images(content, emoji_svgs)
         return _xhtml_void_self_close(content)
 
     def add_xhtml(file_id: str, filename: str, content: str, *, linear: bool = True) -> None:

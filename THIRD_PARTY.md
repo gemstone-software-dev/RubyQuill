@@ -39,6 +39,7 @@ LICENSE files in the local venv used for this audit):
 | minio | Apache-2.0 | S3-compatible cloud backup client |
 | Pillow | HPND (PIL License) | Image decode / palette / print color (future) |
 | pyoxipng | MIT | Python wheels wrapping Rust oxipng (`import oxipng`) |
+| blackrenderer | Apache-2.0 | EPUB emoji → SVG. Transitive `uharfbuzz` is Apache-2.0 |
 
 Notable transitive licenses (also compatible): Starlette (BSD-3-Clause),
 certifi (MPL-2.0), `typing_extensions` (PSF-2.0), packaging
@@ -78,8 +79,8 @@ Emoji** (from googlefonts/noto-emoji). Project fonts downloaded at runtime from
 the Google Fonts / Fontsource ecosystem are expected to be OFL or similarly
 redistributable; keep upstream notices with any shipped font files.
 
-Optional future EPUB emoji rendering may use **blackrenderer** (Apache-2.0) —
-compatible with MPL-2.0; not a current runtime dependency.
+EPUB emoji SVGs are rendered with **blackrenderer** (Apache-2.0), which is
+compatible with MPL-2.0.
 
 EPUB packages are hand-rolled (stdlib `zipfile`). Do **not** add **EbookLib**
 (AGPL-3.0+). CI downloads **EPUBCheck** (BSD-3-Clause, w3c/epubcheck) as a

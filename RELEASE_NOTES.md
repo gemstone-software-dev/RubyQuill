@@ -159,7 +159,7 @@ Container images: `ghcr.io/gemstone-software-dev/rubyquill:0.5.0` and `:latest`
 - No native desktop / Windows installer yet (browser or container only)
 - Table cell merge/split, clipboard image paste, and image greyscale/B&W
   compile variants are deferred
-- EPUB color emoji as embedded images is deferred (mono emoji in EPUB today)
+- EPUB emoji are 1em SVGs (the character is the image alt text). DOCX color emoji is still deferred
 - Project-wide multi-scene restore/compare and Scrivenings (multi-scene
   continuous view) are deferred
 - Auth / multi-user identity beyond local lock + ownership is future work

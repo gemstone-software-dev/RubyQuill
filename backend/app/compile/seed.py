@@ -13,7 +13,7 @@ STOCK_EPUB = Path(__file__).resolve().parent / "templates" / "epub"
 # Bump when stock index.html / page.html / styles.css should refresh existing projects.
 STOCK_VERSION = 7
 # Bump when stock EPUB chrome / cover should refresh existing projects.
-STOCK_EPUB_VERSION = 4
+STOCK_EPUB_VERSION = 5
 
 # Cover remains an export-pack template; title/copyright/dedication/content_note
 # live as binder role scenes under front_matter/epub/.

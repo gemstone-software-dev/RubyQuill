@@ -11,8 +11,8 @@ from fastapi.testclient import TestClient
 
 from app.compile.emoji_export import (
     collect_emoji_clusters,
+    replace_emoji_with_images,
     resolve_emoji_export_mode,
-    wrap_emoji_spans,
 )
 from app.compile.profiles.epub import render_epub
 from app.compile.fonts_export import resolve_core_fonts_root
@@ -50,20 +50,19 @@ def test_collect_emoji_clusters_from_html():
     assert "👨‍👩‍👧‍👦" in found
 
 
-def test_wrap_emoji_spans_names_only_that_face():
+def test_replace_emoji_skips_title_and_attributes():
     raw = (
         "<title>😀 in the title</title>"
         '<p>Hi 😀 <img src="x" alt="👋"></p>'
-        "<p>Family 👨‍👩‍👧‍👦</p>"
     )
-    out = wrap_emoji_spans(raw, family="Noto Emoji")
+    out = replace_emoji_with_images(
+        raw,
+        {"😀": "../images/emoji/1f600.svg"},
+    )
     assert out.startswith("<title>😀 in the title</title>")
     assert 'alt="👋"' in out
-    assert out.count('class="rq-emoji"') == 2
-    assert "👨‍👩‍👧‍👦" in out
-    span = out.split('class="rq-emoji"', 1)[1].split(">", 1)[0]
-    assert "font-family: &quot;Noto Emoji&quot;" in span
-    assert "," not in span
+    assert out.count("<img") == 2
+    assert 'class="rq-emoji" src="../images/emoji/1f600.svg" alt="😀"' in out
 
 
 def test_resolve_emoji_export_auto_html_is_color():
@@ -135,11 +134,11 @@ def _parse_xml(text: str) -> None:
     ET.fromstring(payload)
 
 
-def test_epub_emoji_uses_truetype_span(project, settings, monkeypatch) -> None:
+def test_epub_emoji_is_svg_image(project, settings, monkeypatch) -> None:
     _patch_settings(settings, monkeypatch)
     core = resolve_core_fonts_root()
     assert core is not None
-    assert (core / "NotoEmoji").is_dir()
+    assert (core / "NotoColorEmoji" / "NotoColorEmoji.woff2").is_file()
 
     slug = project["slug"]
     tree = load_manuscript_tree(slug)
@@ -159,11 +158,12 @@ def test_epub_emoji_uses_truetype_span(project, settings, monkeypatch) -> None:
     epub_path = render_epub(slug, job_id=job_id, settings=settings)
     with zipfile.ZipFile(epub_path, "r") as zf:
         names = zf.namelist()
-        assert any(n.endswith("NotoEmoji/outline.ttf") for n in names)
+        svg_name = next(n for n in names if n.endswith("images/emoji/1f600.svg"))
+        svg = zf.read(svg_name).decode("utf-8")
+        assert not any(n.endswith("outline.ttf") for n in names)
         assert not any("NotoEmoji/" in n and n.endswith(".woff2") for n in names)
         css = zf.read(next(n for n in names if n.endswith("book.css"))).decode("utf-8")
-        assert "format('truetype')" in css
-        assert ".rq-emoji" in css
+        assert "img.rq-emoji" in css
         chapter_name = next(n for n in names if "/xhtml/chapter-" in n)
         body = zf.read(chapter_name).decode("utf-8")
         documents = [
@@ -171,9 +171,10 @@ def test_epub_emoji_uses_truetype_span(project, settings, monkeypatch) -> None:
             for n in names
             if n.endswith((".xhtml", ".opf", ".xml"))
         ]
-    assert 'class="rq-emoji"' in body
-    assert "font-family: &quot;Noto Emoji&quot;" in body
-    assert ">😀</span>" in body
+    assert 'class="rq-emoji" src="../images/emoji/1f600.svg" alt="😀"' in body
+    assert '<span class="rq-emoji"' not in body
+    assert 'width="1em"' in svg and 'height="1em"' in svg
+    _parse_xml(svg)
     for text in documents:
         _parse_xml(text)
 
