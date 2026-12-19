@@ -31,6 +31,10 @@ CONTENT_NOTE = (
     "and Story Bible lore cards."
 )
 
+# Color figure used in Crossing the Scorched Ford.
+DEMO_IMAGE_NAME = "scorched-ford-crest.png"
+DEMO_IMAGE_REL = f"assets/images/{DEMO_IMAGE_NAME}"
+
 
 def _p(*parts: str) -> str:
     """Join paragraph HTML with Normal style."""
@@ -144,6 +148,15 @@ SCENE_BODIES: dict[str, str] = {
         "Halfway across the flats, they paused beside a collapsed milestone carved with the worn crest of the old mountain kings. Seraphina knelt to check the straps of her alchemical panniers, reciting her inventory beneath her breath—a habit Kaelen knew meant she was nervous.",
     )
     + (
+        '<p data-rq-style="normal">'
+        '<span data-rq-figure="" data-align="center" '
+        'data-caption="The worn crest of the old mountain kings" '
+        'class="rq-figure rq-figure-center">'
+        f'<img src="{DEMO_IMAGE_REL}" alt="Crest of the old mountain kings" />'
+        '<span data-rq-caption="">The worn crest of the old mountain kings</span>'
+        "</span></p>"
+    )
+    + (
         '<ul data-rq-list-style="disc">'
         f"<li><p>Six glass phials of {_strong('rime-salts')}, stoppered with wax</p></li>"
         "<li><p>Three lengths of braided hemp rope and iron pitons</p></li>"
@@ -187,7 +200,7 @@ SCENE_BODIES: dict[str, str] = {
     ),
     "The Hoard of Forgotten Kings": _p(
         "The gallery opened onto a vaulted cathedral of black stone so vast its ceiling vanished into swirling haze. Below the ledge lay the fabled hoard—not neat chests of gleaming coin, as tavern songs promised, but a fused glacier of melted crowns, twisted shields, and rivulets of tarnished silver frozen mid-flow.",
-        "Coiled atop the highest mound of slag lay Vaelith the Ash-Winged.",
+        "Coiled atop the highest mound of slag lay Vaelith the Ash-Winged. 🐉",
         "In repose, the dragon resembled a ridge of cooling lava. Jagged spines ran along his neck, and faint fissures of dull gold glowed between his iron-dark scales whenever his massive chest rose and fell. As Kaelen eased one boot onto the gravel floor, a single pebble skittered down the slope.",
         "An eyelid slid open. Beneath it burned an iris the color of molten brass.",
         f"“{_em('Iron,')}” a voice rumbled—not through the ears alone, but vibrating straight through the marrow of their bones. Smoke curled lazily from Vaelith’s nostrils as his horned head lifted from the gold. “And salt. The little valley-folk grow bold when the snows come early.”",
@@ -540,6 +553,24 @@ def seed_lore(slug: str, settings: Settings | None = None) -> None:
         create_card(slug, card, settings=settings)
 
 
+def write_demo_image(root: Path) -> Path:
+    """Write a small color crest PNG into ``assets/images/``."""
+    from PIL import Image, ImageDraw
+
+    dest = root / "assets" / "images" / DEMO_IMAGE_NAME
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    img = Image.new("RGB", (480, 320), (28, 74, 92))
+    draw = ImageDraw.Draw(img)
+    draw.rectangle((0, 210, 480, 320), fill=(92, 64, 48))
+    draw.polygon([(40, 220), (180, 70), (300, 220)], fill=(168, 42, 48))
+    draw.polygon([(200, 220), (340, 48), (460, 220)], fill=(122, 28, 36))
+    draw.ellipse((300, 36, 372, 108), fill=(232, 176, 48))
+    draw.polygon([(210, 168), (240, 118), (270, 168), (240, 198)], fill=(236, 214, 120))
+    draw.rectangle((228, 168, 252, 214), fill=(236, 214, 120))
+    img.save(dest, format="PNG")
+    return dest
+
+
 def seed_project(
     *,
     settings: Settings | None = None,
@@ -551,6 +582,7 @@ def seed_project(
     root = create_project_layout(actor, title=TITLE, settings=settings)
     slug = title_to_slug(TITLE)
     cfg = apply_project_metadata(root, owner=actor)
+    write_demo_image(root)
     seed_manuscript(slug, root, settings, user_id=actor)
     seed_lore(slug, settings)
     # Re-read so callers get ids/timestamps after seed
