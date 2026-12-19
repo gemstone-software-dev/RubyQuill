@@ -156,6 +156,27 @@ body {
   cursor: pointer;
 }
 
+.prose-editor .rq-scene-divider hr[data-rq-break="minor"] {
+  width: 50%;
+  height: 0;
+  margin: 1em auto;
+  border: none;
+  border-top: 4px inset color-mix(in srgb, var(--rq-page-fg) 45%, transparent);
+  background: transparent;
+}
+
+.prose-editor .rq-scene-divider hr[data-rq-break="major"] {
+  width: 75%;
+  max-width: none;
+  height: 0;
+  margin: 1.25em auto;
+  border: none;
+  border-top: 6px double color-mix(in srgb, var(--rq-page-fg) 55%, transparent);
+  background: none;
+  -webkit-mask: none;
+  mask: none;
+}
+
 .prose-editor hr[data-rq-break="major"] {
   border: none;
   height: 20px;
