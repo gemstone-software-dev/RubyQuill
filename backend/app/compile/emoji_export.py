@@ -197,6 +197,21 @@ def render_emoji_svgs(
         return {}
     from blackrenderer.render import renderText
 
+    # blackrenderer raises on the committed COLRv1 WOFF2; a decompressed TTF renders.
+    render_font = master
+    temp_ttf: Path | None = None
+    if master.suffix.lower() == ".woff2":
+        import tempfile
+        from fontTools.ttLib import TTFont
+
+        temp_dir = Path(tempfile.mkdtemp(prefix="rq-colr-"))
+        temp_ttf = temp_dir / "Noto-COLRv1.ttf"
+        font = TTFont(master)
+        font.flavor = None
+        font.save(str(temp_ttf))
+        font.close()
+        render_font = temp_ttf
+
     dest_dir.mkdir(parents=True, exist_ok=True)
     rendered: dict[str, str] = {}
     for cluster in sorted(clusters):
@@ -204,7 +219,7 @@ def render_emoji_svgs(
         dest = dest_dir / name
         try:
             renderText(
-                str(master),
+                str(render_font),
                 cluster,
                 str(dest),
                 backendName="svg",
@@ -217,6 +232,9 @@ def render_emoji_svgs(
             continue
         if dest.is_file() and dest.stat().st_size > 0:
             rendered[cluster] = name
+    if temp_ttf is not None:
+        temp_ttf.unlink(missing_ok=True)
+        temp_ttf.parent.rmdir()
     return rendered
 
 
