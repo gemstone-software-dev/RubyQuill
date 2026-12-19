@@ -129,8 +129,8 @@ which curates families with very generous licensing suitable for
 distribution. Default Normal style uses Source Serif 4.
 
 Emoji rendering (mono vs color, export preference) is configured under
-:ref:`help_settings_emoji`. HTML compile can embed color emoji; EPUB
-currently embeds mono emoji for reader compatibility.
+:ref:`help_settings_emoji`. HTML compile can subset color emoji; EPUB
+paints each used cluster as a 1em SVG whose alt text is the cluster.
 
 .. _help_footnotes:
 

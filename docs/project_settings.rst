@@ -84,8 +84,8 @@ Emoji
 
 Choose mono and color emoji font preferences and how emoji should export
 (``auto``, ``color``, or ``mono``). The editor always keeps a usable emoji
-fallback stack. HTML compile can subset color emoji; EPUB currently embeds
-mono emoji for broad e-reader compatibility.
+fallback stack. HTML compile can subset color emoji. EPUB paints each used
+cluster as a 1em SVG; the image alt text is the cluster.
 
 .. _help_settings_footnotes:
 

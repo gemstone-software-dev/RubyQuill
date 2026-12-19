@@ -16,7 +16,10 @@ When you open the app you land on the **home** screen:
 * Open an existing project from the list, or
 * **Link existing folder** to attach a project that already lives on disk or
   in a cloud-synced directory (typical second-computer setup), or
-* Restore a backup archive (see :ref:`help_backup`).
+* Restore a backup archive (see :ref:`help_backup`). The repository ships a
+  demo manuscript, ``demos/Ashes of the Cinder Crown-YYYY-MM-DD.zip``;
+  restore that zip from Project Home to explore binder structure, footnotes,
+  a figure, emoji, and Story Bible lore.
 
 Use **App Config** to set your **user name**, **machine name**, **default
 project dir**, and related intervals (:ref:`help_app_settings`). Use the

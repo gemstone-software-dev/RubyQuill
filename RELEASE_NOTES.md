@@ -1,32 +1,32 @@
-# Since 0.5.5a1 — current main / `:edge`
+# RubyQuill 0.5.6a1 — Feature alpha
 
-**Date:** 2026-12-12  
-**Channel:** not yet retagged — use `:edge` (or build from `main`) until the
-next alpha. App version string remains `0.5.5a1` until a new tag.
+**Date:** 2026-12-18  
+**Channel:** GitHub **pre-release** → GHCR `devel` + `0.5.6a1` (not `:latest`)
 
-Bugfixes and UX landed after the `v0.5.5a1` tag:
+Unstable alpha for authors willing to test new manuscript tooling before
+**0.6.0** (Chapter Edit / Scrivenings). Prefer a project backup before upgrading
+from 0.5.5a1.
 
-### Binder images
-- Soft-delete project images to binder **Trash** (context menu, preview, or
-  Delete); restore like other trash items; **Empty Trash…** removes binaries
-- Double-click / Preview opens an image preview with insert and trash actions
-- Single-click selects; click-or-drag into the open scene still inserts figures
+Container: `ghcr.io/gemstone-software-dev/rubyquill:0.5.6a1` or `:devel`  
+Preflight: Actions → **CI** → Run workflow (*build edge* on) before tagging.  
+Image runtime: **Python 3.13-slim** (pyoxipng has no cp314 wheels).
 
-### Sections, chapters, and compile chrome
-- Section and chapter **subtitle** / **epigraph** (plus chapter attribution)
-  in the inspector; compile emits section opener pages and richer chapter heads
-- Default **chapter header image** project setting; per-chapter header images
-  unchanged
-- Hidden compile-only styles for section/chapter titles, subtitles, and
-  epigraphs; **small-caps** style attribute in the style editor and export CSS
+### Highlights since 0.5.5a1
 
-### Image optimize quality
-- Palette/optimize MAE gate tightened to **1.0** so aggressive indexed PNG
-  conversions that look soft are rejected more often
-
-### Docs
-- App settings Identity table formatting fixed (Sphinx build)
-- Binder / editor / shortcuts updated for image trash, preview, and folder meta
+- **Cross-references** — Insert cross-ref / named anchor; compile emits links;
+  combine/split/undo keep citations pointed at the right scene
+- **Binder images** — preview, soft-delete to Trash, restore / Empty Trash
+- **Folder chrome** — section/chapter subtitle and epigraph; default chapter
+  header image; section opener pages; small-caps style attribute
+- **Cloud backup** — managed credentials UI; persistent error banner with
+  technical details; S3 prefix / slug encoding fixes
+- **Trash** — read-only scene preview and sorting
+- **Restore** — project ownership reassigned to the current user
+- **EPUB emoji** — used clusters render as 1em SVGs (alt text is the cluster)
+  for Kindle; void-tag regex allows slashes in attribute values
+- **Image optimize** — palette MAE gate tightened to 1.0
+- **Demo** — Ashes of the Cinder Crown backup includes emoji and the Scorched
+  Ford crest; restore the dated zip under `demos/` from Project Home
 
 ### Still deferred
 

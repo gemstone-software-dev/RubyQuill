@@ -47,6 +47,10 @@ If the project slug already exists, RubyQuill asks how to proceed:
 
 After a successful restore, open the project from the home screen.
 
+The repository includes a restoreable demo backup,
+``demos/Ashes of the Cinder Crown-YYYY-MM-DD.zip``. Restore it from Project
+Home the same way as any other project archive.
+
 Cloud backup (S3-compatible)
 ----------------------------
 
