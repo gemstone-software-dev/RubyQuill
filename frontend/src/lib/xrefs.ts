@@ -5,7 +5,7 @@ export type XrefFormat = "number" | "title" | "both" | "label";
 
 export type LineageRecord = {
   id: string;
-  op: "combine" | "split";
+  op: "combine" | "split" | "rewrite";
   inputs: string[];
   outputs: string[];
   undone: boolean;

@@ -270,6 +270,7 @@ def major_break_ornament_css(ornament_zip_rel: str) -> str:
         f"  mask: url(../{ornament_zip_rel}) center / contain no-repeat;\n"
         "}\n"
         ".rq-chapter-body hr[data-rq-break=\"minor\"],\n"
+        ".rq-chapter-body hr[data-rq-break=\"spacer\"],\n"
         ".rq-chapter-body hr[data-rq-break=\"none\"] {\n"
         "  border: none;\n"
         "  margin-top: 2rem;\n"

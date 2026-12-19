@@ -581,7 +581,7 @@ export const api = {
       can_redo: boolean;
       records: {
         id: string;
-        op: "combine" | "split";
+        op: "combine" | "split" | "rewrite";
         inputs: string[];
         outputs: string[];
         undone: boolean;
@@ -611,6 +611,43 @@ export const api = {
     request<{
       anchors: { slug: string; scene_id: string; scene_title: string }[];
     }>(`/api/projects/${encodeSlug(slug)}/scenes/xrefs/anchors`),
+
+  enterChapterEdit: (slug: string, chapterId: string) =>
+    request<import("./types").ChapterEditPayload>(
+      `/api/projects/${encodeSlug(slug)}/chapters/${chapterId}/edit/enter`,
+      { method: "POST" }
+    ),
+
+  checkpointChapterEdit: (
+    slug: string,
+    chapterId: string,
+    body_html: string
+  ) =>
+    request(`/api/projects/${encodeSlug(slug)}/chapters/${chapterId}/edit/checkpoint`, {
+      method: "POST",
+      body: JSON.stringify({ body_html }),
+    }),
+
+  commitChapterEdit: (
+    slug: string,
+    chapterId: string,
+    body: { body_html: string; annotations: Annotation[] }
+  ) =>
+    request<{
+      ok: boolean;
+      focus_id: string | null;
+      order: string[];
+      structural: boolean;
+      tree: ManuscriptTree;
+    }>(`/api/projects/${encodeSlug(slug)}/chapters/${chapterId}/edit/commit`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  discardChapterEdit: (slug: string, chapterId: string) =>
+    request(`/api/projects/${encodeSlug(slug)}/chapters/${chapterId}/edit/discard`, {
+      method: "POST",
+    }),
 
   splitScene: (
     slug: string,

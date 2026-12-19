@@ -1,7 +1,8 @@
 # RubyQuill — Future Features (Parked During Active Writing)
 
 ## High Value / Next Sprint
-- [ ] **Scrivenings Mode (Multi-Scene Continuous View):** View/edit a full Chapter or Section as a continuous scrollable stream with visual dividers between scenes.
+- [x] **Chapter Edit (manuscript):** Continuous edit of one manuscript chapter with scene dividers, lineage write-back, and Insert Break as a real split. Section and front/back matter stay single-scene.
+- [ ] **Scrivenings Mode (Section / matter continuous view):** Extend continuous edit beyond one manuscript chapter.
 - [ ] **Milestone 4 Compiler & Export:** HTML book zip + EPUB (done in slice) → `.docx` later; blog HTML profile; polished backup/restore UX. (Image greyscale/bw for EPUB deferred — leave conversion to the reading system until RS support improves; print image transforms live under **Print PDF** below.)
 - [x] **EPUB color emoji (blackrenderer):** Used clusters render from the COLRv1 master to 1em SVGs. The image `alt` is the cluster.
 - [x] **Restore Points + Revision Compare (scene):** RP index on Save/Close/Compare; document-level del/ins decorations with linked one-click revert.

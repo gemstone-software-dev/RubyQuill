@@ -259,6 +259,54 @@ async def project_socket(websocket: WebSocket, slug: str) -> None:
                         summary=msg.get("summary", "ws checkpoint"),
                     )
                     await outbound.put({"type": "checkpoint_ack", "result": result})
+                elif mtype == "chapter_wal_steps":
+                    if not msg.get("chapter_id"):
+                        raise ValueError("chapter_id required")
+                    lid = msg.get("lock_id") or caller_lock_id
+                    fence = locks.check_fence(project_slug, lid)
+                    if not fence.ok:
+                        locks.quarantine_wal_on_lock_loss(project_slug)
+                        await outbound.put(
+                            {
+                                "type": "lock_lost",
+                                "mode": "read_only",
+                                "message": fence.message,
+                                "lock": fence.lock.to_dict() if fence.lock else None,
+                            }
+                        )
+                        continue
+                    from app.fs.chapter_edit import append_chapter_steps
+
+                    entry = append_chapter_steps(
+                        project_slug,
+                        msg["chapter_id"],
+                        steps=msg.get("steps") or [],
+                    )
+                    await outbound.put({"type": "wal_ack", "entry": entry})
+                elif mtype == "chapter_checkpoint":
+                    if not msg.get("chapter_id"):
+                        raise ValueError("chapter_id required")
+                    lid = msg.get("lock_id") or caller_lock_id
+                    fence = locks.check_fence(project_slug, lid)
+                    if not fence.ok:
+                        locks.quarantine_wal_on_lock_loss(project_slug)
+                        await outbound.put(
+                            {
+                                "type": "lock_lost",
+                                "mode": "read_only",
+                                "message": fence.message,
+                                "lock": fence.lock.to_dict() if fence.lock else None,
+                            }
+                        )
+                        continue
+                    from app.fs.chapter_edit import checkpoint_chapter_edit
+
+                    result = checkpoint_chapter_edit(
+                        project_slug,
+                        msg["chapter_id"],
+                        body_html=msg.get("body_html", ""),
+                    )
+                    await outbound.put({"type": "checkpoint_ack", "result": result})
                 else:
                     await outbound.put(
                         {"type": "error", "message": f"Unknown type: {mtype}"}

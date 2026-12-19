@@ -1,6 +1,6 @@
 import { Node, mergeAttributes } from "@tiptap/core";
 
-export type SceneBreakKind = "none" | "minor" | "major";
+export type SceneBreakKind = "spacer" | "minor" | "major";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -8,6 +8,13 @@ declare module "@tiptap/core" {
       insertSceneBreak: (kind?: SceneBreakKind) => ReturnType;
     };
   }
+}
+
+function normalizeBreakKind(raw: string | null): SceneBreakKind {
+  if (raw === "none" || raw === "spacer") return "spacer";
+  if (raw === "major") return "major";
+  if (raw === "minor") return "minor";
+  return "spacer";
 }
 
 export const SceneBreak = Node.create({
@@ -19,26 +26,33 @@ export const SceneBreak = Node.create({
   addAttributes() {
     return {
       kind: {
-        default: "minor",
-        parseHTML: (el) =>
-          (el.getAttribute("data-rq-break") as SceneBreakKind) || "minor",
-        renderHTML: (attrs) => ({ "data-rq-break": attrs.kind }),
+        default: "spacer",
+        parseHTML: (el) => normalizeBreakKind(el.getAttribute("data-rq-break")),
+        renderHTML: (attrs) => ({
+          "data-rq-break": attrs.kind === "none" ? "spacer" : attrs.kind,
+        }),
       },
     };
   },
 
   parseHTML() {
-    return [{ tag: 'hr[data-rq-break]' }];
+    return [{ tag: "hr[data-rq-break]" }];
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ["hr", mergeAttributes(HTMLAttributes, { "data-rq-break": HTMLAttributes["data-rq-break"] || "minor" })];
+    const kind = normalizeBreakKind(
+      (HTMLAttributes["data-rq-break"] as string) || "spacer"
+    );
+    return [
+      "hr",
+      mergeAttributes(HTMLAttributes, { "data-rq-break": kind }),
+    ];
   },
 
   addCommands() {
     return {
       insertSceneBreak:
-        (kind: SceneBreakKind = "minor") =>
+        (kind: SceneBreakKind = "spacer") =>
         ({ commands }) =>
           commands.insertContent({
             type: this.name,

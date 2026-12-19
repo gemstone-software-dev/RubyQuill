@@ -18,6 +18,7 @@ type Props = {
   onInsertImage?: () => void;
   onInsertCrossRef?: () => void;
   onInsertAnchor?: () => void;
+  onInsertSceneBreak?: () => void;
   children: ReactNode;
 };
 
@@ -66,6 +67,7 @@ export function EditorContextMenu({
   onInsertImage,
   onInsertCrossRef,
   onInsertAnchor,
+  onInsertSceneBreak,
   children,
 }: Props) {
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -224,9 +226,7 @@ export function EditorContextMenu({
             !editable || !projectSlug
           )}
           <ContextMenu.Separator className="my-1 h-px bg-ink-200" />
-          {item("Insert Scene Break", () =>
-            editor.chain().focus().insertSceneBreak("minor").run()
-          )}
+          {item("Insert Scene Break", () => onInsertSceneBreak?.())}
           {item("Insert Footnote", () => {
             editor.chain().focus().insertFootnote().run();
           })}

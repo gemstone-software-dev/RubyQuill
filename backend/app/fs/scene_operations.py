@@ -191,6 +191,7 @@ def _finish_lineage(
     cut_pos: int | None,
     lineage_id: str,
     settings: Settings,
+    undoable: bool = True,
 ) -> None:
     """Park inputs when their bytes are still available. Legacy trash has none."""
     try:
@@ -203,6 +204,7 @@ def _finish_lineage(
             output_ids=output_ids,
             cut_pos=cut_pos,
             op_id=lineage_id,
+            undoable=undoable,
             settings=settings,
         )
     except FileNotFoundError:
@@ -589,3 +591,196 @@ def _split_scene_body(
         "parent_relpath": parent_relpath,
         "parent_order": parent_order,
     }
+
+
+def _plain_text(html: str) -> str:
+    import html as html_lib
+    import re
+
+    return html_lib.unescape(re.sub(r"<[^>]+>", "", html or ""))
+
+
+def _assign_annotations_to_slices(
+    annotations: list[dict[str, Any]],
+    slices: list[str],
+) -> list[list[dict[str, Any]]]:
+    """Place each annotation onto slices whose text contains its quote."""
+    assigned: list[list[dict[str, Any]]] = [[] for _ in slices]
+    plains = [_plain_text(html) for html in slices]
+    for ann in annotations:
+        anchor = dict(ann.get("anchor") or {})
+        quote = str(anchor.get("quote") or "")
+        hits = [i for i, text in enumerate(plains) if quote and quote in text]
+        if not hits and quote:
+            # Spanning quote: keep a copy on every slice that shares a fragment.
+            hits = [
+                i
+                for i, text in enumerate(plains)
+                if text and (text in quote or quote[:12] in text)
+            ]
+        if not hits:
+            hits = [0]
+        for i in hits:
+            copy = dict(ann)
+            copy_anchor = dict(anchor)
+            copy_anchor["from"] = 1
+            copy_anchor["to"] = max(2, min(len(plains[i]) + 1, 2 + len(quote)))
+            copy["anchor"] = copy_anchor
+            assigned[i].append(copy)
+    return assigned
+
+
+def split_scene_into_slices(
+    project_slug: str,
+    scene_id: str,
+    slices: list[dict[str, Any]],
+    *,
+    lineage_id: str | None = None,
+    undoable: bool = True,
+    settings: Settings | None = None,
+    _ops: bool = True,
+) -> dict[str, Any]:
+    """Split one scene into N HTML slices; park the original in lineage.
+
+    Each slice is ``{html, title?, break_after?}``. ``break_after="major"``
+    inserts a binder major-break leaf after that output scene.
+    """
+    settings = settings or get_settings()
+    user_id = get_current_user()["id"]
+    allocated_lineage = lineage_id or uuid7_str()
+    cleaned = [s for s in slices if str(s.get("html") or "").strip()]
+    if len(cleaned) < 2:
+        raise ValueError("Split needs at least two non-empty slices")
+
+    def _work() -> dict[str, Any]:
+        loc = find_scene_location(project_slug, scene_id)
+        if not loc:
+            raise FileNotFoundError(f"Scene not found: {scene_id}")
+        parent_relpath = loc["parent_relpath"]
+        svc = SceneService(settings)
+        doc = svc.load(user_id, project_slug, scene_id)
+        title_a = doc.title or doc.meta.get("title") or "Scene"
+        full_body = doc.body_html
+        _body_only, full_inner = fn_fs.strip_footnote_container(full_body)
+        asides = fn_fs.extract_asides(full_inner)
+        source_anns = ann_fs.list_for_scene(
+            project_slug, scene_id, settings=settings
+        )
+        bodies = []
+        for item in cleaned:
+            raw = str(item.get("html") or "")
+            body, inner = fn_fs.strip_footnote_container(raw)
+            asides.update(fn_fs.extract_asides(inner))
+            bodies.append(body)
+        assigned = _assign_annotations_to_slices(source_anns, bodies)
+
+        created: list[dict[str, str]] = []
+        output_ids: list[str] = []
+        break_ids: list[str] = []
+        after_id = scene_id
+        fields = {
+            "status": doc.meta.get("status") or "draft",
+            "pov": doc.meta.get("pov"),
+            "setting": doc.meta.get("setting"),
+            "notes": doc.meta.get("notes") or "",
+            "summary": doc.meta.get("summary") or "",
+        }
+        for index, item in enumerate(cleaned):
+            new_id = uuid7_str()
+            if index == 0:
+                title = str(item.get("title") or title_a)
+            else:
+                title = str(
+                    item.get("title")
+                    or (f"{title_a} (cont)" if index == 1 else f"{title_a} (cont {index + 1})")
+                )
+            create_node(
+                project_slug,
+                kind="scene",
+                parent_relpath=parent_relpath,
+                after_id=after_id,
+                title=title,
+                new_id=new_id,
+                settings=settings,
+                _ops=False,
+            )
+            refs = fn_fs.refs_in_html(bodies[index])
+            html = fn_fs.attach_footnotes(
+                bodies[index],
+                {k: v for k, v in asides.items() if k in refs},
+            )
+            svc.checkpoint(
+                user_id,
+                project_slug,
+                new_id,
+                body_html=html,
+                title=title,
+                summary="split scene slice",
+            )
+            _write_meta_fields(project_slug, new_id, fields, settings=settings)
+            for ann in assigned[index]:
+                anchor = dict(ann.get("anchor") or {})
+                ann_fs.create_annotation(
+                    project_slug,
+                    new_id,
+                    body=str(ann.get("body") or "note"),
+                    from_pos=int(anchor.get("from") or 1),
+                    to_pos=int(anchor.get("to") or 2),
+                    quote=str(anchor.get("quote") or ""),
+                    prefix=str(anchor.get("prefix") or ""),
+                    suffix=str(anchor.get("suffix") or ""),
+                    review_id=ann.get("review_id"),
+                    settings=settings,
+                )
+            created.append({"id": new_id, "title": title})
+            output_ids.append(new_id)
+            after_id = new_id
+            if item.get("break_after") == "major" and index < len(cleaned) - 1:
+                br = create_node(
+                    project_slug,
+                    kind="break",
+                    parent_relpath=parent_relpath,
+                    after_id=after_id,
+                    title="Major Break",
+                    settings=settings,
+                    _ops=False,
+                )
+                break_ids.append(br["node"]["id"])
+                after_id = br["node"]["id"]
+
+        order_before = _parent_order(project_slug, parent_relpath, settings=settings)
+        order_index = (
+            order_before.index(scene_id) if scene_id in order_before else 0
+        )
+        lineage_fs.record_operation(
+            project_slug,
+            op="split",
+            parent_relpath=parent_relpath,
+            order_index=order_index,
+            input_ids=[scene_id],
+            output_ids=output_ids,
+            op_id=allocated_lineage,
+            undoable=undoable,
+            settings=settings,
+        )
+        return {
+            "created": created,
+            "breaks": break_ids,
+            "parked": [scene_id],
+            "lineage_id": allocated_lineage,
+            "parent_relpath": parent_relpath,
+            "parent_order": _parent_order(
+                project_slug, parent_relpath, settings=settings
+            ),
+        }
+
+    if not _ops:
+        return _work()
+    return run_ops_tx(
+        project_slug,
+        "split_scene_slices",
+        {"scene_id": scene_id, "lineage_id": allocated_lineage},
+        _work,
+        user_id=user_id,
+        settings=settings,
+    )

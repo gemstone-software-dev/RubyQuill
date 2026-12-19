@@ -36,6 +36,7 @@ import type {
   ProjectFont,
   RestorePoint,
   RestoreReason,
+  ChapterEditPayload,
   SceneDocument,
   SceneMeta,
   TrashItem,
@@ -410,6 +411,17 @@ export function IdeShell({
   const [loreRelated, setLoreRelated] = useState<LoreContextHit[]>([]);
   const [assetImages, setAssetImages] = useState<AssetImage[]>([]);
   const sceneEditorRef = useRef<SceneEditorHandle | null>(null);
+  const [editorMode, setEditorMode] = useState<"scene" | "chapter">("scene");
+  const [chapterEdit, setChapterEdit] = useState<ChapterEditPayload | null>(
+    openResult.chapter_edit ?? null
+  );
+  const chapterEditRef = useRef<ChapterEditPayload | null>(
+    openResult.chapter_edit ?? null
+  );
+  const [caretSceneId, setCaretSceneId] = useState<string | null>(null);
+  const [scrollToChapterSceneId, setScrollToChapterSceneId] = useState<
+    string | null
+  >(null);
   const [lineageRecords, setLineageRecords] = useState<LineageRecord[]>([]);
   const [serverAnchors, setServerAnchors] = useState<AnchorTarget[]>([]);
   const [scrollToAnchor, setScrollToAnchor] = useState<string | null>(null);
@@ -587,6 +599,12 @@ export function IdeShell({
           if (data.auto_yield_due && req?.req_id) {
             void (async () => {
               try {
+                if (chapterEditRef.current) {
+                  const committed = await commitChapterEdit({
+                    confirmStructural: true,
+                  });
+                  if (!committed && chapterEditRef.current) return;
+                }
                 await api.respondLock(projectSlug, {
                   req_id: req.req_id,
                   action: "yield",
@@ -647,9 +665,9 @@ export function IdeShell({
   );
 
   useEffect(() => {
-    if (!sceneId) return;
+    if (!sceneId || chapterEditRef.current) return;
     void loadScene(sceneId).catch(console.error);
-  }, [sceneId, loadScene]);
+  }, [sceneId, loadScene, chapterEdit]);
 
   // Keep manuscript count index in sync with binder tree; freeze session
   // baselines only on the first IdeShell binder snapshot (already seeded).
@@ -883,8 +901,113 @@ export function IdeShell({
     [projectSlug, readOnly, refreshLore, refreshRelated]
   );
 
+  const chapterAnnotationsForCommit = useCallback(() => {
+    const live = sceneEditorRef.current?.getLiveAnnotations() ?? [];
+    const base = chapterEditRef.current?.annotations ?? [];
+    const byId = new Map(base.map((ann) => [ann.id, ann]));
+    return live.map((hit) => {
+      const ann = byId.get(hit.id);
+      if (!ann) {
+        return {
+          version: 1,
+          id: hit.id,
+          review_id: null,
+          scene_id: caretSceneId || chapterEditRef.current?.first_scene_id || "",
+          kind: "comment",
+          author_id: "",
+          author_display: "",
+          created_at: "",
+          updated_at: "",
+          body: hit.body,
+          resolved: false,
+          resolved_at: null,
+          resolved_by: null,
+          parent_id: null,
+          anchor: {
+            from: hit.from,
+            to: hit.to,
+            quote: hit.quote,
+            prefix: "",
+            suffix: "",
+          },
+        };
+      }
+      return {
+        ...ann,
+        anchor: {
+          ...ann.anchor,
+          from: hit.from,
+          to: hit.to,
+          quote: hit.quote || ann.anchor.quote,
+        },
+      };
+    });
+  }, []);
+
+  const commitChapterEdit = useCallback(
+    async (opts?: { confirmStructural?: boolean }) => {
+      const session = chapterEditRef.current;
+      if (!session || readOnly) return null;
+      const htmlNow = sceneEditorRef.current?.getHTML() || htmlRef.current;
+      if (opts?.confirmStructural) {
+        const dividerCount = (htmlNow.match(/rq-scene-divider/g) || []).length;
+        const originalScenes = (session.original_order || []).filter((id) =>
+          (session.scenes || []).some((s) => s.id === id)
+        ).length;
+        if (dividerCount !== Math.max(0, originalScenes - 1)) {
+          const ok = window.confirm(
+            "Scene splits or merges will be written back to the binder. Continue?"
+          );
+          if (!ok) return null;
+        }
+      }
+      const result = await api.commitChapterEdit(projectSlug, session.chapter_id, {
+        body_html: htmlNow,
+        annotations: chapterAnnotationsForCommit(),
+      });
+      chapterEditRef.current = null;
+      setChapterEdit(null);
+      setEditorMode("scene");
+      dirtyRef.current = false;
+      setTree(result.tree.tree);
+      if (result.tree.front_matter) setFrontMatter(result.tree.front_matter);
+      if (result.tree.back_matter) setBackMatter(result.tree.back_matter);
+      if (result.focus_id) {
+        setFolderFocus(null);
+        setSceneId(result.focus_id);
+      }
+      return result;
+    },
+    [projectSlug, readOnly, chapterAnnotationsForCommit, caretSceneId]
+  );
+
+  const discardChapterEdit = useCallback(async () => {
+    const session = chapterEditRef.current;
+    if (!session) return;
+    await api.discardChapterEdit(projectSlug, session.chapter_id);
+    chapterEditRef.current = null;
+    setChapterEdit(null);
+    setEditorMode("scene");
+    dirtyRef.current = false;
+    if (sceneIdRef.current) void loadScene(sceneIdRef.current);
+  }, [projectSlug, loadScene]);
+
   const checkpoint = useCallback(
     async (opts?: { gitCommit?: boolean }) => {
+      if (chapterEditRef.current && !readOnly) {
+        setSaving(true);
+        try {
+          await api.checkpointChapterEdit(
+            projectSlug,
+            chapterEditRef.current.chapter_id,
+            sceneEditorRef.current?.getHTML() || htmlRef.current
+          );
+          dirtyRef.current = false;
+        } finally {
+          setSaving(false);
+        }
+        return;
+      }
       const id = sceneIdRef.current;
       if (!id || readOnly) return;
       setSaving(true);
@@ -911,9 +1034,75 @@ export function IdeShell({
     [projectSlug, readOnly, scene?.meta.title, patchSceneCounts]
   );
 
+  const enterChapterEdit = useCallback(
+    async (chapterId: string, resume?: ChapterEditPayload | null) => {
+      if (chapterEditRef.current?.chapter_id === chapterId && !resume) return;
+      if (chapterEditRef.current && chapterEditRef.current.chapter_id !== chapterId) {
+        const committed = await commitChapterEdit({ confirmStructural: true });
+        if (!committed && chapterEditRef.current) return;
+      } else if (dirtyRef.current && !readOnly && sceneIdRef.current) {
+        await checkpoint();
+      }
+      const payload = resume ?? (await api.enterChapterEdit(projectSlug, chapterId));
+      chapterEditRef.current = payload;
+      setChapterEdit(payload);
+      setEditorMode("chapter");
+      setFolderFocus(null);
+      const nextHtml = payload.body_html || "<p></p>";
+      setHtml(nextHtml);
+      setMetrics(computeMetrics(nextHtml));
+      setRecoverySteps(payload.recovery_steps ?? []);
+      dirtyRef.current = Boolean(resume);
+      setCaretSceneId(payload.first_scene_id);
+      setScrollToChapterSceneId(sceneIdRef.current || payload.first_scene_id);
+    },
+    [checkpoint, commitChapterEdit, projectSlug, readOnly]
+  );
+
+  useEffect(() => {
+    if (!chapterEdit || !caretSceneId) return;
+    let cancelled = false;
+    void api
+      .getScene(projectSlug, caretSceneId)
+      .then((doc) => {
+        if (!cancelled) setScene(doc);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [chapterEdit, caretSceneId, projectSlug]);
+
+  useEffect(() => {
+    if (openResult.chapter_edit?.chapter_id) {
+      void enterChapterEdit(
+        openResult.chapter_edit.chapter_id,
+        openResult.chapter_edit
+      );
+    }
+    // Resume once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const createRestorePoint = useCallback(
     async (reason: RestoreReason) => {
       if (readOnly) return null;
+      if (chapterEditRef.current) {
+        const committed = await commitChapterEdit({
+          confirmStructural: true,
+        });
+        if (!committed) return null;
+        setSaving(true);
+        try {
+          const { restore_point } = await api.createRestorePoint(projectSlug, {
+            reason,
+          });
+          dirtyRef.current = false;
+          return restore_point;
+        } finally {
+          setSaving(false);
+        }
+      }
       setSaving(true);
       try {
         const id = sceneIdRef.current;
@@ -944,7 +1133,7 @@ export function IdeShell({
         setSaving(false);
       }
     },
-    [projectSlug, readOnly, scene?.meta.title, patchSceneCounts]
+    [projectSlug, readOnly, scene?.meta.title, patchSceneCounts, commitChapterEdit]
   );
 
   // Idle / max flush when dirty (shared uses cloud-friendly cadence)
@@ -979,17 +1168,29 @@ export function IdeShell({
     async (id: string) => {
       setTrashPreview(null);
       setFolderFocus(null);
+      if (chapterEditRef.current) {
+        const committed = await commitChapterEdit({ confirmStructural: true });
+        if (!committed && chapterEditRef.current) return;
+      }
       if (id === sceneIdRef.current) return;
       if (dirtyRef.current && !readOnly) {
         await checkpoint();
       }
       setSceneId(id);
     },
-    [checkpoint, readOnly]
+    [checkpoint, commitChapterEdit, readOnly]
   );
 
   const selectFolder = useCallback(
     async (focus: FolderFocus | null) => {
+      if (focus?.kind === "chapter" && editorMode === "chapter") {
+        await enterChapterEdit(focus.id);
+        return;
+      }
+      if (chapterEditRef.current) {
+        const committed = await commitChapterEdit({ confirmStructural: true });
+        if (!committed && chapterEditRef.current) return;
+      }
       if (dirtyRef.current && !readOnly && sceneIdRef.current) {
         await checkpoint();
       }
@@ -1000,7 +1201,7 @@ export function IdeShell({
         setInspectorCollapsed(false);
       }
     },
-    [checkpoint, readOnly, inspectorCollapsed]
+    [checkpoint, commitChapterEdit, editorMode, enterChapterEdit, readOnly, inspectorCollapsed]
   );
 
   const onSaveFolderMeta = useCallback(
@@ -1062,10 +1263,24 @@ export function IdeShell({
 
   const onSteps = useCallback(
     (steps: unknown[]) => {
-      if (readOnly || !sceneIdRef.current) return;
+      if (readOnly) return;
       userActiveRef.current = true;
       lastActivityRef.current = Date.now();
       const ws = wsRef.current;
+      if (chapterEditRef.current) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(
+            JSON.stringify({
+              type: "chapter_wal_steps",
+              chapter_id: chapterEditRef.current.chapter_id,
+              steps,
+              lock_id: lockId || undefined,
+            })
+          );
+        }
+        return;
+      }
+      if (!sceneIdRef.current) return;
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(
           JSON.stringify({
@@ -1378,6 +1593,17 @@ export function IdeShell({
     [readOnly, checkpoint, projectSlug, refreshBinder]
   );
 
+  const onInsertSceneBreak = useCallback(async () => {
+    if (readOnly) return;
+    if (chapterEditRef.current) {
+      sceneEditorRef.current?.insertSceneDivider();
+      return;
+    }
+    const id = sceneIdRef.current;
+    if (!id) return;
+    await onSplitScene(id);
+  }, [readOnly, onSplitScene]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z") {
@@ -1454,16 +1680,19 @@ export function IdeShell({
 
   const onSaveMeta = useCallback(
     async (patch: Partial<SceneMeta>) => {
-      if (!sceneId) return;
-      const res = await api.patchSceneMeta(projectSlug, sceneId, patch);
+      const targetId = chapterEditRef.current
+        ? caretSceneId || sceneId
+        : sceneId;
+      if (!targetId) return;
+      const res = await api.patchSceneMeta(projectSlug, targetId, patch);
       setScene((prev) =>
         prev ? { ...prev, meta: res.meta, title: res.meta.title } : prev
       );
       if (patch.title) {
-        setTree((prev) => updateSceneTitle(prev, sceneId, String(patch.title)));
+        setTree((prev) => updateSceneTitle(prev, targetId, String(patch.title)));
       }
     },
-    [projectSlug, sceneId]
+    [projectSlug, sceneId, caretSceneId]
   );
 
   const closeProject = useCallback(
@@ -1472,6 +1701,12 @@ export function IdeShell({
       closingRef.current = true;
       setFileBusy(true);
       try {
+        if (chapterEditRef.current && modeRef.current === "read_write") {
+          const committed = await commitChapterEdit({
+            confirmStructural: true,
+          });
+          if (!committed && chapterEditRef.current) return;
+        }
         if (modeRef.current === "read_write" && (opts?.gitCommit ?? true)) {
           try {
             await createRestorePoint("close");
@@ -1499,10 +1734,14 @@ export function IdeShell({
         closingRef.current = false;
       }
     },
-    [createRestorePoint, projectSlug, callerSessionId, callerTabId, onClose]
+    [createRestorePoint, commitChapterEdit, projectSlug, callerSessionId, callerTabId, onClose]
   );
 
   const enterRevisionCompare = useCallback(async () => {
+    if (chapterEditRef.current) {
+      const committed = await commitChapterEdit({ confirmStructural: true });
+      if (!committed) return;
+    }
     if (readOnly || !sceneIdRef.current) return;
     setFileBusy(true);
     try {
@@ -1530,7 +1769,7 @@ export function IdeShell({
     } finally {
       setFileBusy(false);
     }
-  }, [readOnly, createRestorePoint, projectSlug]);
+  }, [readOnly, createRestorePoint, commitChapterEdit, projectSlug]);
 
   const onSelectCompareBase = useCallback(
     async (rpId: string) => {
@@ -1634,9 +1873,13 @@ export function IdeShell({
   }, [projectSlug, callerSessionId, callerTabId]);
 
   const downloadBackup = useCallback(async () => {
+    if (chapterEditRef.current) {
+      const committed = await commitChapterEdit({ confirmStructural: true });
+      if (!committed) return;
+    }
     const { blob, filename } = await api.backupProject(projectSlug);
     await saveBackupBlob(projectTitle, blob, filename);
-  }, [projectSlug, projectTitle]);
+  }, [projectSlug, projectTitle, commitChapterEdit]);
 
   const runCloudBackup = useCallback(
     async (force: boolean) => {
@@ -1842,10 +2085,18 @@ export function IdeShell({
         void deleteProject();
       },
       onCompile: () => {
-        setCompileIncludeIds(
-          collectCompileIncludeIds(tree, frontMatter, backMatter)
-        );
-        setCompileOpen(true);
+        void (async () => {
+          if (chapterEditRef.current) {
+            const committed = await commitChapterEdit({
+              confirmStructural: true,
+            });
+            if (!committed) return;
+          }
+          setCompileIncludeIds(
+            collectCompileIncludeIds(tree, frontMatter, backMatter)
+          );
+          setCompileOpen(true);
+        })();
       },
       onRevisionCompare: () => {
         void enterRevisionCompare();
@@ -1937,22 +2188,34 @@ export function IdeShell({
       words: metrics.words,
       characters: metrics.characters,
     };
-    const openId = sceneId;
-    const chapterId = openId ? msIndex.sceneChapter.get(openId) ?? null : null;
+    const openId = chapterEdit ? caretSceneId || sceneId : sceneId;
+    const chapterId = chapterEdit
+      ? chapterEdit.chapter_id
+      : openId
+        ? msIndex.sceneChapter.get(openId) ?? null
+        : null;
     const inManuscript = Boolean(openId && msIndex.byScene.has(openId));
 
+    const sceneLive =
+      chapterEdit && openId
+        ? msIndex.byScene.get(openId) ?? live
+        : live;
     const sceneScope = openId
       ? {
           ...scopeStats(
-            live,
-            sessionBaselines.scenes.get(openId) ?? live.words
+            sceneLive,
+            sessionBaselines.scenes.get(openId) ?? sceneLive.words
           ),
           tokens: metrics.tokens,
         }
       : null;
 
     let chapterScope = null;
-    if (chapterId) {
+    if (chapterEdit) {
+      const chapterBaseline =
+        sessionBaselines.chapters.get(chapterEdit.chapter_id) ?? live.words;
+      chapterScope = scopeStats(live, chapterBaseline);
+    } else if (chapterId) {
       const chapterLive = sumScenesExcept(
         msIndex.byScene,
         chapterSceneIds(msIndex, chapterId),
@@ -1964,12 +2227,20 @@ export function IdeShell({
       chapterScope = scopeStats(chapterLive, chapterBaseline);
     }
 
-    const msLive = sumScenesExcept(
+    let msLive = sumScenesExcept(
       msIndex.byScene,
       msIndex.byScene.keys(),
-      inManuscript ? openId : null,
-      inManuscript ? live : null
+      !chapterEdit && inManuscript ? openId : null,
+      !chapterEdit && inManuscript ? live : null
     );
+    if (chapterEdit) {
+      const previous = msIndex.byChapter.get(chapterEdit.chapter_id);
+      msLive = {
+        words: msLive.words - (previous?.words ?? 0) + live.words,
+        characters:
+          msLive.characters - (previous?.characters ?? 0) + live.characters,
+      };
+    }
     const manuscriptScope = scopeStats(
       msLive,
       sessionBaselines.manuscript
@@ -1980,7 +2251,7 @@ export function IdeShell({
       chapter: chapterScope,
       manuscript: manuscriptScope,
     };
-  }, [metrics, sceneId, msIndex, sessionBaselines]);
+  }, [metrics, sceneId, msIndex, sessionBaselines, chapterEdit, caretSceneId]);
 
   const defaultLayout = useMemo(() => {
     try {
@@ -2115,6 +2386,44 @@ export function IdeShell({
               {requestingLock ? "Requesting…" : "Request Edit Lock"}
             </Button>
           )}
+          <div className="flex overflow-hidden rounded-md border border-ink-200 text-xs">
+            <button
+              type="button"
+              className={cn(
+                "px-2 py-1",
+                editorMode === "scene" ? "bg-ink-800 text-paper" : "bg-paper"
+              )}
+              onClick={() => {
+                if (chapterEditRef.current) {
+                  void commitChapterEdit({ confirmStructural: true });
+                } else {
+                  setEditorMode("scene");
+                }
+              }}
+            >
+              Scene
+            </button>
+            <button
+              type="button"
+              className={cn(
+                "px-2 py-1",
+                editorMode === "chapter" ? "bg-ink-800 text-paper" : "bg-paper"
+              )}
+              onClick={() => {
+                const chapterId =
+                  chapterEditRef.current?.chapter_id ||
+                  (sceneId ? msIndex.sceneChapter.get(sceneId) : null);
+                if (!chapterId) {
+                  window.alert("Open a manuscript scene or chapter first.");
+                  return;
+                }
+                setEditorMode("chapter");
+                void enterChapterEdit(chapterId);
+              }}
+            >
+              Chapter
+            </button>
+          </div>
           <Button
             size="sm"
             variant="secondary"
@@ -2222,7 +2531,9 @@ export function IdeShell({
             loreCards={loreCards}
             assetImages={assetImages}
             trashItems={trashItems}
-            selectedSceneId={folderFocus ? null : sceneId}
+            selectedSceneId={
+              folderFocus ? null : chapterEdit ? caretSceneId || sceneId : sceneId
+            }
             selectedLoreId={selectedLoreId}
             readOnly={readOnly}
             projectSlug={projectSlug}
@@ -2260,6 +2571,10 @@ export function IdeShell({
             onDeleteNode={onDeleteNode}
             onCombineScenes={onCombineScenes}
             onSplitScene={onSplitScene}
+            onEditChapter={(chapterId) => {
+              setEditorMode("chapter");
+              void enterChapterEdit(chapterId);
+            }}
             onRestoreTrash={onRestoreTrash}
             onEmptyTrash={onEmptyTrash}
             onSelectTrashScene={onSelectTrashScene}
@@ -2309,6 +2624,35 @@ export function IdeShell({
               />
             )}
             <div className="min-h-0 flex-1">
+            {chapterEdit && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-200 bg-ink-50 px-3 py-1.5 text-xs text-ink-700">
+                <span>
+                  Chapter Edit · {chapterEdit.chapter_title || "Chapter"}
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={readOnly}
+                    onClick={() =>
+                      void commitChapterEdit({ confirmStructural: true })
+                    }
+                  >
+                    Save & Exit
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={readOnly}
+                    onClick={() => void discardChapterEdit()}
+                  >
+                    Discard
+                  </Button>
+                </div>
+              </div>
+            )}
             {trashPreview ? (
               <div className="flex h-full flex-col">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-200 bg-ink-50 px-3 py-1.5 text-xs text-ink-700">
@@ -2351,7 +2695,7 @@ export function IdeShell({
                   />
                 </div>
               </div>
-            ) : folderFocus ? (
+            ) : folderFocus && !chapterEdit ? (
               <FolderPlaceholder
                 kind={folderFocus.kind}
                 title={folderFocus.title}
@@ -2368,14 +2712,28 @@ export function IdeShell({
             ) : (
               <SceneEditor
                 ref={sceneEditorRef}
-                key={`${sceneId ?? "none"}:${JSON.stringify(
+                key={`${
+                  chapterEdit
+                    ? `chapter:${chapterEdit.chapter_id}`
+                    : sceneId ?? "none"
+                }:${JSON.stringify(
                   projectConfig?.typography || {}
                 )}:${JSON.stringify(userPreferences?.typography || {})}`}
                 html={html}
                 editable={!readOnly}
                 loreCards={loreCards}
                 projectSlug={projectSlug}
-                sceneId={sceneId ?? undefined}
+                sceneId={
+                  chapterEdit
+                    ? caretSceneId || chapterEdit.first_scene_id
+                    : sceneId ?? undefined
+                }
+                chapterMode={Boolean(chapterEdit)}
+                chapterAnnotations={chapterEdit?.annotations}
+                onInsertSceneBreak={() => void onInsertSceneBreak()}
+                onCaretSceneChange={setCaretSceneId}
+                firstChapterSceneId={chapterEdit?.first_scene_id}
+                scrollToChapterSceneId={scrollToChapterSceneId}
                 customStyles={customStyles}
                 projectFonts={projectFonts}
                 emojiFontColor={projectConfig?.emoji_font_color}
@@ -2464,8 +2822,8 @@ export function IdeShell({
           }}
         >
           <Inspector
-            meta={folderFocus ? null : scene?.meta ?? null}
-            folderFocus={folderFocus}
+            meta={folderFocus && !chapterEdit ? null : scene?.meta ?? null}
+            folderFocus={chapterEdit ? null : folderFocus}
             projectSlug={projectSlug}
             defaultChapterHeaderImage={
               projectConfig?.default_chapter_header_image ?? null
@@ -2484,9 +2842,15 @@ export function IdeShell({
             onRestoreLore={onRestoreLore}
             onRefreshRelated={() => void refreshRelated()}
             anchors={
-              sceneId
-                ? anchorsInHtml(html, sceneId, scene?.title || "Scene")
-                : []
+              chapterEdit
+                ? anchorsInHtml(
+                    html,
+                    caretSceneId || chapterEdit.first_scene_id,
+                    chapterEdit.chapter_title || "Chapter"
+                  )
+                : sceneId
+                  ? anchorsInHtml(html, sceneId, scene?.title || "Scene")
+                  : []
             }
             onJumpAnchor={(slug) => {
               const escaped = CSS.escape(slug);
@@ -2502,7 +2866,11 @@ export function IdeShell({
         scene={statusMetrics.scene}
         chapter={statusMetrics.chapter}
         manuscript={statusMetrics.manuscript}
-        sceneTitle={scene?.title ?? null}
+        sceneTitle={
+          chapterEdit
+            ? chapterEdit.chapter_title || scene?.title || null
+            : scene?.title ?? null
+        }
         readOnly={readOnly}
         saving={saving}
       />
@@ -2559,6 +2927,12 @@ export function IdeShell({
                   void (async () => {
                     setLockReqBusy(true);
                     try {
+                      if (chapterEditRef.current) {
+                        const committed = await commitChapterEdit({
+                          confirmStructural: true,
+                        });
+                        if (!committed && chapterEditRef.current) return;
+                      }
                       await api.respondLock(projectSlug, {
                         req_id: incomingLockReq.req_id,
                         action: "yield",

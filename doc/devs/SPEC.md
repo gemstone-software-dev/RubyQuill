@@ -111,14 +111,16 @@ Default (content = local):
 ├── .rq.lock.req                    # Shared: lock request semaphore
 ├── rq.project_config.json          # Project settings, styles, fonts, compile targets
 ├── _wal/                           # Always machine-local (even with custom path)
-│   └── 0195f8a2-7c4b-7...ndjson    # Append-only ProseMirror Step WAL per scene
+│   ├── 0195f8a2-7c4b-7...ndjson    # Append-only ProseMirror Step WAL per scene
+│   ├── active_chapter_edit.json    # Open Chapter Edit session sidecar
+│   └── chapter_<id>.html/.ndjson   # Stitched chapter buffer + WAL
 ├── _meta/
 │   ├── restore_points.json         # Intentional revision timeline (Save/Close/Compare)
 │   ├── rq-git.bundle               # Shared: Dulwich git bundle
 │   └── rq-git.json                 # Shared: { git_sha, created_at, machine_name, ... }
 ├── _trash/                         # Soft-deleted scenes and lore cards (never hard-unlink)
 │   └── _folder.json
-├── _lineage/                       # Combine/split id maps + parked scene payloads (not trash)
+├── _lineage/                       # Combine/split/rewrite id maps + parked scene payloads (not trash)
 ├── _spell/
 │   └── project.dic                 # Hunspell-style custom word list (one word per line)
 ├── manuscript/                     # Section → Chapter → Scene
@@ -166,7 +168,7 @@ Default (content = local):
    - Named (theme-remapped in the editor): `<span class="theme_red">…</span>` (`red|green|blue|yellow|orange|purple|brown|grey`).
    - Custom hex: `<span class="custom_color_a1b2c3">…</span>` (six lowercase hex digits, no `#`).
 5. **Lists:** `data-rq-list-style` on `<ul>` / `<ol>` (`disc|circle|square|dash|none` or ordered variants).
-6. **Scene breaks:** Inline TipTap markers `<hr data-rq-break="none|minor|major">` (authors insert **minor** / **none**; **major** is legacy in-scene). Binder **major breaks** are separate leaf nodes (`type: "break"`) — JSON sidecar only (`{id}.json`, no HTML) listed in a chapter/matter `_folder.json` `order`. Compile emits `<hr data-rq-break="major">` for binder breaks (with project ornament) and `<hr data-rq-break="minor">` between adjacent scenes.
+6. **Scene breaks:** In-scene TipTap spacers are `<hr data-rq-break="spacer">`. Legacy `none` is accepted on parse and rewritten to `spacer`. Authors do not insert in-scene `minor`/`major` pills; **Insert Break** splits the scene (or inserts a Chapter Edit divider). Binder **major breaks** are separate leaf nodes (`type: "break"`) — JSON sidecar only (`{id}.json`, no HTML) listed in a chapter/matter `_folder.json` `order`. Compile emits `<hr data-rq-break="major">` for binder breaks (with project ornament) and `<hr data-rq-break="minor">` between adjacent scenes. Compile CSS still matches leftover `none` in unmigrated HTML.
 7. **Footnotes:** Inline ref `<sup data-rq-fn-ref="<id>"><a href="#fn-<id>" role="doc-noteref">[<id>]</a></sup>` plus an optional scene-end container (omitted when empty):
    ```html
    <div class="rq-footnotes" data-rq-footnotes="true">
@@ -181,7 +183,7 @@ Default (content = local):
    <span data-rq-anchor="wal" id="rq-wal"></span>
    ```
 
-   `data-rq-target` is a chapter or scene UUIDv7, or an anchor slug (`[A-Za-z0-9_-]+`, unique in the project). The element text is the last resolved label. Compile rewrites `href` (chapter file, `#rq-scene-{id}`, or `#rq-{slug}`) and numbers chapters from the include set. A scene reference follows `_lineage` (active combine/split → `outputs[0]`, so a split lands on the before-half). An undone record maps outputs back to `inputs[0]`. Named anchors do not follow that chain; they travel inside the scene HTML.
+   `data-rq-target` is a chapter or scene UUIDv7, or an anchor slug (`[A-Za-z0-9_-]+`, unique in the project). The element text is the last resolved label. Compile rewrites `href` (chapter file, `#rq-scene-{id}`, or `#rq-{slug}`) and numbers chapters from the include set. A scene reference follows `_lineage` (active combine/split/rewrite → `outputs[0]`, so a split lands on the before-half). An undone record maps outputs back to `inputs[0]`. Named anchors do not follow that chain; they travel inside the scene HTML.
 9. **Annotations (comments):** Not embedded in scene HTML. Each note is
    `<scene_id>.annotations/<uuid7>.json` beside the scene (see §12a). Legacy
    `<mark data-rq-comment="…">` marks are migrated out of HTML on scene load.
@@ -225,7 +227,21 @@ Structural ops (API `POST …/scenes/combine` and `…/scenes/split`) create **n
 - **Combine** adjacent scenes A then B (same parent `order`, no node between): body is A+B concatenated (no break); title = A’s; sidecar merged (A wins `status`/`pov`/`setting` when set; `notes`/`summary` concatenated); B footnote ids renamed on clash; annotations remapped with an offset.
 - **Split** at caret: before → B (A’s title), after → C (`"{title} (cont)"`); sidecar duplicated; footnotes follow refs (aside duplicated if both sides still reference); spanning annotations duplicated with clipped anchors.
 
-Each op writes `_lineage/<op_id>.json` (`op`, `parent_relpath`, `order_index`, `inputs`, `outputs`, `cut_pos`, `undone`, `stale`) and one payload per parked scene (`<op_id>/<scene_id>.json`: html, sidecar, annotations). Outputs stay live. Undo snapshots the live outputs into that folder, restores inputs at `order_index`, and sets `undone`. Redo requires those restored inputs to still match the snapshot hash; an edit or a deleted output marks the record `stale`. Ctrl+Z / Ctrl+Shift+Z run after TipTap history is empty. Empty Trash does not remove `_lineage/`.
+Each op writes `_lineage/<op_id>.json` (`op`, `parent_relpath`, `order_index`, `inputs`, `outputs`, `cut_pos`, `undone`, `stale`, `undoable`) and one payload per parked scene (`<op_id>/<scene_id>.json`: html, sidecar, annotations). `op` is `combine`, `split`, or `rewrite` (N inputs, M outputs). Outputs stay live. Undo snapshots the live outputs into that folder, restores inputs at `order_index`, and sets `undone`. Redo requires those restored inputs to still match the snapshot hash; an edit or a deleted output marks the record `stale`. Ctrl+Z / Ctrl+Shift+Z run after TipTap history is empty and skip records with `undoable: false` (open-time break migration). Empty Trash does not remove `_lineage/`.
+
+### Chapter Edit
+
+Manuscript Chapter Edit stitches one chapter’s scenes (and binder major-break leaves) into a machine-local buffer. Front/back matter stay single-scene.
+
+- Enter creates a Restore Point, writes `_wal/active_chapter_edit.json` and `_wal/chapter_<id>.html`, and returns stitched HTML. Scene files stay untouched until write-back.
+- Between scenes the buffer contains a `SceneDivider` (`div.rq-scene-divider`) whose visible child is the existing minor or major `hr`. Attributes carry prev/next scene IDs, next title, `break_kind` (`normal`|`major`), and major-break id.
+- Footnotes merge into one chapter-end drawer; colliding ids are renamed and stored in `footnote_id_map`. Annotations project into stitched coordinates and reattach by quote/prefix/suffix when offsets drift.
+- Checkpoints persist chapter HTML and ProseMirror steps under `_wal/chapter_<id>.*`. Crash resume re-enters Chapter Edit from the sidecar and trailing chapter WAL steps. Per-scene WAL replay is skipped for scenes in the active chapter.
+- Commit slices on divider nodes, rejects empty slices, and classifies clusters: in-place overwrite keeps the scene UUID; split, merge, or mixed rewrite mint new UUIDv7s and park inputs in `_lineage/` as `op: "rewrite"`. Removed major-break leaves go to Trash. Discard drops the buffer and leaves scenes unchanged.
+
+### Open-time break migration
+
+When `scene_breaks_as_scenes` is not true, a read-write open promotes leftover in-scene pills: top-level `minor` breaks become scene splits; legacy in-scene `major` breaks become a split plus a binder major-break leaf; `none` is rewritten to `spacer` and stays in-scene. Leading, trailing, and doubled structural breaks are stripped. Each rewritten scene gets one non-undoable lineage `split` record. Restored backups omit the flag so the next open migrates.
 
 ---
 
@@ -261,7 +277,8 @@ Default seed on project create:
   "default_chapter_header_image": null,
   "custom_styles": { },
   "project_fonts": [],
-  "lore_bfs": { "max_depth": 2, "max_token_budget": 4000 }
+  "lore_bfs": { "max_depth": 2, "max_token_budget": 4000 },
+  "scene_breaks_as_scenes": true
 }
 ```
 
@@ -287,6 +304,7 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `cover_image` | Project-relative image path for EPUB cover (`assets/images/…`) or `null`. |
 | `major_break_ornament` | Project-relative image for binder major breaks (`assets/images/…`), or `null` for the stock triple-quill SVG (`frontend/public/ornaments/major_scene_break.svg` / compile stock). |
 | `default_chapter_header_image` | Project-relative image used when a chapter’s `header_image` is null (`assets/images/…`), or `null` for none. |
+| `scene_breaks_as_scenes` | `true` after leftover in-scene minor/major pills have been promoted to binder scenes. New projects seed `true`. Missing/false triggers open-time migration. |
 
 ### `export_font_colors`
 
@@ -439,6 +457,10 @@ Git remains the snapshot store; this index is the authoritative filter for the r
 ---
 
 ## 10. WAL
+
+### Chapter Edit WAL (`_wal/chapter_<chapter_uuid7>.ndjson`)
+
+Same step/checkpoint line shapes as the scene WAL, keyed by `chapter_<id>`. The stitched HTML checkpoint is `_wal/chapter_<id>.html`. `active_chapter_edit.json` records the open session (`chapter_id`, `original_order`, footnote map, scene sidecars).
 
 ### Scene WAL (`_wal/<scene_uuid7>.ndjson`)
 

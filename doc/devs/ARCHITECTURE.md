@@ -43,9 +43,9 @@ Lock file shape: [`SPEC.md`](./SPEC.md#8-lock-files-rqlock--rqlockreq).
 
 ## 4. WAL, checkpoints, crash recovery & Git
 
-1. **Keystroke streaming:** On TipTap `onTransaction` where `docChanged`, serialize ProseMirror steps and stream over WebSocket (or REST) into `_wal/<scene_uuid7>.ndjson`.
+1. **Keystroke streaming:** On TipTap `onTransaction` where `docChanged`, serialize ProseMirror steps and stream over WebSocket (or REST) into `_wal/<scene_uuid7>.ndjson`. Chapter Edit streams `chapter_wal_steps` into `_wal/chapter_<id>.ndjson`.
 2. **Atomic HTML checkpoints:** Every ~30s if dirty, on scene switch, or explicit Save — write `*.html.tmp`, fsync, atomic rename; append a checkpoint marker to the WAL.
-3. **Crash recovery (scenes):** On scene load, if trailing `"steps"` entries exist after the last checkpoint, replay via `Step.fromJSON` so keystrokes (and undo history) are not lost.
+3. **Crash recovery (scenes):** On scene load, if trailing `"steps"` entries exist after the last checkpoint, replay via `Step.fromJSON` so keystrokes (and undo history) are not lost. If `_wal/active_chapter_edit.json` exists, the client re-enters Chapter Edit and replays chapter WAL steps; per-scene replay is skipped for scenes in that chapter.
 4. **Ops WAL (structure):** Multi-step binder/trash/lore mutations append `intent`/`confirm` (or `abort`) lines to `_wal/ops.ndjson`. No duplicated trash metadata — FS is authoritative. On project open, incomplete intents are finished idempotently.
 5. **Git auto-commit (Dulwich):** Every `git_auto_commit` interval of active editing, on manual checkpoint, or clean project close: stage all and commit as `local_admin <local@rubyquill.org>` (no system `git` binary required).
 6. **Restore Points:** Intentional revision boundaries written to `_meta/restore_points.json` on Save, Close (including Open-of-another-project via close-current), entering Revision Compare, and after whole-scene restore. Dirty → HTML checkpoint + Git commit (`restore point: <reason>`); clean → RP points at current HEAD. Periodic WAL flushes are not RPs. `created_at` is UTC `Z`; UI shows locale local time. `created_by` carries `user_id` for multi-author.
@@ -63,7 +63,7 @@ WAL line formats: [`SPEC.md`](./SPEC.md#10-wal). Restore Points: [`SPEC.md`](./S
 - Fixed toolbar (tabs: **Project | Home | Lists | Table | Insert**) plus TipTap **BubbleMenu** on non-empty selection.
 - **Project** (icon ribbon): New / Open / Close (flush+release), Save (checkpoint+git), Backup (`.zip` + `RubyQuill-backup;v1` comment + recovery kit), Cloud backup now (visible when editing; disabled until offsite backups enabled), Restore (overwrite or restore-as; legacy `.rquill` ok), Compile, Rename, Delete.
 - **Project settings** (binder gear or Home paintbrush → Styles): Thunderbird-style sidebar dialog — General, Export, Styles, Fonts, Footnotes (`lore_bfs` deferred).
-- Home: style pickers + paintbrush (opens Styles settings), inline marks, align/indent/blockquote. Insert: Scene Break (minor), Footnote, Comment, Image, heading shortcuts. Major breaks are binder leaves (quill icon); ornament from Export settings (`major_break_ornament` or stock triple-quill SVG). Binder can **combine** adjacent scenes or **split** the open scene at the caret (new UUIDs; inputs parked in `_lineage/`, not trash). Ctrl+Z / Ctrl+Shift+Z undo and redo that stack after TipTap history is empty.
+- Home: style pickers + paintbrush (opens Styles settings), inline marks, align/indent/blockquote. Insert: Scene Break (splits the open scene, or inserts a Chapter Edit divider), Footnote, Comment, Image, heading shortcuts. In-scene spacers remain `<hr data-rq-break="spacer">`. Major breaks are binder leaves (quill icon); ornament from Export settings (`major_break_ornament` or stock triple-quill SVG). Binder can **combine** adjacent scenes or **split** the open scene at the caret (new UUIDs; inputs parked in `_lineage/`, not trash). Scene | Chapter toggle and Binder **Edit Chapter** open manuscript Chapter Edit. Ctrl+Z / Ctrl+Shift+Z undo and redo that stack after TipTap history is empty.
 
 ### Named styles & fonts
 

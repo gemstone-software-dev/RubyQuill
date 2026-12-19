@@ -7,6 +7,7 @@ import json
 from app.config import Settings
 from app.fs import annotations as ann_fs
 from app.fs import footnotes as fn_fs
+from app.fs import lineage as lineage_fs
 from app.fs import trash as trash_fs
 from app.fs.scene_operations import combine_scenes, split_scene
 from app.fs.scenes import SceneService
@@ -132,6 +133,11 @@ def test_combine_and_split_roundtrip(project: dict, settings: Settings):
     right = svc.load(user, slug, id_c)
     assert "Alpha" in left.body_html
     assert "Beta" in right.body_html
+    trashed_ids = {item["id"] for item in trash_fs.list_trash(slug, settings=settings)}
+    assert new_id not in trashed_ids
+    records = lineage_fs.list_records(slug, settings=settings)
+    assert records[-1]["op"] == "split"
+    assert new_id in records[-1]["inputs"]
 
 
 def test_combine_rejects_break_between(project: dict, settings: Settings):

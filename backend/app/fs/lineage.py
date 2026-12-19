@@ -102,6 +102,7 @@ def public_record(rec: dict[str, Any]) -> dict[str, Any]:
         "cut_pos": rec.get("cut_pos"),
         "undone": bool(rec.get("undone")),
         "stale": bool(rec.get("stale")),
+        "undoable": rec.get("undoable", True) is not False,
     }
 
 
@@ -322,6 +323,8 @@ def undo_target(
     for rec in reversed(records):
         if rec.get("undone"):
             continue
+        if rec.get("undoable") is False:
+            continue
         if rec.get("stale") or not _outputs_ready(project_slug, rec):
             return None
         if not _parent_ok(root, rec):
@@ -380,11 +383,12 @@ def record_operation(
     output_ids: list[str],
     cut_pos: int | None = None,
     op_id: str | None = None,
+    undoable: bool = True,
     settings: Settings | None = None,
 ) -> dict[str, Any]:
     """Park ``input_ids`` and write the manifest. Idempotent for ``op_id``."""
     settings = settings or get_settings()
-    if op not in ("combine", "split"):
+    if op not in ("combine", "split", "rewrite"):
         raise ValueError(f"Unknown lineage op: {op}")
     if not input_ids or not output_ids:
         raise ValueError("Lineage op needs inputs and outputs")
@@ -423,6 +427,7 @@ def record_operation(
         "cut_pos": cut_pos,
         "undone": False,
         "stale": False,
+        "undoable": bool(undoable),
         "input_hashes": {},
     }
     _write_json(existing_path, manifest)
@@ -464,7 +469,7 @@ def undo_lineage(
         if target is None:
             # Persist stale when the newest active record is blocked.
             for rec in reversed(records):
-                if rec.get("undone"):
+                if rec.get("undone") or rec.get("undoable") is False:
                     continue
                 if rec.get("stale") or not _outputs_ready(project_slug, rec) or not _parent_ok(
                     root, rec

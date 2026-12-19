@@ -271,6 +271,28 @@ export type OpenProjectResult = {
     conflict_branch?: string | null;
   } | null;
   tree: ManuscriptTree;
+  chapter_edit?: ChapterEditPayload | null;
+};
+
+export type ChapterEditScene = {
+  id: string;
+  title: string;
+  meta: Record<string, unknown>;
+};
+
+export type ChapterEditPayload = {
+  chapter_id: string;
+  chapter_title?: string;
+  chapter_relpath?: string;
+  body_html: string;
+  original_order: string[];
+  first_scene_id: string;
+  last_scene_id: string;
+  scenes: ChapterEditScene[];
+  annotations: Annotation[];
+  footnote_id_map?: Record<string, string>;
+  recovery_steps: unknown[];
+  resumed?: boolean;
 };
 
 export type CloudBackupConfig = {

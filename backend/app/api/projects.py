@@ -407,6 +407,10 @@ def open_project(slug: str, body: OpenProjectBody) -> dict[str, Any]:
         tab_id=body.tab_id,
         machine_name=user.get("machine", ""),
     )
+    if result.mode == "read_write":
+        from app.fs.break_migrate import migrate_scene_breaks
+
+        migrate_scene_breaks(project_slug, user_id=user["id"])
     project = ProjectService().get(project_slug)
     role_user = get_current_user(project_owner=str(project.get("owner") or ""))
     return {
@@ -422,7 +426,89 @@ def open_project(slug: str, body: OpenProjectBody) -> dict[str, Any]:
         "bundle_import": bundle_import,
         "git_conflict": git_conflict,
         "tree": _binder_tree_payload(project_slug),
+        "chapter_edit": _active_chapter_edit(project_slug),
     }
+
+
+def _active_chapter_edit(project_slug: str) -> dict[str, Any] | None:
+    from app.fs.chapter_edit import resume_chapter_edit
+
+    try:
+        return resume_chapter_edit(project_slug)
+    except (OSError, ValueError, FileNotFoundError):
+        return None
+
+
+class ChapterEditCommitBody(BaseModel):
+    body_html: str
+    annotations: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class ChapterEditCheckpointBody(BaseModel):
+    body_html: str
+
+
+@router.post("/{slug}/chapters/{chapter_id}/edit/enter")
+def chapter_edit_enter(slug: str, chapter_id: str) -> dict[str, Any]:
+    from app.fs.chapter_edit import enter_chapter_edit
+
+    project_slug = _slug_param(slug)
+    try:
+        return enter_chapter_edit(project_slug, chapter_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{slug}/chapters/{chapter_id}/edit/checkpoint")
+def chapter_edit_checkpoint(
+    slug: str, chapter_id: str, body: ChapterEditCheckpointBody
+) -> dict[str, Any]:
+    from app.fs.chapter_edit import checkpoint_chapter_edit
+
+    project_slug = _slug_param(slug)
+    try:
+        return checkpoint_chapter_edit(
+            project_slug, chapter_id, body_html=body.body_html
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/{slug}/chapters/{chapter_id}/edit/commit")
+def chapter_edit_commit(
+    slug: str, chapter_id: str, body: ChapterEditCommitBody
+) -> dict[str, Any]:
+    from app.fs.chapter_edit import commit_chapter_edit
+
+    project_slug = _slug_param(slug)
+    try:
+        result = commit_chapter_edit(
+            project_slug,
+            chapter_id,
+            body_html=body.body_html,
+            annotations=body.annotations,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    result["tree"] = _binder_tree_payload(project_slug)
+    return result
+
+
+@router.post("/{slug}/chapters/{chapter_id}/edit/discard")
+def chapter_edit_discard(slug: str, chapter_id: str) -> dict[str, Any]:
+    from app.fs.chapter_edit import discard_chapter_edit
+
+    project_slug = _slug_param(slug)
+    try:
+        return discard_chapter_edit(project_slug, chapter_id)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.patch("/{slug}")

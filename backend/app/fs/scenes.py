@@ -85,6 +85,22 @@ class SceneService:
             scene_id,
             scene_checkpoint_id=meta.get("checkpoint_id"),
         )
+        pending_steps = recovery.pending_steps
+        try:
+            from app.fs.paths import wal_dir
+
+            session_path = wal_dir(project_slug, self.settings) / "active_chapter_edit.json"
+            if session_path.is_file():
+                session = json.loads(session_path.read_text(encoding="utf-8"))
+                chapter_ids = {
+                    str(scene.get("id"))
+                    for scene in (session.get("scenes") or [])
+                    if isinstance(scene, dict) and scene.get("id")
+                }
+                if scene_id in chapter_ids:
+                    pending_steps = []
+        except (OSError, ValueError, json.JSONDecodeError, TypeError):
+            pending_steps = recovery.pending_steps
 
         return SceneDocument(
             id=scene_id,
@@ -94,7 +110,7 @@ class SceneService:
             meta=meta,
             html_path=str(html_path),
             meta_path=str(meta_path),
-            recovery_steps=recovery.pending_steps,
+            recovery_steps=pending_steps,
             last_checkpoint_id=recovery.last_checkpoint_id or meta.get("checkpoint_id"),
         )
 

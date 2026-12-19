@@ -69,6 +69,10 @@ def _recover_dispatch(
         _recover_combine_scenes(project_slug, args, settings=settings)
     elif op == "split_scene":
         _recover_split_scene(project_slug, args, settings=settings)
+    elif op == "split_scene_slices":
+        _recover_split_scene_slices(project_slug, args, settings=settings)
+    elif op == "chapter_edit_commit":
+        _recover_chapter_edit_commit(project_slug, args, settings=settings)
     elif op in ("soft_delete_break", "restore_break"):
         # Break trash ops are idempotent via soft_delete/restore bodies.
         if op == "soft_delete_break":
@@ -157,6 +161,28 @@ def _recover_split_scene(
             )
         return
     raise ValueError("Incomplete split_scene cannot be recovered without HTML halves")
+
+
+def _recover_split_scene_slices(
+    project_slug: str, args: dict[str, Any], *, settings: Settings
+) -> None:
+    from app.fs.tree import find_scene_paths
+
+    scene_id = args.get("scene_id")
+    if scene_id and not find_scene_paths(project_slug, str(scene_id)):
+        return
+    raise ValueError("Incomplete split_scene_slices cannot be recovered")
+
+
+def _recover_chapter_edit_commit(
+    project_slug: str, args: dict[str, Any], *, settings: Settings
+) -> None:
+    from app.fs.chapter_edit import active_session_path
+
+    chapter_id = str(args.get("chapter_id") or "")
+    if chapter_id and not active_session_path(project_slug, settings=settings).is_file():
+        return
+    raise ValueError("Incomplete chapter_edit_commit cannot be recovered")
 
 
 def _recover_create_node(

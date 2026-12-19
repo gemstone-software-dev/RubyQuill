@@ -133,6 +133,7 @@ body {
   font-style: italic;
 }
 
+.prose-editor hr[data-rq-break="spacer"],
 .prose-editor hr[data-rq-break="none"] {
   border: none;
   height: 1px;
@@ -145,6 +146,14 @@ body {
   height: 1.5em;
   margin: 1em 0;
   background: transparent;
+}
+
+.prose-editor .rq-scene-divider {
+  margin: 0.25em 0;
+}
+
+.prose-editor .rq-scene-divider hr {
+  cursor: pointer;
 }
 
 .prose-editor hr[data-rq-break="major"] {

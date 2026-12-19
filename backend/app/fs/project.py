@@ -66,6 +66,7 @@ DEFAULT_PROJECT = {
     "project_fonts": [],
     "typography": normalize_preferences({})["typography"],
     "lore_bfs": {"max_depth": 2, "max_token_budget": 4000},
+    "scene_breaks_as_scenes": True,
 }
 
 

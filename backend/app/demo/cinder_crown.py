@@ -182,11 +182,12 @@ SCENE_BODIES: dict[str, str] = {
         "“Down!” Kaelen hissed, dragging Seraphina back beneath the ledge of basalt.",
         "Above them, a vast silhouette blotted out the early stars. Vaelith did not flap like a hawk; he sailed on the rising thermals, wings wide as a galleon’s mainsail, embers drifting like dying fireflies from the vents along his ribs. The air smelled sharply of ozone and hot forge-slag. For ten agonizing heartbeats, the shadow lingered over the ridge—then banked slowly back toward the upper peak.",
         "Neither of them moved until the beating of the wings faded into the mountain wind.",
+    ),
+    "Shadows Beneath the Ridge (cont)": _p(
         "“He’s larger than the ledger made him sound,” Seraphina whispered, her knuckles white around her cloak.",
         "“Bigger target,” Kaelen murmured, though his pulse was hammering against his ribs. “He returns to the crater before midnight. That gives us an hour to reach the western fissure and set your rime-salts before he settles.”",
-    )
-    + '<hr data-rq-break="minor" />'
-    + _p(
+    ),
+    "The Moonrise Climb": _p(
         "By moonrise, the ridge was silent once more. They left the mule behind with enough oats for three days, tied their dampened wool masks around their throats, and began the climb toward the dark mouth of Mount Pyre.",
     ),
     "The Obsidian Mouth": _p(
@@ -242,6 +243,8 @@ MANUSCRIPT = [
                 "scenes": [
                     "Crossing the Scorched Ford",
                     "Shadows Beneath the Ridge",
+                    "Shadows Beneath the Ridge (cont)",
+                    "The Moonrise Climb",
                 ],
             },
         ],
@@ -423,6 +426,7 @@ def apply_project_metadata(
     cfg["dedication"] = DEDICATION
     cfg["copyright"] = AUTHOR
     cfg["imprint_name"] = IMPRINT_NAME
+    cfg["scene_breaks_as_scenes"] = True
     cfg["updated_at"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     cfg_path.write_text(
         json.dumps(cfg, indent=2, ensure_ascii=False) + "\n",

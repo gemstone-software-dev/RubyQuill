@@ -224,6 +224,8 @@ def restore_project(
         config["slug"] = slug
         config["title"] = title
         config["shared"] = False
+        # Next read-write open migrates leftover in-scene break pills.
+        config.pop("scene_breaks_as_scenes", None)
         # Every restore lands on this install, so the current user becomes owner.
         config["owner"] = settings.user_name
         config_path = project_src / PROJECT_CONFIG_NAME

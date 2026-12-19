@@ -77,6 +77,7 @@ type Props = {
   onInsertImage: () => void;
   onInsertCrossRef?: () => void;
   onInsertAnchor?: () => void;
+  onInsertSceneBreak?: () => void;
   fileActions?: ProjectTabActions;
   projectSlug?: string;
   sceneId?: string;
@@ -147,6 +148,7 @@ export function EditorToolbar({
   onInsertImage,
   onInsertCrossRef,
   onInsertAnchor,
+  onInsertSceneBreak,
   fileActions,
   projectSlug,
   sceneId,
@@ -639,9 +641,7 @@ export function EditorToolbar({
               variant="ghost"
               className="h-7 px-2 text-xs"
               disabled={disabled}
-              onClick={() =>
-                editor.chain().focus().insertSceneBreak("minor").run()
-              }
+              onClick={() => onInsertSceneBreak?.()}
             >
               Break
             </Button>

@@ -33,6 +33,7 @@ import {
   type FootnoteMarkerStyle,
 } from "@/lib/footnotes";
 import { SceneBreak } from "./extensions/sceneBreak";
+import { SceneDivider, sceneIdAtPos } from "./extensions/sceneDivider";
 import { footnoteExtensions } from "./extensions/footnote";
 import { AnnotationHighlight } from "./extensions/annotationHighlight";
 import {
@@ -40,6 +41,11 @@ import {
   refreshLoreHighlight,
 } from "./extensions/loreHighlight";
 import { loadSceneAnnotations } from "@/lib/annotations";
+import {
+  reattachAnnotations,
+  setAnnotationHighlights,
+  getAnnotationHighlights,
+} from "./extensions/annotationHighlight";
 import {
   RevisionDiff,
   setRevisionDiff,
@@ -106,6 +112,11 @@ export type SceneEditorHandle = {
   canRedo: () => boolean;
   /** Clear TipTap undo/redo stacks after a structural op. */
   clearHistory: () => void;
+  getHTML: () => string;
+  insertSceneDivider: () => boolean;
+  toggleDividerKind: () => boolean;
+  getActiveSceneId: (firstSceneId: string) => string;
+  getLiveAnnotations: () => import("./extensions/annotationHighlight").AnnotationHighlightItem[];
 };
 
 type Props = {
@@ -136,6 +147,12 @@ type Props = {
   /** Scroll the named anchor into view after the scene loads. */
   scrollToAnchor?: string | null;
   onCompareChangeCount?: (n: number) => void;
+  chapterMode?: boolean;
+  chapterAnnotations?: import("@/api/types").Annotation[];
+  onInsertSceneBreak?: () => void;
+  onCaretSceneChange?: (sceneId: string) => void;
+  firstChapterSceneId?: string;
+  scrollToChapterSceneId?: string | null;
 };
 
 function insertAnchor(editor: Editor | null) {
@@ -179,6 +196,12 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
     compareBaseHtml = null,
     onCompareChangeCount,
     scrollToAnchor = null,
+    chapterMode = false,
+    chapterAnnotations,
+    onInsertSceneBreak,
+    onCaretSceneChange,
+    firstChapterSceneId,
+    scrollToChapterSceneId = null,
   },
   ref
 ) {
@@ -239,6 +262,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
         placeholder: "Begin the scene…",
       }),
       SceneBreak,
+      ...(chapterMode ? [SceneDivider] : []),
       AnnotationHighlight,
       LoreHighlight,
       RevisionDiff,
@@ -352,6 +376,16 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
       clearHistory: () => {
         // Scene switches remount the editor (fresh history). No-op when staying put.
       },
+      getHTML: () => editor?.getHTML() ?? "",
+      insertSceneDivider: () =>
+        Boolean(editor?.chain().focus().insertSceneDivider().run()),
+      toggleDividerKind: () =>
+        Boolean(editor?.chain().focus().toggleSceneDividerKind().run()),
+      getActiveSceneId: (firstSceneId: string) => {
+        if (!editor) return firstSceneId;
+        return sceneIdAtPos(editor, editor.state.selection.from, firstSceneId);
+      },
+      getLiveAnnotations: () => getAnnotationHighlights(editor!),
     }),
     [editor, editable]
   );
@@ -418,11 +452,43 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
   }, [editor, loreCards]);
 
   useEffect(() => {
-    if (!editor || !projectSlug || !sceneId) return;
+    if (!editor) return;
+    if (chapterMode && chapterAnnotations) {
+      const items = reattachAnnotations(editor.state.doc, chapterAnnotations);
+      setAnnotationHighlights(editor, items);
+      return;
+    }
+    if (!projectSlug || !sceneId) return;
     void loadSceneAnnotations(editor, projectSlug, sceneId).catch(
       console.error
     );
-  }, [editor, projectSlug, sceneId]);
+  }, [editor, projectSlug, sceneId, chapterMode, chapterAnnotations]);
+
+  useEffect(() => {
+    if (!editor || !chapterMode || !firstChapterSceneId) return;
+    const emit = () => {
+      onCaretSceneChange?.(
+        sceneIdAtPos(editor, editor.state.selection.from, firstChapterSceneId)
+      );
+    };
+    editor.on("selectionUpdate", emit);
+    emit();
+    return () => {
+      editor.off("selectionUpdate", emit);
+    };
+  }, [editor, chapterMode, firstChapterSceneId, onCaretSceneChange]);
+
+  useEffect(() => {
+    if (!editor || !chapterMode || !scrollToChapterSceneId) return;
+    if (scrollToChapterSceneId === firstChapterSceneId) {
+      editor.commands.focus("start");
+      return;
+    }
+    const el = editor.view.dom.querySelector(
+      `[data-rq-next-scene="${CSS.escape(scrollToChapterSceneId)}"]`
+    );
+    el?.scrollIntoView({ block: "center" });
+  }, [editor, chapterMode, firstChapterSceneId, scrollToChapterSceneId, html]);
 
   useEffect(() => {
     if (!editor) return;
@@ -487,6 +553,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
       onInsertImage={() => setPickerOpen(true)}
       onInsertCrossRef={() => setXrefOpen(true)}
       onInsertAnchor={() => insertAnchor(editor)}
+      onInsertSceneBreak={onInsertSceneBreak}
     >
       <div className="flex h-full flex-col bg-paper">
         <style>{styleCss}</style>
@@ -504,6 +571,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
             onInsertImage={() => setPickerOpen(true)}
             onInsertCrossRef={() => setXrefOpen(true)}
             onInsertAnchor={() => insertAnchor(editor)}
+            onInsertSceneBreak={onInsertSceneBreak}
           />
         )}
         <div

@@ -52,6 +52,8 @@ def test_backup_and_restore_create(settings: Settings, user_id: str):
     assert result.overwritten is False
     restored = settings.projects_dir / slug
     assert (restored / PROJECT_CONFIG_NAME).is_file()
+    cfg = json.loads((restored / PROJECT_CONFIG_NAME).read_text(encoding="utf-8"))
+    assert "scene_breaks_as_scenes" not in cfg
     for kit in RECOVERY_KIT_FILES:
         assert not (restored / kit).exists()
 

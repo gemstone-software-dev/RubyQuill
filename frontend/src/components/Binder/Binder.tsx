@@ -202,6 +202,7 @@ type Props = {
   onDeleteNode: (req: DeleteNodeRequest) => Promise<void>;
   onCombineScenes?: (sceneAId: string, sceneBId: string) => Promise<void>;
   onSplitScene?: (sceneId: string) => Promise<void>;
+  onEditChapter?: (chapterId: string) => void;
   onRestoreTrash: (itemId: string) => Promise<void>;
   onEmptyTrash: () => Promise<void>;
   /** Open a trashed scene read-only in the center pane. */
@@ -392,6 +393,7 @@ function SortableRow({
   onAddBreak,
   onCombineWithNext,
   onSplitAtCaret,
+  onEditChapter,
   onDelete,
   onSetHeaderImage,
   onClearHeaderImage,
@@ -418,6 +420,7 @@ function SortableRow({
   onAddBreak?: () => void;
   onCombineWithNext?: () => void;
   onSplitAtCaret?: () => void;
+  onEditChapter?: () => void;
   onDelete?: () => void;
   onSetHeaderImage?: () => void;
   onClearHeaderImage?: () => void;
@@ -499,6 +502,15 @@ function SortableRow({
                 : kind === "break"
                   ? "Add Scene"
                   : "Add Scene"}
+            </ContextMenu.Item>
+          )}
+          {kind === "chapter" && onEditChapter && (
+            <ContextMenu.Item
+              disabled={disabled}
+              className={menuItemClass()}
+              onSelect={() => onEditChapter()}
+            >
+              Edit Chapter
             </ContextMenu.Item>
           )}
           {kind === "chapter" && onAddChild && (
@@ -622,6 +634,7 @@ export function Binder({
   onDeleteNode,
   onCombineScenes,
   onSplitScene,
+  onEditChapter,
   onRestoreTrash,
   onEmptyTrash,
   onSelectTrashScene,
@@ -1649,6 +1662,11 @@ export function Binder({
                                     parentRelpath: sectionPath,
                                     afterId: chapter.id,
                                   })
+                                }
+                                onEditChapter={
+                                  onEditChapter
+                                    ? () => onEditChapter(chapter.id)
+                                    : undefined
                                 }
                                 onAddChild={() =>
                                   void createAndRename({

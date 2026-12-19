@@ -85,3 +85,42 @@ def test_redo_stale_after_edit(project: dict, settings: Settings):
     state = lineage_fs.undo_state(slug, settings=settings)
     assert state["can_redo"] is False
     assert find_scene_paths(slug, scene_a)
+
+
+def test_rewrite_lineage_follows_first_output(project: dict, settings: Settings):
+    slug, scene_a, scene_b, chapter_id = _two_scenes(project, settings)
+    tree = load_manuscript_tree(slug)
+    section = tree.root.children[0]
+    chapter_path = f"manuscript/{section.id}/{chapter_id}"  # type: ignore[union-attr]
+    out_a = create_node(
+        slug,
+        kind="scene",
+        parent_relpath=chapter_path,
+        after_id=scene_b,
+        title="Out A",
+    )["node"]["id"]
+    out_b = create_node(
+        slug,
+        kind="scene",
+        parent_relpath=chapter_path,
+        after_id=out_a,
+        title="Out B",
+    )["node"]["id"]
+    SceneService(settings).checkpoint(
+        "local_admin", slug, out_a, body_html="<p>Out A</p>", title="Out A"
+    )
+    SceneService(settings).checkpoint(
+        "local_admin", slug, out_b, body_html="<p>Out B</p>", title="Out B"
+    )
+    lineage_fs.record_operation(
+        slug,
+        op="rewrite",
+        parent_relpath=chapter_path,
+        order_index=0,
+        input_ids=[scene_a, scene_b],
+        output_ids=[out_a, out_b],
+        settings=settings,
+    )
+    assert find_scene_paths(slug, scene_a) is None
+    assert lineage_fs.resolved_scene_id(slug, scene_a, settings=settings) == out_a
+    assert lineage_fs.resolved_scene_id(slug, scene_b, settings=settings) == out_a

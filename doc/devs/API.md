@@ -78,7 +78,7 @@ Prefix: `/api/projects`. Slugs are URL-encoded project titles (see SPEC).
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| POST | `/api/projects/{slug}/open` | Acquire/resume `.rq.lock` by `tab_id`; returns mode + binder tree (+ `shared`, `git_conflict?`). Body: `{ "session_id?", "tab_id?" }` |
+| POST | `/api/projects/{slug}/open` | Acquire/resume `.rq.lock` by `tab_id`; returns mode + binder tree (+ `shared`, `git_conflict?`, `chapter_edit?`). Read-write open migrates leftover scene-break pills when `scene_breaks_as_scenes` is unset. Body: `{ "session_id?", "tab_id?" }` |
 | POST | `/api/projects/{slug}/lock/heartbeat` | Keep lock alive (`session_id`, `tab_id?`, `active?`) |
 | POST | `/api/projects/{slug}/lock/request` | Shared: create `.rq.lock.req` |
 | GET | `/api/projects/{slug}/lock/request/{req_id}` | Shared: `pending` \| `yielded` \| `denied` \| `timed_out` |
@@ -121,6 +121,15 @@ Prefix: `/api/projects/{slug}/scenes`
 | POST | `/api/projects/{slug}/scenes/{scene_id}/wal/steps` | Append ProseMirror steps to WAL |
 | POST | `/api/projects/{slug}/scenes/{scene_id}/checkpoint` | Atomic HTML checkpoint |
 | PATCH | `/api/projects/{slug}/scenes/{scene_id}/meta` | Update scene sidecar metadata |
+
+## Chapter Edit
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | `/api/projects/{slug}/chapters/{chapter_id}/edit/enter` | Stitch the chapter into a WAL buffer; returns HTML, annotations, original order, recovery steps |
+| POST | `/api/projects/{slug}/chapters/{chapter_id}/edit/checkpoint` | Persist chapter HTML `{ "body_html" }` |
+| POST | `/api/projects/{slug}/chapters/{chapter_id}/edit/commit` | Write back slices `{ "body_html", "annotations" }`; returns updated binder `tree` |
+| POST | `/api/projects/{slug}/chapters/{chapter_id}/edit/discard` | Drop the chapter buffer; scene files unchanged |
 
 ---
 
@@ -210,6 +219,8 @@ JSON messages:
 {"type": "heartbeat", "session_id": "...", "tab_id": "..."}
 {"type": "wal_steps", "scene_id": "...", "steps": [...], "parent_checkpoint": "..."}
 {"type": "checkpoint", "scene_id": "...", "body_html": "...", "title": "..."}
+{"type": "chapter_wal_steps", "chapter_id": "...", "steps": [...]}
+{"type": "chapter_checkpoint", "chapter_id": "...", "body_html": "..."}
 ```
 
 **Server → client**
