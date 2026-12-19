@@ -214,6 +214,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
   const [styles, setStyles] = useState<CustomStyles | undefined>(customStyles);
   const [fonts, setFonts] = useState<ProjectFont[]>(projectFonts);
   const [docVersion, setDocVersion] = useState(0);
+  const appliedChapterScroll = useRef<string | null>(null);
 
   useEffect(() => {
     pendingRecovery.current = recoverySteps;
@@ -479,16 +480,23 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
   }, [editor, chapterMode, firstChapterSceneId, onCaretSceneChange]);
 
   useEffect(() => {
-    if (!editor || !chapterMode || !scrollToChapterSceneId) return;
+    if (!chapterMode) {
+      appliedChapterScroll.current = null;
+      return;
+    }
+    if (!editor || !scrollToChapterSceneId) return;
+    if (appliedChapterScroll.current === scrollToChapterSceneId) return;
+    appliedChapterScroll.current = scrollToChapterSceneId;
     if (scrollToChapterSceneId === firstChapterSceneId) {
-      editor.commands.focus("start");
+      editor.view.dom.scrollIntoView({ block: "start" });
+      editor.commands.focus();
       return;
     }
     const el = editor.view.dom.querySelector(
       `[data-rq-next-scene="${CSS.escape(scrollToChapterSceneId)}"]`
     );
     el?.scrollIntoView({ block: "center" });
-  }, [editor, chapterMode, firstChapterSceneId, scrollToChapterSceneId, html]);
+  }, [editor, chapterMode, firstChapterSceneId, scrollToChapterSceneId]);
 
   useEffect(() => {
     if (!editor) return;
