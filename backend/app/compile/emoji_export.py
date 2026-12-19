@@ -175,6 +175,10 @@ _SVG_DIM_RE = re.compile(
     r"""\s(?:width|height)\s*=\s*(?:"[^"]*"|'[^']*')""",
     re.I,
 )
+_XML_DECL_ASCII_RE = re.compile(
+    r"""(<\?xml\b[^>]*\bencoding\s*=\s*)(['"])ASCII\2""",
+    re.I,
+)
 
 
 def emoji_svg_name(cluster: str) -> str:
@@ -243,14 +247,18 @@ def _force_svg_em_size(path: Path) -> None:
     if not path.is_file():
         return
     text = path.read_text(encoding="utf-8")
+    # blackrenderer labels ASCII-only SVG as encoding='ASCII'; EPUBCheck RSC-028
+    # requires UTF-8 even when every byte is in the ASCII range.
+    text = _XML_DECL_ASCII_RE.sub(r"\1\2UTF-8\2", text, count=1)
+    if not text.lstrip().startswith("<?xml"):
+        text = '<?xml version="1.0" encoding="UTF-8"?>\n' + text
 
     def _repl(match: re.Match[str]) -> str:
         attrs = _SVG_DIM_RE.sub("", match.group(1))
         return f'<svg{attrs} width="1em" height="1em">'
 
     updated, count = _SVG_ROOT_RE.subn(_repl, text, count=1)
-    if count:
-        path.write_text(updated, encoding="utf-8")
+    path.write_text(updated if count else text, encoding="utf-8")
 
 
 def replace_emoji_with_images(fragment: str, src_by_cluster: dict[str, str]) -> str:

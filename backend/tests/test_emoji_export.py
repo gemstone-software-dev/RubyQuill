@@ -174,6 +174,8 @@ def test_epub_emoji_is_svg_image(project, settings, monkeypatch) -> None:
     assert 'class="rq-emoji" src="../images/emoji/1f600.svg" alt="😀"' in body
     assert '<span class="rq-emoji"' not in body
     assert 'width="1em"' in svg and 'height="1em"' in svg
+    assert "encoding='UTF-8'" in svg or 'encoding="UTF-8"' in svg
+    assert "ASCII" not in svg.split("?>", 1)[0]
     _parse_xml(svg)
     for text in documents:
         _parse_xml(text)
