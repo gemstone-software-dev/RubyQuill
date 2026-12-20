@@ -36,6 +36,7 @@ export const ICON_NAMES = [
   "delete",
   "description",
   "difference",
+  "document_bookmark",
   "download",
   "edit",
   "expand_more",
@@ -87,6 +88,7 @@ export const ICON_NAMES = [
   "upload",
   "visibility",
   "visibility_off",
+  "xref",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

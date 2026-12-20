@@ -624,13 +624,13 @@ export function EditorToolbar({
             />
             <ToolBtn
               title="Insert cross-reference"
-              icon="add_link"
+              icon="xref"
               disabled={disabled}
               onClick={() => onInsertCrossRef?.()}
             />
             <ToolBtn
               title="Insert anchor"
-              icon="anchor"
+              icon="document_bookmark"
               disabled={disabled}
               onClick={() => onInsertAnchor?.()}
             />
