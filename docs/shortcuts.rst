@@ -46,8 +46,9 @@ Common tree keys (when the binder has focus):
 * :kbd:`Escape` — cancel an in-progress rename or dismiss focus where
   applicable
 
-Theme
------
+Color scheme
+------------
 
-Theme preference is controlled from the header select (System / Light /
-Dark), not a keyboard shortcut.
+Color scheme is controlled from the header select (System / Light /
+Dark), not a keyboard shortcut. On dark chrome, **Light page** toggles
+the cream editor page.

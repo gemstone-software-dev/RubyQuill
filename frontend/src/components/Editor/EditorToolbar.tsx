@@ -250,7 +250,7 @@ export function EditorToolbar({
             {fileActions.onRevisionCompare && (
               <ToolBtn
                 title="Revision Compare…"
-                icon="compare_arrows"
+                icon="difference"
                 disabled={fileActions.disabled || !editable}
                 onClick={fileActions.onRevisionCompare}
               />
@@ -508,7 +508,7 @@ export function EditorToolbar({
         {tab === "table" && (
           <>
             <ToolBtn
-              title="Insert table"
+              title="Add table"
               icon="table"
               disabled={disabled}
               onClick={() =>
@@ -519,6 +519,19 @@ export function EditorToolbar({
                   .run()
               }
             />
+            <ToolBtn
+              title="Set header"
+              icon="scrollable_header"
+              disabled={disabled || !inTable}
+              onClick={() => editor.chain().focus().toggleHeaderRow().run()}
+            />
+            <ToolBtn
+              title="Delete table"
+              icon="delete"
+              disabled={disabled || !inTable}
+              onClick={() => editor.chain().focus().deleteTable().run()}
+            />
+            <Sep />
             <ToolBtn
               title="Add row above"
               icon="add_row_above"
@@ -537,6 +550,7 @@ export function EditorToolbar({
               disabled={disabled || !inTable}
               onClick={() => editor.chain().focus().deleteRow().run()}
             />
+            <Sep />
             <ToolBtn
               title="Add column left"
               icon="add_column_left"
@@ -555,6 +569,7 @@ export function EditorToolbar({
               disabled={disabled || !inTable}
               onClick={() => editor.chain().focus().deleteColumn().run()}
             />
+            <Sep />
             <ToolBtn
               title="Merge cells"
               icon="cell_merge"
@@ -566,18 +581,6 @@ export function EditorToolbar({
               icon="call_split"
               disabled={disabled || !inTable || !editorUi?.canSplitCell}
               onClick={() => editor.chain().focus().splitCell().run()}
-            />
-            <ToolBtn
-              title="Header row"
-              icon="scrollable_header"
-              disabled={disabled || !inTable}
-              onClick={() => editor.chain().focus().toggleHeaderRow().run()}
-            />
-            <ToolBtn
-              title="Delete table"
-              icon="delete"
-              disabled={disabled || !inTable}
-              onClick={() => editor.chain().focus().deleteTable().run()}
             />
           </>
         )}

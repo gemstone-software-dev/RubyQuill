@@ -34,8 +34,8 @@ The fixed toolbar uses tabs:
   numbering.
 
 **Table**
-  Insert an N×M table; add or delete rows and columns; header row; cell
-  alignment. Cell merge/split is not available yet.
+  Add table, set header, and delete table; then row commands, column
+  commands, and merge/split cells, with separators between those groups.
 
 **Insert**
   Scene break (splits the scene, or inserts a minor divider in Chapter Edit),

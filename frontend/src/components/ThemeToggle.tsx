@@ -1,31 +1,35 @@
 import {
   useTheme,
   THEME_PREFERENCES,
-  type EditPage,
   type ThemePreference,
 } from "@/lib/theme";
+import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/utils";
 
 type Props = {
   className?: string;
-  /** When true, hide the edit-page toggle (e.g. non-editor surfaces). */
+  /** When true, hide the light-page toggle (e.g. non-editor surfaces). */
   hideEditToggle?: boolean;
 };
 
 export function ThemeToggle({ className, hideEditToggle }: Props) {
   const { preference, editPage, darkChrome, setPreference, setEditPage } =
     useTheme();
+  const lightPage = editPage === "light";
 
   return (
     <div className={cn("flex items-center gap-1.5", className)}>
-      <label className="sr-only" htmlFor="rq-theme-pref">
-        Theme
+      <label
+        className="text-xs font-medium text-ink-600"
+        htmlFor="rq-theme-pref"
+      >
+        Color scheme
       </label>
       <select
         id="rq-theme-pref"
         value={preference}
-        title="Theme"
-        aria-label="Theme"
+        title="Color scheme"
+        aria-label="Color scheme"
         className="h-7 rounded-md border border-ink-200 bg-paper px-1.5 text-xs text-ink-800 outline-none focus:border-ink-500"
         onChange={(e) =>
           setPreference(e.target.value as ThemePreference)
@@ -39,59 +43,22 @@ export function ThemeToggle({ className, hideEditToggle }: Props) {
       </select>
 
       {!hideEditToggle && darkChrome ? (
-        <div
-          role="group"
-          aria-label="Editor page"
-          className="inline-flex items-center rounded-md border border-ink-200 bg-paper-muted p-0.5"
+        <button
+          type="button"
+          title="Light page"
+          aria-label="Light page"
+          aria-pressed={lightPage}
+          onClick={() => setEditPage(lightPage ? "dark" : "light")}
+          className={cn(
+            "inline-flex h-7 w-7 items-center justify-center rounded-md border border-ink-200 text-ink-600 transition-colors hover:text-ink-900",
+            lightPage
+              ? "bg-paper text-ink-900 shadow-sm"
+              : "bg-paper-muted"
+          )}
         >
-          <EditSegment
-            id="light"
-            label="Light edit"
-            title="Cream editor page"
-            active={editPage === "light"}
-            onSelect={setEditPage}
-          />
-          <EditSegment
-            id="dark"
-            label="Dark edit"
-            title="Dark editor page"
-            active={editPage === "dark"}
-            onSelect={setEditPage}
-          />
-        </div>
+          <Icon name="light_mode" className="h-3.5 w-3.5" />
+        </button>
       ) : null}
     </div>
-  );
-}
-
-function EditSegment({
-  id,
-  label,
-  title,
-  active,
-  onSelect,
-}: {
-  id: EditPage;
-  label: string;
-  title: string;
-  active: boolean;
-  onSelect: (page: EditPage) => void;
-}) {
-  return (
-    <button
-      type="button"
-      title={title}
-      aria-label={title}
-      aria-pressed={active}
-      onClick={() => onSelect(id)}
-      className={cn(
-        "rounded px-2 py-1 text-xs font-medium transition-colors",
-        active
-          ? "bg-paper text-ink-900 shadow-sm"
-          : "text-ink-500 hover:text-ink-800"
-      )}
-    >
-      {label}
-    </button>
   );
 }

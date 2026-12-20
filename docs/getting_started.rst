@@ -23,8 +23,8 @@ When you open the app you land on the **home** screen:
 
 Use **App Config** to set your **user name**, **machine name**, **default
 project dir**, and related intervals (:ref:`help_app_settings`). Use the
-theme control to choose **System**, **Light**, or **Dark** chrome. On dark
-chrome you can also pick a light (cream) or dark editor page.
+**Color scheme** control to choose **System**, **Light**, or **Dark** chrome.
+On dark chrome, **Light page** toggles a cream editor page on or off.
 
 Projects can live in a cloud-synced folder so you can move between computers
 or hand off to a collaborator. Turn on **Shared** only for those projects

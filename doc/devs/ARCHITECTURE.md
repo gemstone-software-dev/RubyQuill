@@ -61,7 +61,8 @@ WAL line formats: [`SPEC.md`](./SPEC.md#10-wal). Restore Points: [`SPEC.md`](./S
 ### Chrome
 
 - Fixed toolbar (tabs: **Project | Home | Lists | Table | Insert**) plus TipTap **BubbleMenu** on non-empty selection.
-- **Project** (icon ribbon): New / Open / Close (flush+release), Save (checkpoint+git), Backup (`.zip` + `RubyQuill-backup;v1` comment + recovery kit), Cloud backup now (visible when editing; disabled until offsite backups enabled), Restore (overwrite or restore-as; legacy `.rquill` ok), Compile, Rename, Delete.
+- **Project** (icon ribbon): New / Open / Close (flush+release), Save (checkpoint+git), Backup (`.zip` + `RubyQuill-backup;v1` comment + recovery kit), Cloud backup now (visible when editing; disabled until offsite backups enabled), Restore (overwrite or restore-as; legacy `.rquill` ok), Compile, Revision Compare (`difference` icon), Rename, Delete.
+- Header **Color scheme** select: System / Light / Dark. On dark chrome, a **Light page** icon toggle switches the cream editor page on or off.
 - **Project settings** (binder gear or Home typography icon → Styles): Thunderbird-style sidebar dialog — General, Export, Styles, Fonts, Footnotes (`lore_bfs` deferred).
 - Home: style pickers + typography icon (opens Styles settings), inline marks, align/indent/blockquote. Insert: Scene Break (splits the open scene, or inserts a Chapter Edit minor divider), Major Break (same split plus a binder major-break leaf, or a Chapter Edit major divider), Page Break (in-scene `<hr data-rq-break="page">`, 90% dashed line in the editor), Footnote, Comment, Image, heading shortcuts. In-scene spacers remain `<hr data-rq-break="spacer">`. Major breaks are binder leaves (quill icon); ornament from Export settings (`major_break_ornament` or stock triple-quill SVG). Compile page breaks use CSS `break-before: page`. Binder can **combine** adjacent scenes or **split** the open scene at the caret (new UUIDs; inputs parked in `_lineage/`, not trash). Scene | Chapter toggle and Binder **Edit Chapter** open manuscript Chapter Edit. Ctrl+Z / Ctrl+Shift+Z undo and redo that stack after TipTap history is empty.
 
@@ -76,7 +77,7 @@ WAL line formats: [`SPEC.md`](./SPEC.md#10-wal). Restore Points: [`SPEC.md`](./S
 ### Lists, tables, images
 
 - Lists: unordered / ordered style galleries; nest/unnest; restart/continue numbering.
-- Tables: insert N×M; add/delete row/col; header row; cell align. **Merge/split deferred.**
+- Tables: Add table, Set header, Delete table; then row commands, column commands, and merge/split, with separators between those groups.
 - Shared **AssetPicker** for `assets/images/` (scene Insert Image + chapter `header_image` / project `default_chapter_header_image`). Color master in editor; greyscale/bw at compile (Milestone 4). Clipboard paste deferred.
 - Selecting a **section/chapter** clears the scene editor (placeholder center pane) and shows folder metadata in the Inspector (subtitle, epigraph + attribution; chapter header preview/set). Multi-section compile emits section opener pages; chapter header falls back to the project default.
 - **Chapter Edit** keeps the stitch in the center pane. Inspector tabs are **Scene | Chapter | Story Bible**: Scene follows the caret; Chapter edits the open chapter folder without leaving Chapter Edit. Default tab is Scene. Binder chapter selection outside Chapter Edit still uses the exclusive Chapter inspector.
