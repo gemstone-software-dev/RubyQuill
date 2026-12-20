@@ -49,8 +49,8 @@ def iter_breaks(html: str) -> list[tuple[int, int, str]]:
 def split_on_structural_breaks(html: str) -> list[dict[str, Any]]:
     """Split body HTML on minor/major breaks.
 
-    Spacers stay inside slices. Leading, trailing, and doubled structural
-    breaks are dropped. Each item is ``{html, break_after}`` where
+    Spacers and page breaks stay inside slices. Leading, trailing, and doubled
+    structural breaks are dropped. Each item is ``{html, break_after}`` where
     ``break_after`` is ``None``, ``"minor"``, or ``"major"``.
     """
     body = html or ""

@@ -148,6 +148,15 @@ body {
   background: transparent;
 }
 
+.prose-editor hr[data-rq-break="page"] {
+  width: 90%;
+  height: 0;
+  margin: 1.25em auto;
+  border: none;
+  border-top: 2px dashed color-mix(in srgb, var(--rq-page-fg) 55%, transparent);
+  background: transparent;
+}
+
 .prose-editor .rq-scene-divider {
   margin: 0.25em 0;
 }

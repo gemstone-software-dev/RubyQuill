@@ -38,9 +38,12 @@ The fixed toolbar uses tabs:
   alignment. Cell merge/split is not available yet.
 
 **Insert**
-  Scene break (minor), footnote, cross-reference, anchor, comment, image,
-  and heading shortcuts. Major breaks live in the binder
-  (see :ref:`help_binder`), not as in-scene inserts.
+  Scene break (splits the scene, or inserts a minor divider in Chapter Edit),
+  major break (same split plus a binder major-break leaf, or a major divider
+  in Chapter Edit), page break (stays in the scene as a dashed line; compile
+  starts the following text on a new page), footnote, cross-reference, anchor,
+  comment, image, and heading shortcuts. The binder context menu can still add
+  a major break without splitting text (see :ref:`help_binder`).
 
 .. _help_cross_references:
 

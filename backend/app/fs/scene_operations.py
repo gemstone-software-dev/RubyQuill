@@ -365,6 +365,8 @@ def split_scene(
     new_b_id: str | None = None,
     new_c_id: str | None = None,
     lineage_id: str | None = None,
+    major_break: bool = False,
+    break_id: str | None = None,
     settings: Settings | None = None,
     _ops: bool = True,
 ) -> dict[str, Any]:
@@ -374,6 +376,7 @@ def split_scene(
     id_b = new_b_id or uuid7_str()
     id_c = new_c_id or uuid7_str()
     allocated_lineage = lineage_id or uuid7_str()
+    allocated_break = (break_id or uuid7_str()) if major_break else None
 
     def _work() -> dict[str, Any]:
         return _split_scene_body(
@@ -387,20 +390,26 @@ def split_scene(
             lineage_id=allocated_lineage,
             user_id=user_id,
             settings=settings,
+            major_break=major_break,
+            break_id=allocated_break,
         )
 
     if not _ops:
         return _work()
+    tx_args: dict[str, Any] = {
+        "scene_id": scene_id,
+        "new_b_id": id_b,
+        "new_c_id": id_c,
+        "cut_pos": cut_pos,
+        "lineage_id": allocated_lineage,
+        "major_break": bool(major_break),
+    }
+    if allocated_break:
+        tx_args["break_id"] = allocated_break
     return run_ops_tx(
         project_slug,
         "split_scene",
-        {
-            "scene_id": scene_id,
-            "new_b_id": id_b,
-            "new_c_id": id_c,
-            "cut_pos": cut_pos,
-            "lineage_id": allocated_lineage,
-        },
+        tx_args,
         _work,
         user_id=user_id,
         settings=settings,
@@ -419,6 +428,8 @@ def _split_scene_body(
     lineage_id: str,
     user_id: str,
     settings: Settings,
+    major_break: bool = False,
+    break_id: str | None = None,
 ) -> dict[str, Any]:
     before_html = (before_html or "").strip()
     after_html = (after_html or "").strip()
@@ -565,6 +576,23 @@ def _split_scene_body(
             _write(new_b_id, a_from, cut_pos)
             _write(new_c_id, 0, max(a_to - cut_pos, 1))
 
+    break_ids: list[str] = []
+    output_order = [new_b_id, new_c_id]
+    if major_break:
+        br = create_node(
+            project_slug,
+            kind="break",
+            parent_relpath=parent_relpath,
+            after_id=new_b_id,
+            title="Major Break",
+            new_id=break_id,
+            settings=settings,
+            _ops=False,
+        )
+        allocated_break = str(br["node"]["id"])
+        break_ids.append(allocated_break)
+        output_order = [new_b_id, allocated_break, new_c_id]
+
     order_before = _parent_order(project_slug, parent_relpath, settings=settings)
     order_index = order_before.index(scene_id) if scene_id in order_before else 0
     lineage_fs.record_operation(
@@ -576,11 +604,13 @@ def _split_scene_body(
         output_ids=[new_b_id, new_c_id],
         cut_pos=cut_pos,
         op_id=lineage_id,
+        break_ids=break_ids,
+        output_order=output_order,
         settings=settings,
     )
 
     parent_order = _parent_order(project_slug, parent_relpath, settings=settings)
-    return {
+    result: dict[str, Any] = {
         "created": [
             {"id": new_b_id, "title": title_b},
             {"id": new_c_id, "title": title_c},
@@ -591,6 +621,9 @@ def _split_scene_body(
         "parent_relpath": parent_relpath,
         "parent_order": parent_order,
     }
+    if break_ids:
+        result["breaks"] = break_ids
+    return result
 
 
 def _plain_text(html: str) -> str:
@@ -752,6 +785,15 @@ def split_scene_into_slices(
         order_index = (
             order_before.index(scene_id) if scene_id in order_before else 0
         )
+        live_order = _parent_order(project_slug, parent_relpath, settings=settings)
+        output_order = list(output_ids)
+        if output_ids:
+            try:
+                start = live_order.index(output_ids[0])
+                end = live_order.index(output_ids[-1])
+                output_order = live_order[start : end + 1]
+            except ValueError:
+                output_order = list(output_ids)
         lineage_fs.record_operation(
             project_slug,
             op="split",
@@ -761,6 +803,8 @@ def split_scene_into_slices(
             output_ids=output_ids,
             op_id=allocated_lineage,
             undoable=undoable,
+            break_ids=break_ids,
+            output_order=output_order,
             settings=settings,
         )
         return {

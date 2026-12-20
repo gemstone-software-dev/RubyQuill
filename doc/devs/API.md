@@ -117,7 +117,7 @@ Prefix: `/api/projects/{slug}/scenes`
 | POST | `/api/projects/{slug}/scenes/lineage/redo` | Redo the most recently undone op. `409` when inputs changed |
 | GET | `/api/projects/{slug}/scenes/xrefs/anchors` | `{ anchors: [{ slug, scene_id, scene_title }] }` |
 | POST | `/api/projects/{slug}/scenes/combine` | Combine adjacent scenes: `{ "scene_a_id", "scene_b_id" }` → new scene; park A+B in `_lineage/` |
-| POST | `/api/projects/{slug}/scenes/split` | Split scene: `{ "scene_id", "before_html", "after_html", "cut_pos" }` → two scenes; park the original in `_lineage/` |
+| POST | `/api/projects/{slug}/scenes/split` | Split scene: `{ "scene_id", "before_html", "after_html", "cut_pos", "major_break?" }` → two scenes; optional binder major-break leaf between them; park the original in `_lineage/` |
 | POST | `/api/projects/{slug}/scenes/{scene_id}/wal/steps` | Append ProseMirror steps to WAL |
 | POST | `/api/projects/{slug}/scenes/{scene_id}/checkpoint` | Atomic HTML checkpoint |
 | PATCH | `/api/projects/{slug}/scenes/{scene_id}/meta` | Update scene sidecar metadata |

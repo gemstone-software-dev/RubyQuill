@@ -251,6 +251,44 @@ def test_major_toggle_and_crash_resume(
     assert any(c.__class__.__name__ == "BreakNode" for c in chapter.children)
 
 
+def test_commit_major_divider_inserts_break(
+    project: dict, settings: Settings, user_id: str
+):
+    slug, chapter_id, scene_a, scene_b = _chapter_with_two_scenes(
+        project, settings, user_id
+    )
+    payload = enter_chapter_edit(slug, chapter_id, settings=settings)
+    split_html = payload["body_html"].replace(
+        "<p>Alpha text</p>",
+        '<p>Alpha one</p><div class="rq-scene-divider" data-rq-prev-scene=""'
+        ' data-rq-next-scene="" data-rq-next-title="" data-rq-break-kind="major"'
+        ' data-rq-major-break-id=""><hr data-rq-break="major" /></div>'
+        "<p>Alpha two</p>",
+    )
+    result = commit_chapter_edit(
+        slug, chapter_id, body_html=split_html, annotations=[], settings=settings
+    )
+    assert result["structural"] is True
+    chapter = load_manuscript_tree(slug).root.children[0].children[0]  # type: ignore[union-attr]
+    kinds = [c.__class__.__name__ for c in chapter.children]
+    assert kinds == ["SceneNode", "BreakNode", "SceneNode", "SceneNode"]
+    records = lineage_fs.list_records(slug, settings=settings)
+    assert records[-1]["op"] == "rewrite"
+    assert records[-1]["break_ids"]
+    assert records[-1]["output_order"][1] == records[-1]["break_ids"][0]
+    lineage_fs.undo_lineage(slug, settings=settings)
+    restored = load_manuscript_tree(slug).root.children[0].children[0]  # type: ignore[union-attr]
+    assert [c.id for c in restored.children] == [scene_a, scene_b]
+    lineage_fs.redo_lineage(slug, settings=settings)
+    redone = load_manuscript_tree(slug).root.children[0].children[0]  # type: ignore[union-attr]
+    assert [c.__class__.__name__ for c in redone.children] == [
+        "SceneNode",
+        "BreakNode",
+        "SceneNode",
+        "SceneNode",
+    ]
+
+
 def test_commit_rejects_empty_slice(
     project: dict, settings: Settings, user_id: str
 ):

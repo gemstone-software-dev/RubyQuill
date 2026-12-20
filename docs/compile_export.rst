@@ -35,7 +35,8 @@ What the HTML zip contains
   table of contents, copyright/imprint)
 * One HTML file per chapter (scenes concatenated; scene titles omitted by
   default; minor breaks between scenes; binder major breaks use the Export
-  ornament, default triple-quill ~20px)
+  ornament, default triple-quill ~20px; in-scene page breaks force a new
+  page when printed or read in a paginated EPUB)
 * Back-matter scenes as pages after the chapters
 * CSS, the WOFF2 fonts actually used, and referenced images
 

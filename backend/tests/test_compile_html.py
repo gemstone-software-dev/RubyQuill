@@ -148,6 +148,15 @@ def test_toc_explicit_chapter_labels_use_ul():
     assert "Notes" in toc
 
 
+def test_page_break_css_forces_new_page():
+    from app.compile.ir import major_break_ornament_css
+
+    css = major_break_ornament_css("ornaments/major_scene_break.svg")
+    assert 'hr[data-rq-break="page"]' in css
+    assert "page-break-before: always" in css
+    assert "break-before: page" in css
+
+
 def test_join_scene_bodies_inserts_minor_break():
     assert join_scene_bodies([]) == ""
     assert join_scene_bodies(["<p>A</p>"]) == "<p>A</p>"

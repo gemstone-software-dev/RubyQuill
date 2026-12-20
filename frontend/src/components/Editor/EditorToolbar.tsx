@@ -46,6 +46,8 @@ type Props = {
   onInsertCrossRef?: () => void;
   onInsertAnchor?: () => void;
   onInsertSceneBreak?: () => void;
+  onInsertMajorBreak?: () => void;
+  onInsertPageBreak?: () => void;
   fileActions?: ProjectTabActions;
   projectSlug?: string;
   sceneId?: string;
@@ -121,6 +123,8 @@ export function EditorToolbar({
   onInsertCrossRef,
   onInsertAnchor,
   onInsertSceneBreak,
+  onInsertMajorBreak,
+  onInsertPageBreak,
   fileActions,
   projectSlug,
   sceneId,
@@ -590,7 +594,22 @@ export function EditorToolbar({
               title="Insert scene break"
               icon="split_scene_2"
               disabled={disabled}
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => onInsertSceneBreak?.()}
+            />
+            <ToolBtn
+              title="Insert major break"
+              icon="split_scene_down"
+              disabled={disabled}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => onInsertMajorBreak?.()}
+            />
+            <ToolBtn
+              title="Insert page break"
+              icon="insert_page_break"
+              disabled={disabled}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => onInsertPageBreak?.()}
             />
             <ToolBtn
               title="Insert footnote"

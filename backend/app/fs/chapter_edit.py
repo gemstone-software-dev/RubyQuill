@@ -139,6 +139,33 @@ def slice_stitched_html(html: str) -> tuple[list[str], list[dict[str, str]]]:
     return slices, dividers
 
 
+def _major_break_for_divider(
+    project_slug: str,
+    *,
+    divider: dict[str, str] | None,
+    chapter_dir: Path,
+    relpath: str,
+    after_id: str | None,
+    settings: Settings,
+) -> str | None:
+    """Reuse a surviving major-break leaf, or create one for a major divider."""
+    if not divider or str(divider.get("break_kind") or "") != "major":
+        return None
+    major_id = str(divider.get("major_break_id") or "")
+    if major_id and (chapter_dir / f"{major_id}.json").is_file():
+        return major_id
+    created = create_node(
+        project_slug,
+        kind="break",
+        parent_relpath=relpath,
+        after_id=after_id,
+        title="Major Break",
+        settings=settings,
+        _ops=False,
+    )
+    return str(created["node"]["id"])
+
+
 def _scene_ids_in_order(order: list[str], chapter_dir: Path) -> list[str]:
     ids: list[str] = []
     for child_id in order:
@@ -769,6 +796,8 @@ def _commit_body(
                 or "Scene"
             )
             created_ids: list[str] = []
+            placed: list[str] = []
+            internal_breaks: list[str] = []
             after_id = span[0] if span and find_scene_location(project_slug, span[0]) else None
             for index, item in enumerate(cluster):
                 new_id = uuid7_str()
@@ -799,7 +828,24 @@ def _commit_body(
                 })
                 _home_annotations(new_id, assigned[index], preserve_ids=False)
                 created_ids.append(new_id)
+                placed.append(new_id)
                 after_id = new_id
+                # Internal dividers sit inside the cluster. A major one must
+                # become a binder leaf between the new scenes; the closer
+                # after the cluster is handled below.
+                if index < len(cluster) - 1:
+                    br_id = _major_break_for_divider(
+                        project_slug,
+                        divider=item.get("divider_after"),
+                        chapter_dir=chapter_dir,
+                        relpath=relpath,
+                        after_id=after_id,
+                        settings=settings,
+                    )
+                    if br_id:
+                        placed.append(br_id)
+                        internal_breaks.append(br_id)
+                        after_id = br_id
             if span:
                 order_index = (
                     original_order.index(span[0]) if span[0] in original_order else 0
@@ -811,29 +857,26 @@ def _commit_body(
                     order_index=order_index,
                     input_ids=span,
                     output_ids=created_ids,
+                    break_ids=internal_breaks,
+                    output_order=placed,
                     settings=settings,
                 )
-            output_ids = created_ids
+            output_ids = placed
             if created_ids:
                 live_focus = created_ids[0]
 
         new_order.extend(output_ids)
         last_div = cluster[-1].get("divider_after")
-        if last_div and str(last_div.get("break_kind") or "") == "major":
-            major_id = str(last_div.get("major_break_id") or "")
-            if major_id and (chapter_dir / f"{major_id}.json").is_file():
-                new_order.append(major_id)
-            else:
-                br = create_node(
-                    project_slug,
-                    kind="break",
-                    parent_relpath=relpath,
-                    after_id=output_ids[-1] if output_ids else None,
-                    title="Major Break",
-                    settings=settings,
-                    _ops=False,
-                )
-                new_order.append(br["node"]["id"])
+        br_id = _major_break_for_divider(
+            project_slug,
+            divider=last_div,
+            chapter_dir=chapter_dir,
+            relpath=relpath,
+            after_id=output_ids[-1] if output_ids else None,
+            settings=settings,
+        )
+        if br_id:
+            new_order.append(br_id)
 
     # Soft-delete original major breaks that disappeared.
     surviving_breaks = {x for x in new_order if not (chapter_dir / f"{x}.html").is_file()}

@@ -1621,7 +1621,7 @@ export function IdeShell({
   );
 
   const onSplitScene = useCallback(
-    async (id: string) => {
+    async (id: string, opts?: { majorBreak?: boolean }) => {
       if (readOnly) return;
       if (sceneIdRef.current !== id) {
         window.alert("Open the scene and place the caret where it should split.");
@@ -1641,6 +1641,7 @@ export function IdeShell({
           before_html: payload.beforeHtml,
           after_html: payload.afterHtml,
           cut_pos: payload.cutPos,
+          major_break: Boolean(opts?.majorBreak),
         });
         await refreshBinder();
         const first = result.created[0]?.id;
@@ -1655,13 +1656,29 @@ export function IdeShell({
   const onInsertSceneBreak = useCallback(async () => {
     if (readOnly) return;
     if (chapterEditRef.current) {
-      sceneEditorRef.current?.insertSceneDivider();
+      sceneEditorRef.current?.insertSceneDivider("normal");
       return;
     }
     const id = sceneIdRef.current;
     if (!id) return;
     await onSplitScene(id);
   }, [readOnly, onSplitScene]);
+
+  const onInsertMajorBreak = useCallback(async () => {
+    if (readOnly) return;
+    if (chapterEditRef.current) {
+      sceneEditorRef.current?.insertSceneDivider("major");
+      return;
+    }
+    const id = sceneIdRef.current;
+    if (!id) return;
+    await onSplitScene(id, { majorBreak: true });
+  }, [readOnly, onSplitScene]);
+
+  const onInsertPageBreak = useCallback(() => {
+    if (readOnly) return;
+    sceneEditorRef.current?.insertPageBreak();
+  }, [readOnly]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -2794,6 +2811,8 @@ export function IdeShell({
                 chapterMode={Boolean(chapterEdit)}
                 chapterAnnotations={chapterEdit?.annotations}
                 onInsertSceneBreak={() => void onInsertSceneBreak()}
+                onInsertMajorBreak={() => void onInsertMajorBreak()}
+                onInsertPageBreak={() => onInsertPageBreak()}
                 onCaretSceneChange={setCaretSceneId}
                 firstChapterSceneId={chapterEdit?.first_scene_id}
                 scrollToChapterSceneId={scrollToChapterSceneId}

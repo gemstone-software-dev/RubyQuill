@@ -99,6 +99,8 @@ def public_record(rec: dict[str, Any]) -> dict[str, Any]:
         "order_index": rec.get("order_index"),
         "inputs": list(rec.get("inputs") or []),
         "outputs": list(rec.get("outputs") or []),
+        "break_ids": list(rec.get("break_ids") or []),
+        "output_order": list(rec.get("output_order") or rec.get("outputs") or []),
         "cut_pos": rec.get("cut_pos"),
         "undone": bool(rec.get("undone")),
         "stale": bool(rec.get("stale")),
@@ -282,11 +284,36 @@ def _place_in_order(
     write_folder_meta(parent, meta)
 
 
+def _output_order(rec: dict[str, Any]) -> list[str]:
+    order = rec.get("output_order")
+    if isinstance(order, list) and order:
+        return [str(x) for x in order]
+    return [str(x) for x in (rec.get("outputs") or [])]
+
+
+def _break_ids(rec: dict[str, Any]) -> list[str]:
+    return [str(x) for x in (rec.get("break_ids") or [])]
+
+
 def _outputs_ready(project_slug: str, rec: dict[str, Any]) -> bool:
     outputs = list(rec.get("outputs") or [])
     if not outputs:
         return False
-    return all(find_scene_paths(project_slug, sid) for sid in outputs)
+    if not all(find_scene_paths(project_slug, sid) for sid in outputs):
+        return False
+    break_ids = _break_ids(rec)
+    if not break_ids:
+        return True
+    settings = get_settings()
+    root = resolve_project(project_slug, settings)
+    parent = root / str(rec.get("parent_relpath") or "")
+    meta_path = parent / "_folder.json"
+    if not meta_path.is_file():
+        return False
+    order = list(_read_folder(meta_path).get("order") or [])
+    return all(
+        bid in order and (parent / f"{bid}.json").is_file() for bid in break_ids
+    )
 
 
 def _inputs_match(project_slug: str, rec: dict[str, Any], root: Path) -> bool:
@@ -384,6 +411,8 @@ def record_operation(
     cut_pos: int | None = None,
     op_id: str | None = None,
     undoable: bool = True,
+    break_ids: list[str] | None = None,
+    output_order: list[str] | None = None,
     settings: Settings | None = None,
 ) -> dict[str, Any]:
     """Park ``input_ids`` and write the manifest. Idempotent for ``op_id``."""
@@ -424,6 +453,8 @@ def record_operation(
         "order_index": int(order_index),
         "inputs": list(input_ids),
         "outputs": list(output_ids),
+        "break_ids": list(break_ids or []),
+        "output_order": list(output_order or output_ids),
         "cut_pos": cut_pos,
         "undone": False,
         "stale": False,
@@ -484,6 +515,7 @@ def undo_lineage(
     op_id = str(target["id"])
     outputs = [str(x) for x in (target.get("outputs") or [])]
     inputs = [str(x) for x in (target.get("inputs") or [])]
+    binder_outputs = _output_order(target)
     for scene_id in outputs:
         _park_scene(
             project_slug, op_id, scene_id, settings=settings, overwrite=True
@@ -495,7 +527,7 @@ def undo_lineage(
     _place_in_order(
         root,
         str(target.get("parent_relpath") or ""),
-        remove=outputs,
+        remove=binder_outputs,
         insert=inputs,
         index=int(target.get("order_index") or 0),
     )
@@ -564,7 +596,7 @@ def redo_lineage(
         root,
         str(target.get("parent_relpath") or ""),
         remove=inputs,
-        insert=outputs,
+        insert=_output_order(target),
         index=int(target.get("order_index") or 0),
     )
     target["undone"] = False

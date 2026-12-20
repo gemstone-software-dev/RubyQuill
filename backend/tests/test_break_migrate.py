@@ -38,6 +38,25 @@ def test_rewrite_none_to_spacer():
     assert 'data-rq-break="spacer"' in slices[0]["html"]
 
 
+def test_page_break_stays_in_scene(project: dict, settings: Settings, user_id: str):
+    html = '<p>Before</p><hr data-rq-break="page" /><p>After</p>'
+    slices = split_on_structural_breaks(html)
+    assert len(slices) == 1
+    assert 'data-rq-break="page"' in slices[0]["html"]
+    slug, _chapter_id, scene_id = _first_scene(project)
+    SceneService(settings).checkpoint(
+        user_id, slug, scene_id, body_html=html, title="Opening"
+    )
+    _clear_flag(slug, settings)
+    migrate_scene_breaks(slug, user_id=user_id, settings=settings)
+    tree = load_manuscript_tree(slug)
+    chapter = tree.root.children[0].children[0]  # type: ignore[union-attr]
+    scenes = [c for c in chapter.children if isinstance(c, SceneNode)]
+    assert len(scenes) == 1
+    doc = SceneService(settings).load(user_id, slug, scenes[0].id)
+    assert 'data-rq-break="page"' in doc.body_html
+
+
 def test_migrate_minor_split_and_spacer(
     project: dict, settings: Settings, user_id: str
 ):

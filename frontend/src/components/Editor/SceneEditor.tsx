@@ -113,7 +113,8 @@ export type SceneEditorHandle = {
   /** Clear TipTap undo/redo stacks after a structural op. */
   clearHistory: () => void;
   getHTML: () => string;
-  insertSceneDivider: () => boolean;
+  insertSceneDivider: (kind?: "normal" | "major") => boolean;
+  insertPageBreak: () => boolean;
   toggleDividerKind: () => boolean;
   getActiveSceneId: (firstSceneId: string) => string;
   getLiveAnnotations: () => import("./extensions/annotationHighlight").AnnotationHighlightItem[];
@@ -150,6 +151,8 @@ type Props = {
   chapterMode?: boolean;
   chapterAnnotations?: import("@/api/types").Annotation[];
   onInsertSceneBreak?: () => void;
+  onInsertMajorBreak?: () => void;
+  onInsertPageBreak?: () => void;
   onCaretSceneChange?: (sceneId: string) => void;
   firstChapterSceneId?: string;
   scrollToChapterSceneId?: string | null;
@@ -199,6 +202,8 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
     chapterMode = false,
     chapterAnnotations,
     onInsertSceneBreak,
+    onInsertMajorBreak,
+    onInsertPageBreak,
     onCaretSceneChange,
     firstChapterSceneId,
     scrollToChapterSceneId = null,
@@ -378,8 +383,16 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
         // Scene switches remount the editor (fresh history). No-op when staying put.
       },
       getHTML: () => editor?.getHTML() ?? "",
-      insertSceneDivider: () =>
-        Boolean(editor?.chain().focus().insertSceneDivider().run()),
+      insertSceneDivider: (kind = "normal") =>
+        Boolean(
+          editor
+            ?.chain()
+            .focus()
+            .insertSceneDivider({ breakKind: kind })
+            .run()
+        ),
+      insertPageBreak: () =>
+        Boolean(editor?.chain().focus().insertSceneBreak("page").run()),
       toggleDividerKind: () =>
         Boolean(editor?.chain().focus().toggleSceneDividerKind().run()),
       getActiveSceneId: (firstSceneId: string) => {
@@ -562,6 +575,8 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
       onInsertCrossRef={() => setXrefOpen(true)}
       onInsertAnchor={() => insertAnchor(editor)}
       onInsertSceneBreak={onInsertSceneBreak}
+      onInsertMajorBreak={onInsertMajorBreak}
+      onInsertPageBreak={onInsertPageBreak}
     >
       <div className="flex h-full flex-col bg-paper">
         <style>{styleCss}</style>
@@ -580,6 +595,8 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
             onInsertCrossRef={() => setXrefOpen(true)}
             onInsertAnchor={() => insertAnchor(editor)}
             onInsertSceneBreak={onInsertSceneBreak}
+            onInsertMajorBreak={onInsertMajorBreak}
+            onInsertPageBreak={onInsertPageBreak}
           />
         )}
         <div

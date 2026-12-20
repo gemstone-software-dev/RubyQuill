@@ -48,6 +48,7 @@ class SplitBody(BaseModel):
     before_html: str
     after_html: str
     cut_pos: int = Field(ge=1)
+    major_break: bool = False
 
 
 def _slug_param(raw: str) -> str:
@@ -80,6 +81,7 @@ def split_scene_at_caret(slug: str, body: SplitBody) -> dict[str, Any]:
             before_html=body.before_html,
             after_html=body.after_html,
             cut_pos=body.cut_pos,
+            major_break=body.major_break,
         )
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

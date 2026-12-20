@@ -656,6 +656,7 @@ export const api = {
       before_html: string;
       after_html: string;
       cut_pos: number;
+      major_break?: boolean;
     }
   ) =>
     request<{

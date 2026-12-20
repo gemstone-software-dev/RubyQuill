@@ -278,6 +278,22 @@ def major_break_ornament_css(ornament_zip_rel: str) -> str:
         "  background: transparent;\n"
         "  height: 0;\n"
         "}\n"
+        ".rq-chapter-body hr[data-rq-break=\"page\"] {\n"
+        "  break-before: page;\n"
+        "  page-break-before: always;\n"
+        "  border: none;\n"
+        "  border-top: 1px dashed currentColor;\n"
+        "  width: 90%;\n"
+        "  height: 0;\n"
+        "  margin: 1.5rem auto;\n"
+        "  background: transparent;\n"
+        "}\n"
+        "@media print {\n"
+        "  .rq-chapter-body hr[data-rq-break=\"page\"] {\n"
+        "    border: none;\n"
+        "    margin: 0;\n"
+        "  }\n"
+        "}\n"
     )
 
 

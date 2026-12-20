@@ -22,7 +22,8 @@ A typical manuscript tree contains:
 * **Scenes** — editable HTML documents you open in the editor
 * **Major breaks** — structural separators between scenes (white quill
   on blue). They have no scene body; compile renders the project’s major
-  break ornament (default: triple quill). Add via the binder context menu.
+  break ornament (default: triple quill). Add from the binder context menu,
+  or with **Insert major break** at the caret (that also splits the scene).
 * **Front matter / back matter** — special scenes compiled around the
   main chapters (prefaces, afterwords, and similar binder material).
   Front Matter also contains a fixed **EPUB** folder with Title,

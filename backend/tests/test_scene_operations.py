@@ -11,7 +11,7 @@ from app.fs import lineage as lineage_fs
 from app.fs import trash as trash_fs
 from app.fs.scene_operations import combine_scenes, split_scene
 from app.fs.scenes import SceneService
-from app.fs.tree import create_node, find_scene_paths, load_manuscript_tree
+from app.fs.tree import BreakNode, SceneNode, create_node, find_scene_paths, load_manuscript_tree
 
 
 def test_combine_footnote_rename_on_clash():
@@ -138,6 +138,57 @@ def test_combine_and_split_roundtrip(project: dict, settings: Settings):
     records = lineage_fs.list_records(slug, settings=settings)
     assert records[-1]["op"] == "split"
     assert new_id in records[-1]["inputs"]
+
+
+def test_major_split_inserts_break_and_undo_removes_it(
+    project: dict, settings: Settings
+):
+    slug = project["slug"]
+    tree = load_manuscript_tree(slug)
+    section = tree.root.children[0]
+    chapter = section.children[0]  # type: ignore[union-attr]
+    scene = chapter.children[0]  # type: ignore[union-attr]
+    svc = SceneService(settings)
+    svc.checkpoint(
+        "local_admin",
+        slug,
+        scene.id,  # type: ignore[union-attr]
+        body_html="<p>Left half</p><p>Right half</p>",
+        title="Opening",
+    )
+    split = split_scene(
+        slug,
+        scene.id,  # type: ignore[union-attr]
+        before_html="<p>Left half</p>",
+        after_html="<p>Right half</p>",
+        cut_pos=8,
+        major_break=True,
+        settings=settings,
+    )
+    tree = load_manuscript_tree(slug)
+    chapter = tree.root.children[0].children[0]  # type: ignore[union-attr]
+    kinds = [type(child).__name__ for child in chapter.children]
+    assert kinds[:3] == ["SceneNode", "BreakNode", "SceneNode"]
+    assert isinstance(chapter.children[1], BreakNode)
+    assert split["breaks"][0] == chapter.children[1].id  # type: ignore[union-attr]
+    assert isinstance(chapter.children[0], SceneNode)
+    assert isinstance(chapter.children[2], SceneNode)
+
+    undone = lineage_fs.undo_lineage(slug, settings=settings)
+    assert undone["focus_id"] == scene.id  # type: ignore[union-attr]
+    tree = load_manuscript_tree(slug)
+    chapter = tree.root.children[0].children[0]  # type: ignore[union-attr]
+    assert [type(child).__name__ for child in chapter.children] == ["SceneNode"]
+    assert chapter.children[0].id == scene.id  # type: ignore[union-attr]
+
+    lineage_fs.redo_lineage(slug, settings=settings)
+    tree = load_manuscript_tree(slug)
+    chapter = tree.root.children[0].children[0]  # type: ignore[union-attr]
+    assert [type(child).__name__ for child in chapter.children][:3] == [
+        "SceneNode",
+        "BreakNode",
+        "SceneNode",
+    ]
 
 
 def test_combine_rejects_break_between(project: dict, settings: Settings):
