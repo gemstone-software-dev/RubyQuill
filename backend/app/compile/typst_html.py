@@ -246,7 +246,7 @@ class TypstHtmlConverter:
         if tag == "hr":
             return self._emit_break(node)
         if tag == "br":
-            return "\\\n"
+            return "#linebreak()"
         if tag == "a":
             return self._emit_link(node, in_note=in_note)
         if tag in {"em", "i"}:
