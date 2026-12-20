@@ -427,6 +427,10 @@ class ProjectService:
         if marker not in ("ordinal", "symbol", "id"):
             data["footnote_marker_style"] = "ordinal"
             dirty = True
+        placement = data.get("footnote_placement")
+        if placement not in ("end-of-chapter", "bottom-of-page"):
+            data["footnote_placement"] = "end-of-chapter"
+            dirty = True
         normalized_print = normalize_print(data.get("print"))
         if data.get("print") != normalized_print:
             data["print"] = normalized_print

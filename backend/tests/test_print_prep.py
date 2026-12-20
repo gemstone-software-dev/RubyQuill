@@ -146,6 +146,11 @@ def test_woff2_slices_merge_to_one_ttf(tmp_path: Path) -> None:
     assert 0x2014 in cmap
     families = prepared_font_families([regular])
     assert "Source Serif 4" in families
+    from app.compile.print_fonts import font_has_layout_feature
+
+    assert font_has_layout_feature(regular, "smcp")
+    semibold = next(path for path in serif if path.name.startswith("600-"))
+    assert font_has_layout_feature(semibold, "smcp")
     # Default / mono interiors do not ship the color emoji face.
     assert not any("Color" in path.as_posix() for path in files)
 

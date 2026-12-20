@@ -91,7 +91,9 @@ def test_print_pdf_compile_demo(cinder_crown_project, settings, monkeypatch) -> 
     assert r"\<https://example.com/guide\>" in source or "<https://example.com/guide>" in source
     assert "#fn-" not in source
     assert 'link("#fn-' not in source
-    assert "fn-pdf1" in source
+    assert "#footnote[" in source
+    assert "A print footnote." in source
+    assert 'font: "Source Serif 4"' in source
 
     geom = page_geometry(ProjectService(settings).get(slug).get("print"))
     box = _MEDIABOX_RE.search(data)

@@ -23,7 +23,7 @@ export function FootnotesPanel({
       : "ordinal"
   );
   const [placement, setPlacement] = useState(
-    String(config.footnote_placement || "end-of-chapter")
+    String(config.footnote_placement || "bottom-of-page")
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +36,7 @@ export function FootnotesPanel({
         ? config.footnote_marker_style
         : "ordinal"
     );
-    setPlacement(String(config.footnote_placement || "end-of-chapter"));
+    setPlacement(String(config.footnote_placement || "bottom-of-page"));
     setError(null);
   }, [active, config]);
 
@@ -84,11 +84,12 @@ export function FootnotesPanel({
               value={placement}
               onChange={(e) => setPlacement(e.target.value)}
             >
+              <option value="bottom-of-page">Bottom of page</option>
               <option value="end-of-chapter">End of chapter</option>
             </select>
             <span className="text-xs text-ink-500">
-              Stored project setting; compile currently places notes with
-              chapter bodies.
+              Print PDF uses this placement. Bottom of page is the print
+              default. HTML and EPUB still gather notes with the chapter.
             </span>
           </label>
           {error && <p className="text-sm text-red-700">{error}</p>}

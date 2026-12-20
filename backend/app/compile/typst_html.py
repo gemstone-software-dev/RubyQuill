@@ -151,6 +151,25 @@ def _align_wrap(body: str, align: Any) -> str:
     return body
 
 
+def apply_text_style(body: str, attrs: dict[str, Any], *, interior: str) -> str:
+    styled = body
+    if attrs.get("small_caps") is True:
+        styled = f"#smallcaps[{styled}]"
+    if attrs.get("underline") is True:
+        styled = f"#underline[{styled}]"
+    text_args = _text_args(attrs, interior=interior)
+    if text_args:
+        styled = f"#text({', '.join(text_args)})[{styled}]"
+    return styled
+
+
+def resolve_print_footnote_placement(raw: Any) -> str:
+    """Print interiors default to page-bottom footnotes."""
+    if str(raw or "").strip() == "end-of-chapter":
+        return "end-of-chapter"
+    return "bottom-of-page"
+
+
 class TypstHtmlConverter:
     def __init__(
         self,
@@ -160,20 +179,24 @@ class TypstHtmlConverter:
         image_hrefs: dict[str, str] | None = None,
         ornament_href: str = "images/rq-major-break.png",
         include_font_colors: bool = True,
+        footnote_placement: str = "bottom-of-page",
     ) -> None:
         self.custom_styles = custom_styles or {}
         self.interior = interior
         self.image_hrefs = image_hrefs or {}
         self.ornament_href = ornament_href
         self.include_font_colors = include_font_colors
+        self.footnote_placement = resolve_print_footnote_placement(footnote_placement)
         self.footnotes: dict[str, str] = {}
         self.footnote_order: list[str] = []
         self.footnote_labels: dict[str, str] = {}
+        self._emitted_page_footnotes: set[str] = set()
 
     def convert(self, html_text: str) -> str:
         self.footnotes = {}
         self.footnote_order = []
         self.footnote_labels = {}
+        self._emitted_page_footnotes = set()
         root = parse_html_fragment(html_text)
         self._collect_footnotes(root)
         body = self._emit_children(root).strip()
@@ -193,15 +216,21 @@ class TypstHtmlConverter:
                 self._collect_footnotes(child)
 
     def _emit_chapter_notes(self) -> str:
-        if not self.footnote_order:
+        if self.footnote_placement != "end-of-chapter" or not self.footnote_order:
             return ""
-        lines = ["#heading(level: 2, outlined: false)[Notes]", ""]
+        lines = [
+            "#v(1.2em)",
+            "#line(length: 30%, stroke: 0.5pt)",
+            "#v(0.55em)",
+        ]
         for i, fn_id in enumerate(self.footnote_order, start=1):
             body = self.footnotes.get(fn_id) or ""
             marker = self.footnote_labels.get(fn_id) or str(i)
             label = typst_label(f"fn-{fn_id}")
             lines.append(f"#[] <{label}>")
-            lines.append(f"*{escape_typst(marker)}.* {body}")
+            lines.append(
+                f"#text(size: 9pt)[#super[{escape_typst(marker)}] {body}]"
+            )
             lines.append("")
         return "\n".join(lines).strip()
 
@@ -225,7 +254,7 @@ class TypstHtmlConverter:
         if tag == "sup" and node.attrs.get("data-rq-fn-ref"):
             return self._emit_footnote_ref(node)
         if tag in {"p", "h1", "h2", "h3"}:
-            return self._emit_paragraph(node)
+            return self._emit_paragraph(node, in_note=in_note)
         if tag == "blockquote":
             inner = self._emit_children(node, in_note=in_note).strip()
             attrs = _style_attrs(
@@ -280,6 +309,13 @@ class TypstHtmlConverter:
         marker = self.footnote_labels.get(fn_id) or visible or str(
             self.footnote_order.index(fn_id) + 1 if fn_id in self.footnote_order else 1
         )
+        if self.footnote_placement != "end-of-chapter":
+            if fn_id and fn_id in self._emitted_page_footnotes:
+                return f"#super[{escape_typst(marker)}]"
+            if fn_id:
+                self._emitted_page_footnotes.add(fn_id)
+            body = self.footnotes.get(fn_id) or ""
+            return f"#footnote[{body}]"
         label = typst_label(f"fn-{fn_id}")
         return f"#super[#link(<{label}>)[{escape_typst(marker)}]]"
 
@@ -303,19 +339,27 @@ class TypstHtmlConverter:
             return "heading_3"
         return "normal"
 
-    def _emit_paragraph(self, node: HtmlNode) -> str:
+    def _emit_paragraph(self, node: HtmlNode, *, in_note: bool = False) -> str:
+        if in_note:
+            return self._emit_children(node, in_note=True).strip()
         style_id = self._paragraph_style_id(node)
         attrs = _style_attrs(self.custom_styles, style_id)
         inner = self._emit_children(node).strip()
         if node.tag in {"h1", "h2", "h3"}:
             level = int(node.tag[1])
-            heading = f"#heading(level: {level})[{inner}]"
-            return f"\n{_align_wrap(heading, attrs.get('align'))}\n"
-        text_args = _text_args(attrs, interior=self.interior)
+            heading = f"#heading(level: {level})[{apply_text_style(inner, attrs, interior=self.interior)}]"
+            chunks = ["\n"]
+            before = attrs.get("space_before_em")
+            after = attrs.get("space_after_em")
+            if isinstance(before, (int, float)) and before:
+                chunks.append(f"#v({before}em)\n")
+            chunks.append(_align_wrap(heading, attrs.get("align")))
+            chunks.append("\n")
+            if isinstance(after, (int, float)) and after:
+                chunks.append(f"#v({after}em)\n")
+            return "".join(chunks)
         par_args = _par_args(attrs)
-        body = inner
-        if text_args:
-            body = f"#text({', '.join(text_args)})[{body}]"
+        body = apply_text_style(inner, attrs, interior=self.interior)
         if par_args:
             body = f"#par({', '.join(par_args)})[{body}]"
         left = attrs.get("indent_em")
@@ -341,9 +385,11 @@ class TypstHtmlConverter:
         char_id = node.attrs.get("data-rq-char-style")
         inner = self._emit_children(node, in_note=in_note)
         if char_id:
-            args = _text_args(_char_attrs(self.custom_styles, char_id), interior=self.interior)
-            if args:
-                inner = f"#text({', '.join(args)})[{inner}]"
+            inner = apply_text_style(
+                inner,
+                _char_attrs(self.custom_styles, char_id),
+                interior=self.interior,
+            )
         classes = (node.attrs.get("class") or "").split()
         if self.include_font_colors and self.interior != "mono":
             for cls in classes:
@@ -472,6 +518,7 @@ def html_to_typst(
     image_hrefs: dict[str, str] | None = None,
     ornament_href: str = "images/rq-major-break.png",
     include_font_colors: bool = True,
+    footnote_placement: str = "bottom-of-page",
 ) -> str:
     converter = TypstHtmlConverter(
         custom_styles=custom_styles,
@@ -479,5 +526,6 @@ def html_to_typst(
         image_hrefs=image_hrefs,
         ornament_href=ornament_href,
         include_font_colors=include_font_colors,
+        footnote_placement=footnote_placement,
     )
     return converter.convert(html_text)

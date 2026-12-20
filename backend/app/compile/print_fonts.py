@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterable
@@ -28,6 +29,7 @@ _FAMILY_RE = re.compile(r"font-family:\s*'([^']+)'", re.I)
 _STYLE_RE = re.compile(r"font-style:\s*([a-z]+)", re.I)
 _WEIGHT_RE = re.compile(r"font-weight:\s*(\d+)", re.I)
 _SRC_RE = re.compile(r"url\('/fonts/core/([^']+)'\)", re.I)
+_PRINT_TTF_ROOT = Path(__file__).resolve().parent / "print_ttf"
 
 
 class PrintFontError(RuntimeError):
@@ -135,6 +137,36 @@ def _project_face_groups(
                 weight = int(m.group(1))
         groups[(family, weight, "normal")].append(src)
     return groups
+
+
+def font_has_layout_feature(path: Path, tag: str) -> bool:
+    font = TTFont(str(path))
+    try:
+        table = font["GSUB"].table if "GSUB" in font else None
+        features = table.FeatureList if table is not None else None
+        if features is None:
+            return False
+        return any(record.FeatureTag == tag for record in features.FeatureRecord)
+    finally:
+        font.close()
+
+
+def _print_master(family: str, weight: int, style: str) -> Path | None:
+    """Full static face when the unicode-range WOFF2 slices dropped layout features."""
+    family_dir = _PRINT_TTF_ROOT / _family_dir_name(family)
+    if not family_dir.is_dir():
+        return None
+    want_italic = style == "italic"
+    for path in sorted(family_dir.glob("*.ttf")):
+        font = TTFont(str(path))
+        try:
+            os2 = font["OS/2"]
+            italic = bool(os2.fsSelection & 1)
+            if italic == want_italic and int(os2.usWeightClass) == int(weight):
+                return path
+        finally:
+            font.close()
+    return None
 
 
 def _write_face(
@@ -254,10 +286,16 @@ def prepare_print_fonts(
                         (family, 400, "normal"): sorted(src_dir.glob("*.woff2"))
                     }
         family_dir = dest_dir / _safe_family_dir(family)
-        for (face_family, weight, style), slices in sorted(groups.items()):
+        for (_face_family, weight, style), slices in sorted(groups.items()):
             if not slices:
                 continue
             dest = family_dir / f"{weight}-{style}.ttf"
+            master = _print_master(family, weight, style)
+            if master is not None:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(master, dest)
+                written.append(dest)
+                continue
             written.append(
                 _write_face(
                     slices,

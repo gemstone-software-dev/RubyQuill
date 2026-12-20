@@ -108,9 +108,9 @@ Footnotes
 
 * **Marker style** — ``ordinal`` (1, 2, 3…), ``symbol``, or ``id`` (use the
   footnote’s id as the marker text).
-* **Placement** — project preference for where notes gather at compile
-  (for example end of chapter). Editor storage keeps note bodies with the
-  scene; compile applies placement.
+* **Placement** — **Bottom of page** or **End of chapter**. Print PDF
+  defaults to the bottom of the page. HTML and EPUB still gather notes
+  with the chapter. Editor storage keeps note bodies with the scene.
 
 See also :ref:`help_footnotes` for inserting notes while writing.
 

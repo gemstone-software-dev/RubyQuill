@@ -84,8 +84,9 @@ separate file.
 Images are prepared for print (greyscale PNG, or CMYK JPEG for color
 interiors). Fonts used in the book are embedded as TTF. External links
 print the destination in angle brackets after the link text unless the
-text already is that destination. Footnotes gather at the end of the
-chapter. Page numbers appear at the bottom of the page. Running headers,
+text already is that destination. Footnotes sit at the bottom of the
+page by default, or at the end of the chapter when Project settings →
+Footnotes is set that way. Page numbers appear at the bottom of the page. Running headers,
 PDF/X, and illustration plates are not in this compile yet.
 
 Comments and placeholders

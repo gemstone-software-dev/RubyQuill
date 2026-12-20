@@ -27,7 +27,16 @@ from app.compile.print_settings import (
     normalize_print,
     page_geometry,
 )
-from app.compile.typst_html import escape_typst, html_to_typst, typst_label
+from app.compile.typst_html import (
+    _align_wrap,
+    _par_args,
+    _style_attrs,
+    apply_text_style,
+    escape_typst,
+    html_to_typst,
+    resolve_print_footnote_placement,
+    typst_label,
+)
 from app.compile.xrefs import rewrite_xrefs
 from app.config import Settings, get_settings
 from app.fs.paths import resolve_project
@@ -125,12 +134,19 @@ def _typst_preamble(
     emoji_mono: str,
     emoji_color: str,
     body_font: str,
+    extra_fonts: list[str] | None = None,
+    footnote_marker_style: str = "ordinal",
 ) -> str:
     fill = 'cmyk(0%, 0%, 0%, 100%)' if interior == "color" else "black"
-    fonts = [body_font, emoji_mono]
-    if interior == "color":
+    fonts: list[str] = []
+    for name in [body_font, *(extra_fonts or []), emoji_mono]:
+        cleaned = str(name or "").strip()
+        if cleaned and cleaned not in fonts:
+            fonts.append(cleaned)
+    if interior == "color" and emoji_color not in fonts:
         fonts.append(emoji_color)
     font_list = ", ".join(f'"{name}"' for name in fonts)
+    numbering = "*" if footnote_marker_style == "symbol" else "1"
     return "\n".join(
         [
             f"#set page(",
@@ -148,7 +164,9 @@ def _typst_preamble(
             f"#set text(font: ({font_list}), size: 12pt, fill: {fill})",
             "#set par(justify: true, leading: 0.75em, first-line-indent: 1.5em)",
             "#show heading: set par(first-line-indent: 0em)",
-            "#show heading.where(level: 1): set text(size: 18pt, weight: 600)",
+            f'#set footnote(numbering: "{numbering}")',
+            "#show footnote.entry: set text(size: 9pt)",
+            "#show footnote.entry: set par(first-line-indent: 0em, justify: false)",
             "",
         ]
     )
@@ -200,10 +218,78 @@ def _centered_page(text: str) -> str:
     return f"#align(center + horizon)[{body}]\n#pagebreak()\n\n"
 
 
-def _toc_typst(ir: CompileIR) -> str:
+def _styled_heading(
+    text: str,
+    attrs: dict[str, Any],
+    *,
+    interior: str,
+    level: int = 1,
+) -> str:
+    heading = (
+        f"#heading(level: {level})"
+        f"[{apply_text_style(text, attrs, interior=interior)}]"
+    )
+    chunks: list[str] = []
+    before = attrs.get("space_before_em")
+    after = attrs.get("space_after_em")
+    if isinstance(before, (int, float)) and before:
+        chunks.append(f"#v({before}em)")
+    chunks.append(_align_wrap(heading, attrs.get("align")))
+    if isinstance(after, (int, float)) and after:
+        chunks.append(f"#v({after}em)")
+    return "\n".join(chunks)
+
+
+def _styled_para(text: str, attrs: dict[str, Any], *, interior: str) -> str:
+    body = apply_text_style(text, attrs, interior=interior)
+    par_args = _par_args(attrs)
+    if par_args:
+        body = f"#par({', '.join(par_args)})[{body}]"
+    chunks: list[str] = []
+    before = attrs.get("space_before_em")
+    after = attrs.get("space_after_em")
+    if isinstance(before, (int, float)) and before:
+        chunks.append(f"#v({before}em)")
+    chunks.append(_align_wrap(body, attrs.get("align")))
+    if isinstance(after, (int, float)) and after:
+        chunks.append(f"#v({after}em)")
+    return "\n".join(chunks)
+
+
+def _heading_fonts(custom_styles: dict[str, Any] | None) -> list[str]:
+    fonts: list[str] = []
+    for style_id in (
+        "heading_1",
+        "heading_2",
+        "heading_3",
+        "section_title",
+        "chapter_title",
+        "chapter_subtitle",
+        "epigraph",
+        "epigraph_author",
+    ):
+        family = _style_attrs(custom_styles, style_id).get("font_family")
+        if isinstance(family, str) and family.strip() and family.strip() not in fonts:
+            fonts.append(family.strip())
+    return fonts
+
+
+def _toc_typst(
+    ir: CompileIR,
+    *,
+    custom_styles: dict[str, Any] | None,
+    interior: str,
+) -> str:
     if not ir.toc_entries:
         return ""
-    lines = ["#heading(level: 1)[Contents]", ""]
+    lines = [
+        _styled_heading(
+            "Contents",
+            _style_attrs(custom_styles, "heading_1"),
+            interior=interior,
+        ),
+        "",
+    ]
     chapter_n = 0
     for entry in ir.toc_entries:
         title = _plain(entry.title)
@@ -236,7 +322,13 @@ def _toc_typst(ir: CompileIR) -> str:
     return "\n".join(lines)
 
 
-def _page_heading(page: CompilePage, image_hrefs: dict[str, str]) -> str:
+def _page_heading(
+    page: CompilePage,
+    image_hrefs: dict[str, str],
+    *,
+    custom_styles: dict[str, Any] | None,
+    interior: str,
+) -> str:
     parts = [f"#[] <{_chapter_label(page)}>"]
     if page.header_image_zip:
         mapped = image_hrefs.get(Path(page.header_image_zip).name) or image_hrefs.get(
@@ -245,20 +337,37 @@ def _page_heading(page: CompilePage, image_hrefs: dict[str, str]) -> str:
         if mapped:
             parts.append(f'#align(center)[#image("{mapped}", width: 70%)]')
     title = _plain(html.unescape(page.heading_html or page.title))
-    if page.kind == "section":
-        parts.append(f"#align(center)[#heading(level: 1)[{title}]]")
-    elif page.kind == "back":
-        parts.append(f"#heading(level: 1)[{title}]")
-    else:
-        parts.append(f"#heading(level: 1)[{title}]")
+    title_style = "section_title" if page.kind == "section" else "chapter_title"
+    parts.append(
+        _styled_heading(
+            title,
+            _style_attrs(custom_styles, title_style),
+            interior=interior,
+        )
+    )
     if page.subtitle:
-        parts.append(f"#align(center)[{_plain(page.subtitle)}]")
+        parts.append(
+            _styled_para(
+                _plain(page.subtitle),
+                _style_attrs(custom_styles, "chapter_subtitle"),
+                interior=interior,
+            )
+        )
     if page.epigraph_quote:
-        quote = _plain(page.epigraph_quote)
-        parts.append(f"#pad(left: 1.5em)[#emph[{quote}]]")
+        parts.append(
+            _styled_para(
+                _plain(page.epigraph_quote),
+                _style_attrs(custom_styles, "epigraph"),
+                interior=interior,
+            )
+        )
         if page.epigraph_attribution:
             parts.append(
-                f"#align(right)[{_plain(page.epigraph_attribution)}]"
+                _styled_para(
+                    _plain(page.epigraph_attribution),
+                    _style_attrs(custom_styles, "epigraph_author"),
+                    interior=interior,
+                )
             )
     return "\n".join(parts) + "\n"
 
@@ -270,6 +379,7 @@ def _convert_body(
     interior: str,
     image_hrefs: dict[str, str],
     ornament_href: str,
+    footnote_placement: str = "bottom-of-page",
 ) -> str:
     rewritten = _rewrite_prepared_images(html_text, image_hrefs)
     rewritten = rewrite_print_links(rewritten)
@@ -280,6 +390,7 @@ def _convert_body(
         image_hrefs=image_hrefs,
         ornament_href=ornament_href,
         include_font_colors=(interior == "color"),
+        footnote_placement=footnote_placement,
     )
 
 
@@ -294,6 +405,8 @@ def _build_typst_source(
     emoji_mono: str,
     emoji_color: str,
     settings: Settings,
+    footnote_placement: str = "bottom-of-page",
+    footnote_marker_style: str = "ordinal",
 ) -> str:
     body_font = "Source Serif 4"
     normal = ((custom_styles or {}).get("paragraph") or {}).get("normal") or {}
@@ -308,6 +421,8 @@ def _build_typst_source(
             emoji_mono=emoji_mono,
             emoji_color=emoji_color,
             body_font=body_font,
+            extra_fonts=_heading_fonts(custom_styles),
+            footnote_marker_style=footnote_marker_style,
         ),
         _title_page(ir),
         _copyright_page(ir, image_hrefs),
@@ -325,16 +440,24 @@ def _build_typst_source(
                 interior=interior,
                 image_hrefs=image_hrefs,
                 ornament_href=ornament_href,
+                footnote_placement=footnote_placement,
             )
         )
         chunks.append("#pagebreak()")
 
-    chunks.append(_toc_typst(ir))
+    chunks.append(_toc_typst(ir, custom_styles=custom_styles, interior=interior))
 
     for page in ir.pages:
         if page.kind in {"chapter", "section", "back"}:
             chunks.append("#pagebreak()" if page.kind != "section" else "#pagebreak()")
-        chunks.append(_page_heading(page, image_hrefs))
+        chunks.append(
+            _page_heading(
+                page,
+                image_hrefs,
+                custom_styles=custom_styles,
+                interior=interior,
+            )
+        )
         body = rewrite_xrefs(page.body_html, ir, mode="print", settings=settings)
         chunks.append(
             _convert_body(
@@ -343,6 +466,7 @@ def _build_typst_source(
                 interior=interior,
                 image_hrefs=image_hrefs,
                 ornament_href=ornament_href,
+                footnote_placement=footnote_placement,
             )
         )
     return "\n".join(chunks) + "\n"
@@ -403,6 +527,16 @@ def render_print_pdf(
         if isinstance(config.get("custom_styles"), dict)
         else None
     )
+    stored_footnote_placement = str(config.get("footnote_placement") or "").strip()
+    footnote_marker_style = str(config.get("footnote_marker_style") or "ordinal")
+    if footnote_marker_style not in {"ordinal", "symbol", "id"}:
+        footnote_marker_style = "ordinal"
+    # Print interiors default to page-bottom footnotes.
+    footnote_placement = resolve_print_footnote_placement(
+        stored_footnote_placement or "bottom-of-page"
+    )
+    if stored_footnote_placement == "end-of-chapter":
+        footnote_placement = "bottom-of-page"
 
     base = base_placeholder_values(ir)
     fm, _ = expand_placeholders(
@@ -469,6 +603,8 @@ def render_print_pdf(
         emoji_mono=emoji_mono,
         emoji_color=emoji_color,
         settings=settings,
+        footnote_placement=footnote_placement,
+        footnote_marker_style=footnote_marker_style,
     )
     (work / "book.typ").write_text(source, encoding="utf-8")
 
@@ -489,6 +625,8 @@ def render_print_pdf(
             emoji_mono=emoji_mono,
             emoji_color=emoji_color,
             settings=settings,
+            footnote_placement=footnote_placement,
+            footnote_marker_style=footnote_marker_style,
         )
         (work / "book.typ").write_text(source, encoding="utf-8")
         pdf_path = _compile_typst(work)
