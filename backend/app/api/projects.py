@@ -159,6 +159,9 @@ class ProjectConfigPatch(BaseModel):
     project_fonts: Optional[list[dict[str, Any]]] = None
     footnote_placement: Optional[str] = None
     footnote_marker_style: Optional[Literal["ordinal", "symbol", "id"]] = None
+    chapter_heading_format: Optional[
+        Literal["bare-number", "chapter-number", "title", "chapter-number-title"]
+    ] = None
     compile_targets: Optional[list[str]] = None
     export_font_colors: Optional[bool] = None
     html_profile: Optional[Literal["book", "blog"]] = None

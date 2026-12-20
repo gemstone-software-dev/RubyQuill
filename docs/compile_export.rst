@@ -14,18 +14,22 @@ Open Compile
 
 From the Project ribbon, choose **Compile**.
 
+* The Compile dialog uses the same sidebar tabs as Project settings:
+  **Targets**, **Export**, **Print**, **Footnotes**, **Emoji**, and
+  **Chapter**.
 * Check **HTML site zip**, **EPUB**, and/or **Print PDF**. Default runs
   keep HTML and EPUB; Print PDF is opt-in.
 * While the dialog is open, the binder shows **include checkboxes** on
   sections, chapters, scenes, and front/back matter. Everything starts
   selected; uncheck items to omit them from this run.
-* **Compile options…** prefills fields from project Export settings
-  (title, content note, dedication, copyright, imprint, cover/logo paths).
-  Edits here apply to **this compile only** and are not written back to
-  project settings unless you save them under Export.
-* **Reset EPUB front matter templates** restores the binder EPUB role
-  scenes under Front Matter → EPUB (and the cover template) from stock
-  (after confirm).
+* Each tab prefills from project settings. Edits apply to **this compile
+  only** and are not written back unless you save them in Project
+  settings. Overrides cover export metadata, print trim/bleed/interior,
+  footnote placement and markers, emoji export, and chapter heading
+  format.
+* **Reset EPUB front matter templates** on the Export tab restores the
+  binder EPUB role scenes under Front Matter → EPUB (and the cover
+  template) from stock (after confirm).
 
 Start the job; progress updates until it finishes, then download the
 artifact. One target downloads that file (HTML zip, ``.epub``, or
@@ -85,8 +89,8 @@ Images are prepared for print (greyscale PNG, or CMYK JPEG for color
 interiors). Fonts used in the book are embedded as TTF. External links
 print the destination in angle brackets after the link text unless the
 text already is that destination. Footnotes sit at the bottom of the
-page by default, or at the end of the chapter when Project settings →
-Footnotes is set that way. Page numbers appear at the bottom of the page. Running headers,
+page when Footnotes placement is **Bottom of page**, or at the end of
+the chapter when placement is **End of chapter**. Page numbers appear at the bottom of the page. Running headers,
 PDF/X, and illustration plates are not in this compile yet.
 
 Comments and placeholders
@@ -105,8 +109,22 @@ Templates
   scenes under binder **Front Matter → EPUB**.
 
 Advanced template editing is optional; stock defaults are enough for a
-first compile. Use Compile options → **Reset EPUB front matter templates**
+first compile. Use Compile → Export → **Reset EPUB front matter templates**
 to restore the EPUB role scenes (and cover template) after experiments.
+
+Chapter headings
+----------------
+
+Project settings → **Chapter Template** chooses the heading used for every
+chapter and table of contents entry:
+
+* **Bare number** — ``1``
+* **Chapter and number** — ``Chapter 1``
+* **Chapter title** — the chapter title
+* **Chapter number and title** — ``Chapter 1: title`` (default)
+
+The same tab edits Chapter Title, Subtitle, Epigraph, and Epigraph Author
+styles. Compile → **Chapter** can override the heading format for one run.
 
 After download
 --------------

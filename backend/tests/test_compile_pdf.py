@@ -164,3 +164,94 @@ def test_compile_pdf_job_api(cinder_crown_project, settings, monkeypatch) -> Non
     assert dl.status_code == 200
     assert dl.headers["content-type"].startswith("application/pdf")
     assert dl.content.startswith(b"%PDF-1.4")
+
+
+def _seed_print_footnote(slug: str, settings: Settings) -> None:
+    scene = _first_scene(slug)
+    scenes = SceneService(settings)
+    current = scenes.load("local_admin", slug, scene.id)
+    extra = (
+        '<p data-rq-style="normal">Note'
+        '<sup data-rq-fn-ref="pdf1"><a href="#fn-pdf1" role="doc-noteref">[pdf1]</a></sup>'
+        ".</p>"
+        '<div class="rq-footnotes" data-rq-footnotes="true">'
+        '<aside id="fn-pdf1" data-rq-fn-id="pdf1" role="doc-footnote">'
+        "<p>A print footnote.</p></aside></div>"
+    )
+    scenes.checkpoint(
+        "local_admin",
+        slug,
+        scene.id,
+        body_html=current.body_html + extra,
+        title=scene.title,
+    )
+
+
+def test_print_pdf_honors_footnote_placement(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    _seed_print_footnote(slug, settings)
+    svc = ProjectService(settings)
+
+    svc.update(slug, {"footnote_placement": "bottom-of-page"})
+    bottom = render_print_pdf(slug, job_id="pdf-fn-bottom", settings=settings)
+    assert bottom.read_bytes().startswith(b"%PDF-1.4")
+    bottom_src = (
+        resolve_project(slug, settings) / "_exports" / "pdf-fn-bottom" / "print" / "book.typ"
+    ).read_text(encoding="utf-8")
+    assert "#footnote[" in bottom_src
+    assert "A print footnote." in bottom_src
+
+    svc.update(slug, {"footnote_placement": "end-of-chapter"})
+    end = render_print_pdf(slug, job_id="pdf-fn-end", settings=settings)
+    assert end.read_bytes().startswith(b"%PDF-1.4")
+    end_src = (
+        resolve_project(slug, settings) / "_exports" / "pdf-fn-end" / "print" / "book.typ"
+    ).read_text(encoding="utf-8")
+    assert "#footnote[" not in end_src
+    assert "A print footnote." in end_src
+    assert "#line(length: 30%" in end_src
+
+    override = render_print_pdf(
+        slug,
+        job_id="pdf-fn-override",
+        settings=settings,
+        config_override={"footnote_placement": "bottom-of-page"},
+    )
+    assert override.read_bytes().startswith(b"%PDF-1.4")
+    override_src = (
+        resolve_project(slug, settings)
+        / "_exports"
+        / "pdf-fn-override"
+        / "print"
+        / "book.typ"
+    ).read_text(encoding="utf-8")
+    assert "#footnote[" in override_src
+    assert svc.get(slug)["footnote_placement"] == "end-of-chapter"
+
+
+def test_print_trim_override_does_not_mutate_project(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    svc = ProjectService(settings)
+    before = dict(svc.get(slug).get("print") or {})
+    pdf_path = render_print_pdf(
+        slug,
+        job_id="pdf-trim-override",
+        settings=settings,
+        config_override={"print": {"trim_id": "pocket"}},
+    )
+    data = pdf_path.read_bytes()
+    geom = page_geometry({"trim_id": "pocket"})
+    box = _MEDIABOX_RE.search(data)
+    assert box is not None
+    width_pt = float(box.group(3)) - float(box.group(1))
+    height_pt = float(box.group(4)) - float(box.group(2))
+    assert abs(width_pt - float(geom["width"]) * 72) < 1.5
+    assert abs(height_pt - float(geom["height"]) * 72) < 1.5
+    after = svc.get(slug).get("print") or {}
+    assert after.get("trim_id") == before.get("trim_id")

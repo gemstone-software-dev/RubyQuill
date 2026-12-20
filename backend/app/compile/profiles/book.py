@@ -8,6 +8,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Callable
 
+from app.compile.config_override import apply_config_override
 from app.compile.css_export import (
     build_book_style_rules,
     collect_custom_color_classes,
@@ -106,10 +107,7 @@ def render_html_book_zip(
     root = resolve_project(project_slug, settings)
     ensure_export_layout(root)
     config = dict(ProjectService(settings).get(project_slug))
-    if config_override:
-        for key, value in config_override.items():
-            if value is not None or key in ("imprint_logo", "cover_image"):
-                config[key] = value
+    apply_config_override(config, config_override)
 
     def report(pct: int, msg: str) -> None:
         if progress:
@@ -313,7 +311,7 @@ def compile_html_to_zip(
     except FileNotFoundError:
         cfg = {}
     if config_override:
-        cfg = {**cfg, **{k: v for k, v in config_override.items() if v is not None}}
+        apply_config_override(cfg, config_override)
     book_title = str(cfg.get("book_title") or "").strip()
     title = book_title or str(cfg.get("title") or "") or project_slug
     artifact_name = f"{download_basename(title, fallback=project_slug)}-html.zip"

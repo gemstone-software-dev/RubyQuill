@@ -210,7 +210,7 @@ Default (content = local):
 }
 ```
 
-Section folders seed `title`, `subtitle`, `epigraph_quote`, `epigraph_attribution`, and `order` (no `header_image` yet). Chapter `header_image` may be `null` to inherit project `default_chapter_header_image` at compile.
+Section folders seed `title`, `subtitle`, `epigraph_quote`, `epigraph_attribution`, and `order` (no `header_image` yet). Chapter `header_image` may be `null` to inherit project `default_chapter_header_image` at compile. Chapter `number_display` is retained on disk; compile uses project `chapter_heading_format` instead.
 
 Manuscript root uses `"id": "manuscript-root"` and `type`/`order` for sections. Section and chapter folders follow the same pattern with nested `order` arrays of child UUIDv7s.
 
@@ -260,8 +260,9 @@ Default seed on project create:
   "shared": false,
   "created_at": "<iso8601>",
   "updated_at": "<iso8601>",
-  "footnote_placement": "end-of-chapter",
+  "footnote_placement": "bottom-of-page",
   "footnote_marker_style": "ordinal",
+  "chapter_heading_format": "chapter-number-title",
   "compile_targets": ["html", "docx", "epub"],
   "export_font_colors": false,
   "html_profile": "book",
@@ -315,6 +316,8 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `default_chapter_header_image` | Project-relative image used when a chapter’s `header_image` is null (`assets/images/…`), or `null` for none. |
 | `scene_breaks_as_scenes` | `true` after leftover in-scene minor/major pills have been promoted to binder scenes. New projects seed `true`. Missing/false triggers open-time migration. |
 | `print` | Print interior settings. Missing keys fill on open. See below. |
+| `chapter_heading_format` | Project-wide chapter heading: `bare-number` (`1`), `chapter-number` (`Chapter 1`), `title`, or `chapter-number-title` (`Chapter 1: title`, default). Compile ignores per-chapter `number_display`. |
+| `footnote_placement` | `bottom-of-page` (new-project default) or `end-of-chapter`. Print PDF honors this value. HTML and EPUB still gather notes with the chapter. |
 
 ### `print`
 
@@ -326,7 +329,7 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `bleed` | `false` | When true, print PDF layout adds 0.125″ on top, bottom, and outside only. |
 | `interior` | `"mono"` | `"mono"` → 8-bit grey PNG and Noto Emoji. `"color"` → CMYK JPEG via vendored `CGATS21_CRPC1.icc` (240% TAC), plus a COLRv1 subset of Noto Color Emoji for used clusters. Masters stay untouched. |
 
-Print PDF compile writes a job workdir at `_exports/{job_id}/print/` with prepared TTF fonts, grey PNG or CMYK JPEG images, `book.typ`, and `book.pdf`. Typst-py compiles PDF 1.4. Page size follows `print.trim_id` (or custom size). Dual-upload margins are outside/top/bottom `0.5in` and inside `max(0.625in, KDP gutter for page count)`. Bleed grows the page on top, bottom, and outside only. Compile lays out once with the default inside margin, then recompiles once if the page count needs a larger gutter. The interior spine is title, copyright/imprint, dedication, content note, binder front matter, TOC, chapters, and back matter. Cover wrap is a separate file. After xref rewrite (`mode="print"` labels), `rewrite_print_links` appends the destination in angle brackets after a real external link (`http`, `https`, `mailto`, `tel`, `sms`) unless the visible text already is that destination. `mailto:` prints the address; `tel:` / `sms:` print the number (visual separators kept; `ext` and a `+` `phone-context` included). Footnotes, cross-references, and internal hrefs stay unchanged. HTML and EPUB keep clickable links and do not append destinations. The rewrite runs on print-path copies only and does not mutate shared IR. Print headings and chapter chrome use `custom_styles` (`heading_1/2/3`, `chapter_title`, `chapter_subtitle`, epigraph), including `font_family` and `small_caps`. Print footnotes default to Typst page-bottom notes; `footnote_placement: end-of-chapter` gathers styled notes at chapter end. PDF/X, plates, and running headers are later work.
+Print PDF compile writes a job workdir at `_exports/{job_id}/print/` with prepared TTF fonts, grey PNG or CMYK JPEG images, `book.typ`, and `book.pdf`. Typst-py compiles PDF 1.4. Page size follows `print.trim_id` (or custom size). Dual-upload margins are outside/top/bottom `0.5in` and inside `max(0.625in, KDP gutter for page count)`. Bleed grows the page on top, bottom, and outside only. Compile lays out once with the default inside margin, then recompiles once if the page count needs a larger gutter. The interior spine is title, copyright/imprint, dedication, content note, binder front matter, TOC, chapters, and back matter. Cover wrap is a separate file. After xref rewrite (`mode="print"` labels), `rewrite_print_links` appends the destination in angle brackets after a real external link (`http`, `https`, `mailto`, `tel`, `sms`) unless the visible text already is that destination. `mailto:` prints the address; `tel:` / `sms:` print the number (visual separators kept; `ext` and a `+` `phone-context` included). Footnotes, cross-references, and internal hrefs stay unchanged. HTML and EPUB keep clickable links and do not append destinations. The rewrite runs on print-path copies only and does not mutate shared IR. Print headings and chapter chrome use `custom_styles` (`heading_1/2/3`, `chapter_title`, `chapter_subtitle`, epigraph), including `font_family` and `small_caps`. Print footnotes follow `footnote_placement`: Typst page-bottom notes by default, or styled notes at chapter end when set to `end-of-chapter`. PDF/X, plates, and running headers are later work.
 
 ### `export_font_colors`
 

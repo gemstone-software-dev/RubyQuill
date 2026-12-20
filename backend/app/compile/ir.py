@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import unquote
 
+from app.compile.chapter_heading import normalize_chapter_heading_format
+from app.compile.config_override import apply_config_override
 from app.compile.footnotes import normalize_marker_style, rewrite_footnote_markers
 from app.compile.placeholders import (
     build_glossary_html,
@@ -128,22 +130,26 @@ def slugify(text: str, fallback: str = "page") -> str:
 def chapter_display_title(
     title: str,
     index: int,
-    number_display: str | None,
+    heading_format: str | None,
 ) -> tuple[str, str | None, bool]:
     """Return (display_title, number_label, has_real_title).
 
-    has_real_title False when the chapter is effectively "Chapter N" only.
+    has_real_title False when the chapter is effectively a number-only heading.
+    ``heading_format`` accepts project ids and legacy ``number`` / ``both``.
     """
     raw = (title or "").strip() or f"Chapter {index}"
-    nd = (number_display or "both").lower()
+    fmt = normalize_chapter_heading_format(heading_format)
     generic = bool(_GENERIC_CHAPTER_RE.match(raw))
     num_label = f"Chapter {index}"
+    bare_label = str(index)
 
-    if nd == "number":
+    if fmt == "bare-number":
+        return bare_label, bare_label, False
+    if fmt == "chapter-number":
         return num_label, num_label, False
-    if nd == "title":
+    if fmt == "title":
         return raw, None, not generic
-    # both
+    # chapter-number-title
     if generic:
         # Title already looks like Chapter N — don't prefix again
         return raw, num_label, False
@@ -453,15 +459,10 @@ def build_compile_ir(
     settings = settings or get_settings()
     root = resolve_project(project_slug, settings)
     config = dict(ProjectService(settings).get(project_slug))
-    if config_override:
-        for key, value in config_override.items():
-            if value is not None or key in (
-                "imprint_logo",
-                "cover_image",
-                "major_break_ornament",
-                "default_chapter_header_image",
-            ):
-                config[key] = value
+    apply_config_override(config, config_override)
+    heading_format = normalize_chapter_heading_format(
+        config.get("chapter_heading_format")
+    )
     tree = load_manuscript_tree(project_slug)
     front = load_matter_folder(project_slug, "front_matter")
     back = load_matter_folder(project_slug, "back_matter")
@@ -667,13 +668,10 @@ def build_compile_ir(
 
         for chapter, selected_scenes in section_chapter_pages:
             chapter_index += 1
-            nd_raw = chapter.meta.get("number_display")
-            nd = nd_raw if isinstance(nd_raw, str) else None
-            nd_norm = (nd or "both").lower()
             display, num_label, _has_title = chapter_display_title(
-                chapter.title, chapter_index, nd
+                chapter.title, chapter_index, heading_format
             )
-            if nd_norm == "title":
+            if heading_format == "title":
                 name_only_chapters += 1
                 toc_label = (chapter.title or "").strip() or display
             else:

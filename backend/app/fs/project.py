@@ -34,6 +34,10 @@ from app.fs.fonts import (
 )
 from app.fs.styles import default_custom_styles, migrate_custom_styles
 from app.fs.preferences import normalize_preferences
+from app.compile.chapter_heading import (
+    DEFAULT_CHAPTER_HEADING_FORMAT,
+    normalize_chapter_heading_format,
+)
 from app.compile.print_settings import default_print, normalize_print
 from app.uuid7 import uuid7_str
 
@@ -44,7 +48,8 @@ DEFAULT_PROJECT = {
     "author": "local_admin",
     "owner": "local_admin",
     "shared": False,
-    "footnote_placement": "end-of-chapter",
+    "footnote_placement": "bottom-of-page",
+    "chapter_heading_format": DEFAULT_CHAPTER_HEADING_FORMAT,
     "footnote_marker_style": "ordinal",
     "compile_targets": list(DEFAULT_COMPILE_TARGETS),
     "export_font_colors": False,
@@ -429,7 +434,13 @@ class ProjectService:
             dirty = True
         placement = data.get("footnote_placement")
         if placement not in ("end-of-chapter", "bottom-of-page"):
-            data["footnote_placement"] = "end-of-chapter"
+            data["footnote_placement"] = "bottom-of-page"
+            dirty = True
+        heading_format = normalize_chapter_heading_format(
+            data.get("chapter_heading_format")
+        )
+        if data.get("chapter_heading_format") != heading_format:
+            data["chapter_heading_format"] = heading_format
             dirty = True
         normalized_print = normalize_print(data.get("print"))
         if data.get("print") != normalized_print:
@@ -551,6 +562,7 @@ class ProjectService:
             "project_fonts",
             "footnote_placement",
             "footnote_marker_style",
+            "chapter_heading_format",
             "compile_targets",
             "export_font_colors",
             "html_profile",
@@ -578,6 +590,17 @@ class ProjectService:
                 data[key] = value
         if "print" in patch:
             data["print"] = normalize_print(patch.get("print"), strict=True)
+        if "footnote_placement" in patch:
+            placement = str(patch.get("footnote_placement") or "").strip()
+            if placement not in ("end-of-chapter", "bottom-of-page"):
+                raise ValueError(
+                    "footnote_placement must be 'bottom-of-page' or 'end-of-chapter'"
+                )
+            data["footnote_placement"] = placement
+        if "chapter_heading_format" in patch:
+            data["chapter_heading_format"] = normalize_chapter_heading_format(
+                patch.get("chapter_heading_format"), strict=True
+            )
         if "shared" in patch:
             if data.get("shared") and not has_custom_path(slug, self.settings):
                 raise ValueError(

@@ -9,6 +9,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any, Callable
 
+from app.compile.config_override import apply_config_override
 from app.compile.emoji_export import collect_emoji_clusters, resolve_emoji_fonts
 from app.compile.ir import (
     CompileIR,
@@ -500,10 +501,7 @@ def render_print_pdf(
     settings = settings or get_settings()
     root = resolve_project(project_slug, settings)
     config = dict(ProjectService(settings).get(project_slug))
-    if config_override:
-        for key, value in config_override.items():
-            if value is not None or key in ("imprint_logo", "cover_image"):
-                config[key] = value
+    apply_config_override(config, config_override)
 
     def report(pct: int, msg: str) -> None:
         if progress:
@@ -531,12 +529,9 @@ def render_print_pdf(
     footnote_marker_style = str(config.get("footnote_marker_style") or "ordinal")
     if footnote_marker_style not in {"ordinal", "symbol", "id"}:
         footnote_marker_style = "ordinal"
-    # Print interiors default to page-bottom footnotes.
     footnote_placement = resolve_print_footnote_placement(
         stored_footnote_placement or "bottom-of-page"
     )
-    if stored_footnote_placement == "end-of-chapter":
-        footnote_placement = "bottom-of-page"
 
     base = base_placeholder_values(ir)
     fm, _ = expand_placeholders(
@@ -662,7 +657,7 @@ def compile_pdf(
     except FileNotFoundError:
         cfg = {}
     if config_override:
-        cfg = {**cfg, **{k: v for k, v in config_override.items() if v is not None}}
+        apply_config_override(cfg, config_override)
     book_title = str(cfg.get("book_title") or "").strip()
     title = book_title or str(cfg.get("title") or "") or project_slug
     artifact_name = f"{download_basename(title, fallback=project_slug)}.pdf"

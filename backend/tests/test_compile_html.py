@@ -68,10 +68,36 @@ def test_placeholder_expand_and_strip():
 def test_chapter_display_and_toc_style():
     titled, _, has_title = chapter_display_title("Smoke on the Ridge", 1, "both")
     assert has_title
-    assert "Smoke on the Ridge" in titled
+    assert titled == "Chapter 1: Smoke on the Ridge"
     generic, _, has2 = chapter_display_title("Chapter 1", 1, "both")
     assert not has2
     assert generic == "Chapter 1"
+
+    bare, bare_num, bare_has = chapter_display_title(
+        "Smoke on the Ridge", 1, "bare-number"
+    )
+    assert bare == "1"
+    assert bare_num == "1"
+    assert not bare_has
+
+    numbered, num_label, num_has = chapter_display_title(
+        "Smoke on the Ridge", 2, "chapter-number"
+    )
+    assert numbered == "Chapter 2"
+    assert num_label == "Chapter 2"
+    assert not num_has
+
+    title_only, title_num, title_has = chapter_display_title(
+        "Smoke on the Ridge", 1, "title"
+    )
+    assert title_only == "Smoke on the Ridge"
+    assert title_num is None
+    assert title_has
+
+    defaulted, _, _ = chapter_display_title(
+        "Smoke on the Ridge", 1, "chapter-number-title"
+    )
+    assert defaulted == "Chapter 1: Smoke on the Ridge"
 
     assert chapter_slug_source("Into the Glass Caverns", 4) == "Into the Glass Caverns"
     assert chapter_slug_source("Chapter 1", 1) == ""
@@ -504,3 +530,39 @@ def test_compile_xrefs_hrefs_and_missing_warning(project: dict, settings: Settin
         chapter_page.body_html, ir, mode="epub", settings=settings
     )
     assert chapter_page.filename.replace(".html", ".xhtml") in epub_rewritten
+
+
+def test_new_project_compile_defaults(project, settings, monkeypatch):
+    _patch_settings(settings, monkeypatch)
+    cfg = ProjectService(settings).get(project["slug"])
+    assert cfg["footnote_placement"] == "bottom-of-page"
+    assert cfg["chapter_heading_format"] == "chapter-number-title"
+
+
+def test_chapter_heading_override_does_not_mutate_project(
+    cinder_crown_project, settings, monkeypatch
+):
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    svc = ProjectService(settings)
+    svc.update(slug, {"chapter_heading_format": "chapter-number-title"})
+
+    ir = build_compile_ir(
+        slug,
+        settings=settings,
+        config_override={"chapter_heading_format": "bare-number"},
+    )
+    chapter = next(page for page in ir.pages if page.kind == "chapter")
+    assert chapter.heading_html == "1"
+    toc = next(entry for entry in ir.toc_entries if entry.kind == "chapter")
+    assert toc.title == "1"
+    assert svc.get(slug)["chapter_heading_format"] == "chapter-number-title"
+
+    titled = build_compile_ir(
+        slug,
+        settings=settings,
+        config_override={"chapter_heading_format": "title"},
+    )
+    titled_chapter = next(page for page in titled.pages if page.kind == "chapter")
+    assert titled_chapter.heading_html == "Smoke on the Ridge"
+    assert svc.get(slug)["chapter_heading_format"] == "chapter-number-title"

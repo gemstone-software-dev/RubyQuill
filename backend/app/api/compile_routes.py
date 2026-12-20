@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+from app.compile.config_override import validate_compile_overrides
 from app.compile.jobs import (
     CompileBusyError,
     SUPPORTED_TARGETS,
@@ -30,6 +31,17 @@ class CompileOverrides(BaseModel):
     imprint_name: Optional[str] = None
     imprint_logo: Optional[str] = None
     cover_image: Optional[str] = None
+    html_profile: Optional[str] = None
+    export_font_colors: Optional[bool] = None
+    major_break_ornament: Optional[str] = None
+    default_chapter_header_image: Optional[str] = None
+    print: Optional[dict[str, Any]] = None
+    footnote_placement: Optional[str] = None
+    footnote_marker_style: Optional[str] = None
+    emoji_export: Optional[str] = None
+    emoji_font_mono: Optional[str] = None
+    emoji_font_color: Optional[str] = None
+    chapter_heading_format: Optional[str] = None
 
 
 class CompileStartBody(BaseModel):
@@ -66,6 +78,10 @@ def start_compile_route(slug: str, body: CompileStartBody) -> JSONResponse:
         )
 
     overrides = body.overrides.model_dump(exclude_unset=True) if body.overrides else None
+    try:
+        validate_compile_overrides(overrides)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     try:
         job = start_compile(

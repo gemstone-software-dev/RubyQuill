@@ -9,6 +9,7 @@ import { HelpButton } from "@/components/HelpButton";
 import { helpTopicForSettingsTab } from "@/lib/help";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { ChapterTemplatePanel } from "./settings/ChapterTemplatePanel";
 import { EmojiPanel } from "./settings/EmojiPanel";
 import { ExportPanel } from "./settings/ExportPanel";
 import { FontsPanel } from "./settings/FontsPanel";
@@ -20,6 +21,7 @@ import { SubstitutionsPanel } from "./settings/SubstitutionsPanel";
 export type SettingsTab =
   | "general"
   | "export"
+  | "chapter"
   | "styles"
   | "fonts"
   | "emoji"
@@ -29,6 +31,7 @@ export type SettingsTab =
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "general", label: "General" },
   { id: "export", label: "Export" },
+  { id: "chapter", label: "Chapter Template" },
   { id: "styles", label: "Styles" },
   { id: "fonts", label: "Fonts" },
   { id: "emoji", label: "Emoji" },
@@ -131,6 +134,17 @@ export function ProjectSettingsDialog({
                   projectSlug={projectSlug}
                   config={config}
                   onSaved={onSaved}
+                />
+              )}
+              {tab === "chapter" && (
+                <ChapterTemplatePanel
+                  active={open && tab === "chapter"}
+                  projectSlug={projectSlug}
+                  config={config}
+                  styles={styles}
+                  projectFonts={projectFonts}
+                  onSaved={onSaved}
+                  onStylesSaved={onStylesSaved}
                 />
               )}
               {tab === "styles" && styles && (

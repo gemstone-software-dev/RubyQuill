@@ -114,6 +114,11 @@ export type ProjectConfig = {
   custom_target_path?: string;
   footnote_placement?: string;
   footnote_marker_style?: FootnoteMarkerStyle;
+  chapter_heading_format?:
+    | "bare-number"
+    | "chapter-number"
+    | "title"
+    | "chapter-number-title";
   /** When true, docx/epub include font colors (HTML always does). */
   export_font_colors?: boolean;
   html_profile?: "book" | "blog";

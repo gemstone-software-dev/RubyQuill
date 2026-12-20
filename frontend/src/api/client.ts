@@ -797,6 +797,11 @@ export const api = {
       project_fonts?: ProjectFont[];
       footnote_placement?: string;
       footnote_marker_style?: "ordinal" | "symbol" | "id";
+      chapter_heading_format?:
+        | "bare-number"
+        | "chapter-number"
+        | "title"
+        | "chapter-number-title";
       export_font_colors?: boolean;
       html_profile?: "book" | "blog";
       emoji_font_mono?: string;
@@ -857,6 +862,28 @@ export const api = {
         imprint_name?: string;
         imprint_logo?: string | null;
         cover_image?: string | null;
+        html_profile?: "book" | "blog";
+        export_font_colors?: boolean;
+        major_break_ornament?: string | null;
+        default_chapter_header_image?: string | null;
+        print?: {
+          trim_id: string;
+          custom_width: number;
+          custom_height: number;
+          custom_unit: "in" | "mm";
+          bleed: boolean;
+          interior: "mono" | "color";
+        };
+        footnote_placement?: string;
+        footnote_marker_style?: "ordinal" | "symbol" | "id";
+        emoji_export?: "auto" | "color" | "mono";
+        emoji_font_mono?: string;
+        emoji_font_color?: string;
+        chapter_heading_format?:
+          | "bare-number"
+          | "chapter-number"
+          | "title"
+          | "chapter-number-title";
       };
     } = { targets: ["html"] }
   ) =>

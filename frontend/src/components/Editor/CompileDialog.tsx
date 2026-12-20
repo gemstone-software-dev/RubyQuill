@@ -1,10 +1,47 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api } from "@/api/client";
-import type { CompileJob, ProjectConfig } from "@/api/types";
+import type { CompileJob, FootnoteMarkerStyle, ProjectConfig } from "@/api/types";
 import { HelpButton } from "@/components/HelpButton";
 import { Button } from "@/components/ui/button";
+import {
+  DEFAULT_EMOJI_EXPORT,
+  DEFAULT_EMOJI_FONT_COLOR,
+  DEFAULT_EMOJI_FONT_MONO,
+  EMOJI_FONTS,
+  type EmojiExportMode,
+} from "@/fonts/core";
+import {
+  CHAPTER_HEADING_OPTIONS,
+  chapterHeadingFromConfig,
+  type ChapterHeadingFormat,
+} from "@/lib/chapterHeading";
 import { saveCompileBlob } from "@/lib/downloadCompile";
+import {
+  TRIM_GROUPS,
+  TRIM_HELP,
+  printFromConfig,
+  type PrintSettings,
+  type TrimId,
+} from "@/lib/printTrim";
+import { cn } from "@/lib/utils";
+
+type CompileTab =
+  | "targets"
+  | "export"
+  | "print"
+  | "footnotes"
+  | "emoji"
+  | "chapter";
+
+const TABS: { id: CompileTab; label: string }[] = [
+  { id: "targets", label: "Targets" },
+  { id: "export", label: "Export" },
+  { id: "print", label: "Print" },
+  { id: "footnotes", label: "Footnotes" },
+  { id: "emoji", label: "Emoji" },
+  { id: "chapter", label: "Chapter" },
+];
 
 type CompileOverrides = {
   book_title: string;
@@ -14,6 +51,17 @@ type CompileOverrides = {
   imprint_name: string;
   imprint_logo: string | null;
   cover_image: string | null;
+  html_profile: "book" | "blog";
+  export_font_colors: boolean;
+  major_break_ornament: string | null;
+  default_chapter_header_image: string | null;
+  print: PrintSettings;
+  footnote_placement: string;
+  footnote_marker_style: FootnoteMarkerStyle;
+  emoji_export: EmojiExportMode;
+  emoji_font_mono: string;
+  emoji_font_color: string;
+  chapter_heading_format: ChapterHeadingFormat;
 };
 
 type Props = {
@@ -25,7 +73,30 @@ type Props = {
   exportTemplatesPath?: string;
 };
 
-function overridesFromConfig(config: ProjectConfig | null | undefined): CompileOverrides {
+function markerFromConfig(
+  config: ProjectConfig | null | undefined
+): FootnoteMarkerStyle {
+  if (
+    config?.footnote_marker_style === "symbol" ||
+    config?.footnote_marker_style === "id"
+  ) {
+    return config.footnote_marker_style;
+  }
+  return "ordinal";
+}
+
+function emojiExportFromConfig(
+  config: ProjectConfig | null | undefined
+): EmojiExportMode {
+  if (config?.emoji_export === "color" || config?.emoji_export === "mono") {
+    return config.emoji_export;
+  }
+  return DEFAULT_EMOJI_EXPORT;
+}
+
+function overridesFromConfig(
+  config: ProjectConfig | null | undefined
+): CompileOverrides {
   return {
     book_title: String(config?.book_title || ""),
     content_note: String(config?.content_note || ""),
@@ -34,6 +105,28 @@ function overridesFromConfig(config: ProjectConfig | null | undefined): CompileO
     imprint_name: String(config?.imprint_name || ""),
     imprint_logo: (config?.imprint_logo as string | null | undefined) ?? null,
     cover_image: (config?.cover_image as string | null | undefined) ?? null,
+    html_profile: config?.html_profile === "blog" ? "blog" : "book",
+    export_font_colors: Boolean(config?.export_font_colors),
+    major_break_ornament:
+      (config?.major_break_ornament as string | null | undefined) ?? null,
+    default_chapter_header_image:
+      (config?.default_chapter_header_image as string | null | undefined) ??
+      null,
+    print: printFromConfig(config?.print),
+    footnote_placement: String(
+      config?.footnote_placement || "bottom-of-page"
+    ),
+    footnote_marker_style: markerFromConfig(config),
+    emoji_export: emojiExportFromConfig(config),
+    emoji_font_mono: String(
+      config?.emoji_font_mono || DEFAULT_EMOJI_FONT_MONO
+    ),
+    emoji_font_color: String(
+      config?.emoji_font_color || DEFAULT_EMOJI_FONT_COLOR
+    ),
+    chapter_heading_format: chapterHeadingFromConfig(
+      config?.chapter_heading_format
+    ),
   };
 }
 
@@ -48,7 +141,7 @@ export function CompileDialog({
   const [job, setJob] = useState<CompileJob | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [tab, setTab] = useState<CompileTab>("targets");
   const [targetHtml, setTargetHtml] = useState(true);
   const [targetEpub, setTargetEpub] = useState(true);
   const [targetPdf, setTargetPdf] = useState(false);
@@ -71,7 +164,7 @@ export function CompileDialog({
       setJob(null);
       setError(null);
       setBusy(false);
-      setOptionsOpen(false);
+      setTab("targets");
       return;
     }
     const targets = projectConfig?.compile_targets?.length
@@ -81,7 +174,10 @@ export function CompileDialog({
     setTargetEpub(targets.includes("epub"));
     setTargetPdf(targets.includes("pdf"));
     setOverrides(overridesFromConfig(projectConfig));
-  }, [open, projectConfig, stopPoll]);
+    // Prefill once when the dialog opens. Later projectConfig refreshes
+    // must not wipe in-progress compile overrides.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, stopPoll]);
 
   useEffect(() => () => stopPoll(), [stopPoll]);
 
@@ -180,6 +276,9 @@ export function CompileDialog({
     return "Download zip";
   })();
 
+  const fieldClass =
+    "rounded border border-ink-200 bg-paper px-2 py-1.5";
+
   return (
     <Dialog.Root
       // Non-modal: binder include checkboxes must stay clickable. Modal mode
@@ -196,7 +295,7 @@ export function CompileDialog({
           style={{ pointerEvents: "none" }}
         />
         <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-50 w-[min(32rem,94vw)] max-h-[90vh] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-ink-200 bg-paper p-4 shadow-lg"
+          className="fixed left-1/2 top-1/2 z-50 flex h-[min(36rem,88vh)] w-[min(48rem,94vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-ink-200 bg-paper shadow-lg"
           onPointerDownOutside={(e) => {
             // Keep dialog open while using binder / rest of IDE.
             e.preventDefault();
@@ -205,159 +304,507 @@ export function CompileDialog({
             e.preventDefault();
           }}
         >
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center justify-between border-b border-ink-200 px-4 py-3">
             <Dialog.Title className="font-display text-lg text-ink-900">
               Compile
             </Dialog.Title>
-            <HelpButton topic="compile" title="Help: Compile" />
-          </div>
-          <Dialog.Description className="mt-1 text-sm text-ink-600">
-            Build HTML site zip, EPUB, and/or print PDF. Use binder checkboxes
-            to choose content; Compile options override export fields for this
-            run.
-          </Dialog.Description>
-
-          <div className="mt-4 space-y-2 text-sm">
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={targetHtml}
-                onChange={(e) => setTargetHtml(e.target.checked)}
-              />
-              <span>HTML site zip</span>
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={targetEpub}
-                onChange={(e) => setTargetEpub(e.target.checked)}
-              />
-              <span>EPUB</span>
-            </label>
-            <label className="flex items-center gap-2 text-ink-400">
-              <input type="checkbox" disabled />
-              <span>DOCX (soon)</span>
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={targetPdf}
-                onChange={(e) => setTargetPdf(e.target.checked)}
-              />
-              <span>Print PDF</span>
-            </label>
-          </div>
-
-          <div className="mt-3">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setOptionsOpen((v) => !v)}
-            >
-              {optionsOpen ? "Hide compile options" : "Compile options…"}
-            </Button>
-          </div>
-
-          {optionsOpen && (
-            <div className="mt-3 space-y-2 rounded border border-ink-200 bg-ink-50 p-3 text-sm">
-              <p className="text-xs text-ink-500">
-                Defaults from project settings. Changes apply to this compile
-                only. Content selection uses binder checkboxes (all on by
-                default).
-              </p>
-              {(
-                [
-                  ["book_title", "Book title"],
-                  ["content_note", "Content note"],
-                  ["dedication", "Dedication"],
-                  ["copyright", "Copyright holder"],
-                  ["imprint_name", "Imprint name"],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key} className="flex flex-col gap-1">
-                  <span className="text-ink-700">{label}</span>
-                  {key === "content_note" || key === "dedication" ? (
-                    <textarea
-                      className="min-h-[3rem] rounded border border-ink-200 bg-paper px-2 py-1.5"
-                      value={overrides[key]}
-                      onChange={(e) =>
-                        setOverrides((prev) => ({
-                          ...prev,
-                          [key]: e.target.value,
-                        }))
-                      }
-                    />
-                  ) : (
-                    <input
-                      className="rounded border border-ink-200 bg-paper px-2 py-1.5"
-                      value={overrides[key]}
-                      onChange={(e) =>
-                        setOverrides((prev) => ({
-                          ...prev,
-                          [key]: e.target.value,
-                        }))
-                      }
-                    />
-                  )}
-                </label>
-              ))}
-              <p className="text-xs text-ink-500">
-                Cover / imprint logo paths (optional):
-              </p>
-              <label className="flex flex-col gap-1">
-                <span className="text-ink-700">Cover image path</span>
-                <input
-                  className="rounded border border-ink-200 bg-paper px-2 py-1.5"
-                  value={overrides.cover_image || ""}
-                  placeholder="assets/images/…"
-                  onChange={(e) =>
-                    setOverrides((prev) => ({
-                      ...prev,
-                      cover_image: e.target.value.trim() || null,
-                    }))
-                  }
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-ink-700">Imprint logo path</span>
-                <input
-                  className="rounded border border-ink-200 bg-paper px-2 py-1.5"
-                  value={overrides.imprint_logo || ""}
-                  placeholder="assets/images/…"
-                  onChange={(e) =>
-                    setOverrides((prev) => ({
-                      ...prev,
-                      imprint_logo: e.target.value.trim() || null,
-                    }))
-                  }
-                />
-              </label>
-              <div className="pt-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={resetting}
-                  onClick={() => void resetFrontMatter()}
-                >
-                  {resetting
-                    ? "Resetting…"
-                    : "Reset EPUB front matter templates"}
+            <div className="flex items-center gap-1">
+              <HelpButton topic="compile" title="Help: Compile" />
+              <Dialog.Close asChild>
+                <Button type="button" size="sm" variant="ghost">
+                  Close
                 </Button>
-              </div>
+              </Dialog.Close>
             </div>
-          )}
+          </div>
+          <Dialog.Description className="border-b border-ink-200 px-4 py-2 text-sm text-ink-600">
+            Build HTML site zip, EPUB, and/or print PDF. Use binder checkboxes
+            to choose content. Tab fields override project settings for this
+            run only.
+          </Dialog.Description>
+          <div className="grid min-h-0 flex-1 grid-cols-[10rem_1fr]">
+            <nav className="overflow-y-auto border-r border-ink-200 bg-ink-50 p-2">
+              <ul className="space-y-0.5">
+                {TABS.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className={cn(
+                        "w-full rounded px-2.5 py-1.5 text-left text-sm",
+                        tab === item.id
+                          ? "bg-paper font-medium text-ink-900 shadow-sm"
+                          : "text-ink-600 hover:bg-ink-100 hover:text-ink-900"
+                      )}
+                      onClick={() => setTab(item.id)}
+                    >
+                      {item.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <div className="min-h-0 overflow-y-auto p-4 text-sm">
+              {tab === "targets" && (
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={targetHtml}
+                      onChange={(e) => setTargetHtml(e.target.checked)}
+                    />
+                    <span>HTML site zip</span>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={targetEpub}
+                      onChange={(e) => setTargetEpub(e.target.checked)}
+                    />
+                    <span>EPUB</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-ink-400">
+                    <input type="checkbox" disabled />
+                    <span>DOCX (soon)</span>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={targetPdf}
+                      onChange={(e) => setTargetPdf(e.target.checked)}
+                    />
+                    <span>Print PDF</span>
+                  </label>
+                  <p className="pt-2 text-xs text-ink-500">
+                    Binder include checkboxes stay available while this dialog
+                    is open. Everything starts selected.
+                  </p>
+                </div>
+              )}
 
-          {exportTemplatesPath && (
-            <p className="mt-3 text-xs text-ink-500">
-              Editable templates:{" "}
-              <code className="text-[11px]">{exportTemplatesPath}</code>
-            </p>
-          )}
+              {tab === "export" && (
+                <div className="space-y-2">
+                  <p className="text-xs text-ink-500">
+                    Defaults from project settings. Changes apply to this
+                    compile only.
+                  </p>
+                  {(
+                    [
+                      ["book_title", "Book title"],
+                      ["content_note", "Content note"],
+                      ["dedication", "Dedication"],
+                      ["copyright", "Copyright holder"],
+                      ["imprint_name", "Imprint name"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label key={key} className="flex flex-col gap-1">
+                      <span className="text-ink-700">{label}</span>
+                      {key === "content_note" || key === "dedication" ? (
+                        <textarea
+                          className={`min-h-[3rem] ${fieldClass}`}
+                          value={overrides[key]}
+                          onChange={(e) =>
+                            setOverrides((prev) => ({
+                              ...prev,
+                              [key]: e.target.value,
+                            }))
+                          }
+                        />
+                      ) : (
+                        <input
+                          className={fieldClass}
+                          value={overrides[key]}
+                          onChange={(e) =>
+                            setOverrides((prev) => ({
+                              ...prev,
+                              [key]: e.target.value,
+                            }))
+                          }
+                        />
+                      )}
+                    </label>
+                  ))}
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">Cover image path</span>
+                    <input
+                      className={fieldClass}
+                      value={overrides.cover_image || ""}
+                      placeholder="assets/images/…"
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          cover_image: e.target.value.trim() || null,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">Imprint logo path</span>
+                    <input
+                      className={fieldClass}
+                      value={overrides.imprint_logo || ""}
+                      placeholder="assets/images/…"
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          imprint_logo: e.target.value.trim() || null,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">
+                      Default chapter header image path
+                    </span>
+                    <input
+                      className={fieldClass}
+                      value={overrides.default_chapter_header_image || ""}
+                      placeholder="assets/images/…"
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          default_chapter_header_image:
+                            e.target.value.trim() || null,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">Major break ornament path</span>
+                    <input
+                      className={fieldClass}
+                      value={overrides.major_break_ornament || ""}
+                      placeholder="assets/images/… or blank for stock"
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          major_break_ornament: e.target.value.trim() || null,
+                        }))
+                      }
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">HTML profile</span>
+                    <select
+                      className={fieldClass}
+                      value={overrides.html_profile}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          html_profile:
+                            e.target.value === "blog" ? "blog" : "book",
+                        }))
+                      }
+                    >
+                      <option value="book">Book</option>
+                      <option value="blog">Blog</option>
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={overrides.export_font_colors}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          export_font_colors: e.target.checked,
+                        }))
+                      }
+                    />
+                    <span>Include font colors in EPUB</span>
+                  </label>
+                  <div className="pt-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={resetting}
+                      onClick={() => void resetFrontMatter()}
+                    >
+                      {resetting
+                        ? "Resetting…"
+                        : "Reset EPUB front matter templates"}
+                    </Button>
+                  </div>
+                  {exportTemplatesPath && (
+                    <p className="text-xs text-ink-500">
+                      Editable templates:{" "}
+                      <code className="text-[11px]">{exportTemplatesPath}</code>
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {tab === "print" && (
+                <div className="space-y-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">Trim size</span>
+                    <select
+                      className={fieldClass}
+                      value={overrides.print.trim_id}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          print: {
+                            ...prev.print,
+                            trim_id: e.target.value as TrimId,
+                          },
+                        }))
+                      }
+                    >
+                      {TRIM_GROUPS.map((group) => (
+                        <optgroup key={group.label} label={group.label}>
+                          {group.options.map((option) => (
+                            <option key={option.id} value={option.id}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                    <span className="text-xs text-ink-500">
+                      {TRIM_HELP[overrides.print.trim_id]}
+                    </span>
+                  </label>
+                  {overrides.print.trim_id === "custom" && (
+                    <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+                      <label className="flex flex-col gap-1">
+                        <span className="text-ink-700">Width</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          className={fieldClass}
+                          value={overrides.print.custom_width}
+                          onChange={(e) =>
+                            setOverrides((prev) => ({
+                              ...prev,
+                              print: {
+                                ...prev.print,
+                                custom_width: Number(e.target.value),
+                              },
+                            }))
+                          }
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-ink-700">Height</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          className={fieldClass}
+                          value={overrides.print.custom_height}
+                          onChange={(e) =>
+                            setOverrides((prev) => ({
+                              ...prev,
+                              print: {
+                                ...prev.print,
+                                custom_height: Number(e.target.value),
+                              },
+                            }))
+                          }
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-ink-700">Unit</span>
+                        <select
+                          className={fieldClass}
+                          value={overrides.print.custom_unit}
+                          onChange={(e) =>
+                            setOverrides((prev) => ({
+                              ...prev,
+                              print: {
+                                ...prev.print,
+                                custom_unit:
+                                  e.target.value === "mm" ? "mm" : "in",
+                              },
+                            }))
+                          }
+                        >
+                          <option value="in">in</option>
+                          <option value="mm">mm</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={overrides.print.bleed}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          print: {
+                            ...prev.print,
+                            bleed: e.target.checked,
+                          },
+                        }))
+                      }
+                    />
+                    <span>Interior bleed (0.125″ on top, bottom, and outside)</span>
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">Interior color</span>
+                    <select
+                      className={fieldClass}
+                      value={overrides.print.interior}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          print: {
+                            ...prev.print,
+                            interior:
+                              e.target.value === "color" ? "color" : "mono",
+                          },
+                        }))
+                      }
+                    >
+                      <option value="mono">Black & white</option>
+                      <option value="color">Color (CMYK)</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+
+              {tab === "footnotes" && (
+                <div className="space-y-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">Marker style</span>
+                    <select
+                      className={fieldClass}
+                      value={overrides.footnote_marker_style}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          footnote_marker_style: e.target
+                            .value as FootnoteMarkerStyle,
+                        }))
+                      }
+                    >
+                      <option value="ordinal">Ordinal (1, 2, 3…)</option>
+                      <option value="symbol">Symbol (*, †, ‡…)</option>
+                      <option value="id">Id (as entered)</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">Placement</span>
+                    <select
+                      className={fieldClass}
+                      value={overrides.footnote_placement}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          footnote_placement: e.target.value,
+                        }))
+                      }
+                    >
+                      <option value="bottom-of-page">Bottom of page</option>
+                      <option value="end-of-chapter">End of chapter</option>
+                    </select>
+                    <span className="text-xs text-ink-500">
+                      Print PDF uses this placement. HTML and EPUB still gather
+                      notes with the chapter.
+                    </span>
+                  </label>
+                </div>
+              )}
+
+              {tab === "emoji" && (
+                <div className="space-y-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">Color emoji font</span>
+                    <input
+                      className={fieldClass}
+                      value={overrides.emoji_font_color}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          emoji_font_color: e.target.value,
+                        }))
+                      }
+                    />
+                    <span className="text-xs text-ink-500">
+                      Bundled default: {EMOJI_FONTS[1].family}
+                    </span>
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">Mono emoji font</span>
+                    <input
+                      className={fieldClass}
+                      value={overrides.emoji_font_mono}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          emoji_font_mono: e.target.value,
+                        }))
+                      }
+                    />
+                    <span className="text-xs text-ink-500">
+                      Bundled default: {EMOJI_FONTS[0].family}
+                    </span>
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">Export emoji</span>
+                    <select
+                      className={fieldClass}
+                      value={overrides.emoji_export}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          emoji_export: e.target.value as EmojiExportMode,
+                        }))
+                      }
+                    >
+                      <option value="auto">Auto (color for HTML)</option>
+                      <option value="color">Color</option>
+                      <option value="mono">Mono</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+
+              {tab === "chapter" && (
+                <div className="space-y-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">Chapter heading</span>
+                    <select
+                      className={fieldClass}
+                      value={overrides.chapter_heading_format}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          chapter_heading_format: e.target
+                            .value as ChapterHeadingFormat,
+                        }))
+                      }
+                    >
+                      {CHAPTER_HEADING_OPTIONS.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-xs text-ink-500">
+                      Preview:{" "}
+                      {
+                        CHAPTER_HEADING_OPTIONS.find(
+                          (option) =>
+                            option.id === overrides.chapter_heading_format
+                        )?.preview
+                      }
+                    </span>
+                  </label>
+                  <p className="text-xs text-ink-500">
+                    Chapter opener styles stay in Project settings → Chapter
+                    Template.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
 
           {job && (
-            <div className="mt-4 rounded border border-ink-200 bg-ink-50 px-3 py-2 text-sm">
+            <div className="mx-4 mt-3 rounded border border-ink-200 bg-ink-50 px-3 py-2 text-sm">
               <div className="flex justify-between gap-2">
                 <span className="capitalize text-ink-800">{job.status}</span>
                 <span className="text-ink-600">{job.percent ?? 0}%</span>
@@ -372,9 +819,9 @@ export function CompileDialog({
             </div>
           )}
 
-          {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
+          {error && <p className="mx-4 mt-3 text-sm text-red-700">{error}</p>}
 
-          <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-ink-200 px-4 py-3">
             <Dialog.Close asChild>
               <Button type="button" variant="ghost" size="sm">
                 Close

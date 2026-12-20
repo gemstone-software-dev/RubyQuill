@@ -88,8 +88,9 @@ export function FootnotesPanel({
               <option value="end-of-chapter">End of chapter</option>
             </select>
             <span className="text-xs text-ink-500">
-              Print PDF uses this placement. Bottom of page is the print
-              default. HTML and EPUB still gather notes with the chapter.
+              Print PDF uses this placement. New projects default to the
+              bottom of the page. HTML and EPUB still gather notes with the
+              chapter.
             </span>
           </label>
           {error && <p className="text-sm text-red-700">{error}</p>}

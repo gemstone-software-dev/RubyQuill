@@ -64,8 +64,18 @@ Footnotes and cross-references stay as labels. HTML and EPUB keep the
 original color images and clickable links.
 
 These values feed the packages described in :ref:`help_compile`. Compile
-options can override the metadata fields for a single job without saving
-here.
+tabs can override these fields for a single job without saving here.
+
+.. _help_settings_chapter:
+
+Chapter Template
+----------------
+
+* **Chapter heading** — **Bare number** (``1``), **Chapter and number**
+  (``Chapter 1``), **Chapter title**, or **Chapter number and title**
+  (``Chapter 1: title``, the default). Every chapter uses this format.
+* **Chapter opener styles** — Chapter Title, Subtitle, Epigraph, and
+  Epigraph Author. The same styles remain available under Styles.
 
 .. _help_settings_styles:
 
@@ -108,9 +118,10 @@ Footnotes
 
 * **Marker style** — ``ordinal`` (1, 2, 3…), ``symbol``, or ``id`` (use the
   footnote’s id as the marker text).
-* **Placement** — **Bottom of page** or **End of chapter**. Print PDF
-  defaults to the bottom of the page. HTML and EPUB still gather notes
-  with the chapter. Editor storage keeps note bodies with the scene.
+* **Placement** — **Bottom of page** or **End of chapter**. New projects
+  default to the bottom of the page. Print PDF honors this setting.
+  HTML and EPUB still gather notes with the chapter. Editor storage
+  keeps note bodies with the scene.
 
 See also :ref:`help_footnotes` for inserting notes while writing.
 
