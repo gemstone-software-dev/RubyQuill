@@ -441,12 +441,14 @@ body {
 .prose-editor .rq-figure {
   display: inline-flex;
   flex-direction: column;
+  width: 100%;
   max-width: 100%;
-  margin: 0.25em 0.35em;
+  margin: 0.5em 0;
   vertical-align: middle;
 }
 
 .prose-editor .rq-figure img {
+  width: 90%;
   max-width: 100%;
   height: auto;
   display: block;
@@ -459,8 +461,19 @@ body {
   border: none;
   background: transparent;
   text-align: center;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   margin-top: 0.25em;
+}
+
+.prose-editor .rq-figure-left .rq-figure-caption,
+.prose-editor .rq-figure-left [data-rq-caption] {
+  text-align: left;
+}
+
+.prose-editor .rq-figure-right .rq-figure-caption,
+.prose-editor .rq-figure-right [data-rq-caption] {
+  text-align: right;
 }
 
 .prose-editor .rq-figure.is-selected {
@@ -472,14 +485,17 @@ body {
   outline-color: #f97066;
 }
 
+.prose-editor .rq-figure-left {
+  align-items: flex-start;
+}
+
 .prose-editor .rq-figure-center {
   display: flex;
-  margin-left: auto;
-  margin-right: auto;
+  align-items: center;
 }
 
 .prose-editor .rq-figure-right {
-  float: right;
+  align-items: flex-end;
 }
 
 /* Tailwind preflight zeros list markers and padding; restore manuscript lists. */

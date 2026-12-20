@@ -2,12 +2,22 @@ import { Node, mergeAttributes } from "@tiptap/core";
 import {
   NodeViewWrapper,
   ReactNodeViewRenderer,
+  type Editor,
   type NodeViewProps,
 } from "@tiptap/react";
+import { NodeSelection } from "@tiptap/pm/state";
 import { encodeSlug } from "@/api/client";
+
+export type FigureAlign = "left" | "center" | "right";
+
+export const DEFAULT_FIGURE_ALIGN: FigureAlign = "center";
+export const DEFAULT_FIGURE_WIDTH = "90%";
+export const MIN_FIGURE_WIDTH_PCT = 10;
+export const MAX_FIGURE_WIDTH_PCT = 100;
 
 export type FigureOptions = {
   projectSlug: string;
+  onRequestEdit?: (pos: number) => void;
 };
 
 /** Map stored manuscript image paths to a browser-loadable editor URL. */
@@ -43,35 +53,96 @@ export type FigureAttrs = {
   src: string;
   alt: string;
   caption: string;
-  align: "left" | "center" | "right";
+  align: FigureAlign;
   width: string | null;
 };
+
+export function normalizeFigureAlign(value: unknown): FigureAlign {
+  return value === "left" || value === "right" || value === "center"
+    ? value
+    : DEFAULT_FIGURE_ALIGN;
+}
+
+export function normalizeFigureWidth(value: unknown): string {
+  if (value == null || value === "") return DEFAULT_FIGURE_WIDTH;
+  const raw = String(value).trim();
+  const numeric = raw.endsWith("%") ? Number(raw.slice(0, -1)) : Number(raw);
+  if (!Number.isFinite(numeric)) return DEFAULT_FIGURE_WIDTH;
+  const clamped = Math.min(
+    MAX_FIGURE_WIDTH_PCT,
+    Math.max(MIN_FIGURE_WIDTH_PCT, Math.round(numeric))
+  );
+  return `${clamped}%`;
+}
+
+export function figureWidthPercent(value: unknown): number {
+  return Number(normalizeFigureWidth(value).slice(0, -1));
+}
+
+export function figureSelection(
+  editor: Editor
+): { pos: number; attrs: FigureAttrs } | null {
+  const { selection } = editor.state;
+  if (selection instanceof NodeSelection && selection.node.type.name === "figure") {
+    return {
+      pos: selection.from,
+      attrs: selection.node.attrs as FigureAttrs,
+    };
+  }
+  return null;
+}
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     figure: {
       insertFigure: (attrs: Partial<FigureAttrs>) => ReturnType;
       updateFigure: (attrs: Partial<FigureAttrs>) => ReturnType;
+      updateFigureAt: (pos: number, attrs: Partial<FigureAttrs>) => ReturnType;
     };
   }
 }
 
-function FigureView({ node, updateAttributes, selected, extension }: NodeViewProps) {
+function FigureView({
+  node,
+  updateAttributes,
+  selected,
+  extension,
+  getPos,
+  editor,
+}: NodeViewProps) {
   const { src, alt, caption, align, width } = node.attrs as FigureAttrs;
   const projectSlug =
     (extension.options as FigureOptions | undefined)?.projectSlug || "";
   const displaySrc = resolveEditorFigureSrc(src, projectSlug);
+  const figureAlign = normalizeFigureAlign(align);
+  const figureWidth = normalizeFigureWidth(width);
+  const requestEdit = (extension.options as FigureOptions | undefined)
+    ?.onRequestEdit;
+
   return (
     <NodeViewWrapper
       as="span"
-      className={`rq-figure rq-figure-${align}${selected ? " is-selected" : ""}`}
-      style={{ width: width || undefined }}
+      className={`rq-figure rq-figure-${figureAlign}${selected ? " is-selected" : ""}`}
+      data-align={figureAlign}
+      data-width={figureWidth}
     >
-      <img src={displaySrc} alt={alt || ""} draggable={false} />
+      <img
+        src={displaySrc}
+        alt={alt || ""}
+        draggable={false}
+        style={{ width: figureWidth, height: "auto" }}
+        onDoubleClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const pos = getPos();
+          if (typeof pos === "number") requestEdit?.(pos);
+        }}
+      />
       <input
         className="rq-figure-caption"
         value={caption || ""}
         placeholder="Caption"
+        readOnly={!editor.isEditable}
         onChange={(e) => updateAttributes({ caption: e.target.value })}
       />
     </NodeViewWrapper>
@@ -96,8 +167,8 @@ export const Figure = Node.create<FigureOptions>({
       src: { default: "" },
       alt: { default: "" },
       caption: { default: "" },
-      align: { default: "left" },
-      width: { default: null },
+      align: { default: DEFAULT_FIGURE_ALIGN },
+      width: { default: DEFAULT_FIGURE_WIDTH },
     };
   },
 
@@ -115,8 +186,10 @@ export const Figure = Node.create<FigureOptions>({
               node.querySelector("[data-rq-caption]")?.textContent ||
               node.getAttribute("data-caption") ||
               "",
-            align: node.getAttribute("data-align") || "left",
-            width: node.getAttribute("data-width"),
+            align: normalizeFigureAlign(node.getAttribute("data-align")),
+            width: normalizeFigureWidth(
+              node.getAttribute("data-width") || img?.style.width || null
+            ),
           };
         },
       },
@@ -128,8 +201,8 @@ export const Figure = Node.create<FigureOptions>({
             src: img.getAttribute("src"),
             alt: img.getAttribute("alt") || "",
             caption: img.getAttribute("title") || "",
-            align: "left",
-            width: img.getAttribute("width"),
+            align: DEFAULT_FIGURE_ALIGN,
+            width: normalizeFigureWidth(img.style.width || null),
           };
         },
       },
@@ -139,16 +212,25 @@ export const Figure = Node.create<FigureOptions>({
   renderHTML({ HTMLAttributes }) {
     const { src, alt, caption, align, width } = HTMLAttributes as FigureAttrs &
       Record<string, unknown>;
+    const figureAlign = normalizeFigureAlign(align);
+    const figureWidth = normalizeFigureWidth(width);
     return [
       "span",
       mergeAttributes({
         "data-rq-figure": "",
-        "data-align": align || "left",
-        "data-width": width || undefined,
+        "data-align": figureAlign,
+        "data-width": figureWidth,
         "data-caption": caption || undefined,
-        class: `rq-figure rq-figure-${align || "left"}`,
+        class: `rq-figure rq-figure-${figureAlign}`,
       }),
-      ["img", { src, alt: alt || "" }],
+      [
+        "img",
+        {
+          src,
+          alt: alt || "",
+          style: `width: ${figureWidth}; height: auto;`,
+        },
+      ],
       ["span", { "data-rq-caption": "" }, caption || ""],
     ];
   },
@@ -168,14 +250,39 @@ export const Figure = Node.create<FigureOptions>({
               src: attrs.src || "",
               alt: attrs.alt || "",
               caption: attrs.caption || "",
-              align: attrs.align || "left",
-              width: attrs.width ?? null,
+              align: normalizeFigureAlign(attrs.align),
+              width: normalizeFigureWidth(attrs.width),
             },
           }),
       updateFigure:
         (attrs) =>
         ({ commands }) =>
-          commands.updateAttributes(this.name, attrs),
+          commands.updateAttributes(this.name, {
+            ...attrs,
+            ...(attrs.align != null
+              ? { align: normalizeFigureAlign(attrs.align) }
+              : {}),
+            ...(attrs.width !== undefined
+              ? { width: normalizeFigureWidth(attrs.width) }
+              : {}),
+          }),
+      updateFigureAt:
+        (pos, attrs) =>
+        ({ tr, state, dispatch }) => {
+          const node = state.doc.nodeAt(pos);
+          if (!node || node.type.name !== "figure") return false;
+          if (dispatch) {
+            tr.setNodeMarkup(pos, undefined, {
+              ...node.attrs,
+              ...attrs,
+              align: normalizeFigureAlign(attrs.align ?? node.attrs.align),
+              width: normalizeFigureWidth(
+                attrs.width !== undefined ? attrs.width : node.attrs.width
+              ),
+            });
+          }
+          return true;
+        },
     };
   },
 });

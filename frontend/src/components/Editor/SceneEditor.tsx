@@ -60,7 +60,13 @@ import { ParagraphStyle } from "./extensions/paragraphStyle";
 import { CharacterStyle } from "./extensions/characterStyle";
 import { FontColor } from "./extensions/fontColor";
 import { ListStyle } from "./extensions/listStyle";
-import { Figure } from "./extensions/figure";
+import {
+  Figure,
+  figureSelection,
+  resolveEditorFigureSrc,
+  type FigureAttrs,
+} from "./extensions/figure";
+import { FigurePropertiesDialog } from "./FigurePropertiesDialog";
 import { TemplateVar } from "./extensions/templateVar";
 import { CrossRef } from "./extensions/crossRef";
 import { RqAnchor } from "./extensions/anchorMark";
@@ -216,6 +222,11 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
   const lastHtml = useRef(initialHtml);
   const pendingRecovery = useRef<unknown[]>(recoverySteps);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [figureEdit, setFigureEdit] = useState<{
+    pos: number;
+    attrs: FigureAttrs;
+  } | null>(null);
+  const figureEditRef = useRef<(pos: number) => void>(() => {});
   const [styles, setStyles] = useState<CustomStyles | undefined>(customStyles);
   const [fonts, setFonts] = useState<ProjectFont[]>(projectFonts);
   const [docVersion, setDocVersion] = useState(0);
@@ -276,7 +287,10 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
       CharacterStyle,
       FontColor,
       ListStyle,
-      Figure.configure({ projectSlug: projectSlug || "" }),
+      Figure.configure({
+        projectSlug: projectSlug || "",
+        onRequestEdit: (pos) => figureEditRef.current(pos),
+      }),
       TemplateVar,
       CrossRef,
       RqAnchor,
@@ -312,7 +326,8 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
           src: payload.url,
           alt: payload.name,
           caption: "",
-          align: "left",
+          align: "center",
+          width: "90%",
         });
         view.dispatch(view.state.tr.insert(pos, node));
         return true;
@@ -345,7 +360,8 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
           src: image.url,
           alt: image.name,
           caption: "",
-          align: "left" as const,
+          align: "center" as const,
+          width: "90%",
         };
         if (opts?.pos != null) {
           return editor
@@ -566,6 +582,14 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
     return projectFontFaceCss(encodeSlug(projectSlug), fonts);
   }, [projectSlug, fonts]);
 
+  figureEditRef.current = (pos: number) => {
+    if (!editor) return;
+    const node = editor.state.doc.nodeAt(pos);
+    if (!node || node.type.name !== "figure") return;
+    editor.commands.setNodeSelection(pos);
+    setFigureEdit({ pos, attrs: node.attrs as FigureAttrs });
+  };
+
   if (!editor) return null;
 
   return (
@@ -576,6 +600,10 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
       sceneId={sceneId}
       onLoreCreated={onLoreCreated}
       onInsertImage={() => setPickerOpen(true)}
+      onImageProperties={() => {
+        const selected = figureSelection(editor);
+        if (selected) setFigureEdit(selected);
+      }}
       onInsertCrossRef={() => setXrefOpen(true)}
       onInsertAnchor={() => insertAnchor(editor)}
       onInsertSceneBreak={onInsertSceneBreak}
@@ -699,7 +727,8 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
                   src,
                   alt: img.name,
                   caption: "",
-                  align: "left",
+                  align: "center",
+                  width: "90%",
                 })
                 .run();
             }}
@@ -711,6 +740,27 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
         onOpenChange={setXrefOpen}
         onInsert={(attrs) => {
           editor.chain().focus().insertCrossRef(attrs).run();
+        }}
+      />
+      <FigurePropertiesDialog
+        open={figureEdit != null}
+        onOpenChange={(open) => {
+          if (!open) setFigureEdit(null);
+        }}
+        attrs={figureEdit?.attrs ?? null}
+        previewSrc={
+          figureEdit
+            ? resolveEditorFigureSrc(figureEdit.attrs.src, projectSlug || "")
+            : ""
+        }
+        readOnly={!editable}
+        onApply={(next) => {
+          if (!figureEdit) return;
+          editor
+            .chain()
+            .focus()
+            .updateFigureAt(figureEdit.pos, next)
+            .run();
         }}
       />
     </EditorContextMenu>

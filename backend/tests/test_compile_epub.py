@@ -216,6 +216,11 @@ def test_epub_figure_img_is_self_closed(project, settings, monkeypatch):
     assert '<img src="../images/dot.png" alt="dot.png" />' in body
     assert '<meta charset="utf-8" />' in body
     assert '<link rel="stylesheet" type="text/css" href="../css/book.css" />' in body
+    with zipfile.ZipFile(epub_path) as zf:
+        css = zf.read("EPUB/css/book.css").decode("utf-8")
+    assert "width: 90%;" in css
+    assert "max-width: 100%;" in css
+    assert "max-width: 180px;" not in css
     assert "//>" not in body
     assert documents
     for name, text in sorted(documents.items()):

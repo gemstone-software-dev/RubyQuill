@@ -221,33 +221,34 @@ body.rq-book {
 }
 
 .rq-figure {
-  display: flex;
-  flex-direction: column;
+  display: block;
+  width: 100%;
   margin: 1.5rem 0;
   text-indent: 0;
+  text-align: center;
 }
 
 .rq-figure-left {
-  align-items: flex-start;
+  text-align: left;
 }
 
 .rq-figure-center {
-  align-items: center;
   text-align: center;
 }
 
 .rq-figure-right {
-  align-items: flex-end;
   text-align: right;
 }
 
 .rq-figure img {
-  max-width: 180px;
+  display: inline-block;
+  width: 90%;
+  max-width: 100%;
   height: auto;
-  display: block;
 }
 
 .rq-figure [data-rq-caption] {
+  display: block;
   margin-top: 0.4rem;
   font-size: 0.9rem;
   color: var(--rq-muted);

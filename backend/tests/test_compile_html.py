@@ -292,6 +292,10 @@ def test_folder_meta_epigraph_subtitle_section_opener_and_default_header(
         assert ".rq-section-title" in css
         assert ".rq-chapter-title" in css
         assert ".rq-chapter-epigraph-author" in css
+        assert ".rq-figure img" in css
+        assert "width: 90%;" in css
+        assert "max-width: 100%;" in css
+        assert "max-width: 180px;" not in css
         index = zf.read("index.html").decode("utf-8")
         assert f'href="{opener.filename}"' in index
 

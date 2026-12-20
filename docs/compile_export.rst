@@ -58,11 +58,12 @@ page. Typical spine (empty pages are omitted):
 * Table of contents (``nav.xhtml``)
 * Chapters, then back-matter scenes
 
-Fonts and images used in the book are embedded. EPUB paints each used emoji
-cluster as a 1em SVG; the image alt text is the cluster. HTML export can
-subset color emoji when configured. Text color CSS in EPUB follows the
-**Include font colors in docx / epub** Export setting (HTML always includes
-color CSS).
+Fonts and images used in the book are embedded. Scene figures compile at the
+size and alignment stored on the figure (default centered, 90% of the text
+width). EPUB paints each used emoji cluster as a 1em SVG; the image alt text
+is the cluster. HTML export can subset color emoji when configured. Text
+color CSS in EPUB follows the **Include font colors in docx / epub** Export
+setting (HTML always includes color CSS).
 
 Open the ``.epub`` in an e-reader or library app (Apple Books, Calibre,
 Thorium, Kindle after conversion, and similar).

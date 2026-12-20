@@ -226,6 +226,12 @@ A single click only selects the asset; double-click opens a preview where
 you can insert or move the file to trash. Soft-deleted images appear under
 binder **Trash** and can be restored. See :ref:`help_binder`.
 
+Inserted figures default to centered at 90% of the text width. Double-click
+the image, or right-click it and choose **Image properties…**, to change
+size, alignment (left, center, or right), and alt text. The caption stays
+editable under the image. HTML and EPUB compile keep those figure settings.
+Chapter header images still span the chapter opener width.
+
 When you upload, **Optimize file size** is checked by default (remembered
 for the browser session). Leave it on to shrink PNGs and suitable flat
 art; uncheck it to store the file exactly as chosen. While optimizing, a

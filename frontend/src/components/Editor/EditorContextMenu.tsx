@@ -16,6 +16,7 @@ type Props = {
   sceneId?: string;
   onLoreCreated?: () => void;
   onInsertImage?: () => void;
+  onImageProperties?: () => void;
   onInsertCrossRef?: () => void;
   onInsertAnchor?: () => void;
   onInsertSceneBreak?: () => void;
@@ -67,6 +68,7 @@ export function EditorContextMenu({
   sceneId,
   onLoreCreated,
   onInsertImage,
+  onImageProperties,
   onInsertCrossRef,
   onInsertAnchor,
   onInsertSceneBreak,
@@ -130,6 +132,21 @@ export function EditorContextMenu({
       return;
     }
     const click = clickRef.current;
+    if (click) {
+      const coords = editor.view.posAtCoords({
+        left: click.x,
+        top: click.y,
+      });
+      if (coords) {
+        const node = editor.state.doc.nodeAt(coords.pos);
+        const before = editor.state.doc.resolve(coords.pos).nodeBefore;
+        if (node?.type.name === "figure") {
+          editor.commands.setNodeSelection(coords.pos);
+        } else if (before?.type.name === "figure") {
+          editor.commands.setNodeSelection(coords.pos - before.nodeSize);
+        }
+      }
+    }
     const hit =
       click != null ? wordAtCoords(editor, click.x, click.y) : null;
     const word = hit?.word ?? "";
@@ -279,6 +296,11 @@ export function EditorContextMenu({
             !editable || !projectSlug
           )}
           {item("Insert Image…", () => onInsertImage?.(), !onInsertImage)}
+          {item(
+            "Image properties…",
+            () => onImageProperties?.(),
+            !onImageProperties || !editor.isActive("figure")
+          )}
           {item("Insert Table", () =>
             editor
               .chain()
