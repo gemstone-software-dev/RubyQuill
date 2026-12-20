@@ -41,7 +41,10 @@ A typical manuscript tree contains:
 
 Select a scene to load it in the editor. Selecting a section or chapter
 shows a quiet center placeholder and opens folder metadata in the
-inspector (scene editing resumes when you pick a scene).
+inspector (scene editing resumes when you pick a scene). In manuscript
+**Chapter Edit**, clicking a chapter opens that chapter’s stitch; the
+inspector keeps **Scene** (caret) and adds a **Chapter** tab for that
+folder’s metadata.
 
 When **Compile** is open, checkboxes appear on binder rows so you can
 include or exclude sections, chapters, scenes, and matter for that run.

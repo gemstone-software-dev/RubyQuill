@@ -306,6 +306,40 @@ function findTreeNode(node: TreeNode, id: string): TreeNode | null {
   return null;
 }
 
+function chapterFolderFocusFromTree(
+  tree: TreeNode,
+  chapterId: string,
+  payload?: Pick<ChapterEditPayload, "chapter_relpath" | "chapter_title"> | null
+): FolderFocus | null {
+  const walk = (node: TreeNode, parentPath: string): FolderFocus | null => {
+    const path = parentPath ? `${parentPath}/${node.id}` : node.id;
+    if (node.id === chapterId && node.type === "chapter") {
+      return {
+        kind: "chapter",
+        id: node.id,
+        folderRelpath: payload?.chapter_relpath || path,
+        title: node.title || payload?.chapter_title || "Chapter",
+        meta: (node.meta as Record<string, unknown>) ?? {},
+      };
+    }
+    for (const child of node.children ?? []) {
+      const found = walk(child, path);
+      if (found) return found;
+    }
+    return null;
+  };
+  const found = walk(tree, "");
+  if (found) return found;
+  if (!payload?.chapter_relpath) return null;
+  return {
+    kind: "chapter",
+    id: chapterId,
+    folderRelpath: payload.chapter_relpath,
+    title: payload.chapter_title || "Chapter",
+    meta: {},
+  };
+}
+
 function firstSceneUnder(node: TreeNode): TreeNode | null {
   if (node.type === "scene") return node;
   for (const child of node.children ?? []) {
@@ -360,6 +394,8 @@ export function IdeShell({
   onProjectMeta,
 }: Props) {
   const [tree, setTree] = useState(openResult.tree.tree);
+  const treeRef = useRef(tree);
+  treeRef.current = tree;
   const [frontMatter, setFrontMatter] = useState<TreeNode>(
     () =>
       openResult.tree.front_matter ??
@@ -972,8 +1008,8 @@ export function IdeShell({
       setTree(result.tree.tree);
       if (result.tree.front_matter) setFrontMatter(result.tree.front_matter);
       if (result.tree.back_matter) setBackMatter(result.tree.back_matter);
+      setFolderFocus(null);
       if (result.focus_id) {
-        setFolderFocus(null);
         setSceneId(result.focus_id);
       }
       return result;
@@ -988,6 +1024,7 @@ export function IdeShell({
     chapterEditRef.current = null;
     setChapterEdit(null);
     setEditorMode("scene");
+    setFolderFocus(null);
     dirtyRef.current = false;
     if (sceneIdRef.current) void loadScene(sceneIdRef.current);
   }, [projectSlug, loadScene]);
@@ -1047,7 +1084,9 @@ export function IdeShell({
       chapterEditRef.current = payload;
       setChapterEdit(payload);
       setEditorMode("chapter");
-      setFolderFocus(null);
+      setFolderFocus(
+        chapterFolderFocusFromTree(treeRef.current, payload.chapter_id, payload)
+      );
       const nextHtml = payload.body_html || "<p></p>";
       setHtml(nextHtml);
       setMetrics(computeMetrics(nextHtml));
@@ -1239,6 +1278,15 @@ export function IdeShell({
             }
           : prev
       );
+      if (
+        nextTitle &&
+        chapterEditRef.current &&
+        chapterEditRef.current.chapter_id === id
+      ) {
+        const next = { ...chapterEditRef.current, chapter_title: nextTitle };
+        chapterEditRef.current = next;
+        setChapterEdit(next);
+      }
     },
     [projectSlug, readOnly, folderFocus?.id, folderFocus?.title]
   );
@@ -1343,6 +1391,17 @@ export function IdeShell({
       const res = await api.renameFolder(projectSlug, folderRelpath, title);
       const nextTitle = String(res.folder.title ?? title);
       setTree((prev) => updateNodeTitle(prev, id, nextTitle));
+      setFolderFocus((prev) =>
+        prev && prev.id === id ? { ...prev, title: nextTitle } : prev
+      );
+      if (
+        chapterEditRef.current &&
+        chapterEditRef.current.chapter_id === id
+      ) {
+        const next = { ...chapterEditRef.current, chapter_title: nextTitle };
+        chapterEditRef.current = next;
+        setChapterEdit(next);
+      }
     },
     [projectSlug, readOnly]
   );
@@ -2532,7 +2591,11 @@ export function IdeShell({
             assetImages={assetImages}
             trashItems={trashItems}
             selectedSceneId={
-              folderFocus ? null : chapterEdit ? caretSceneId || sceneId : sceneId
+              chapterEdit
+                ? caretSceneId || sceneId
+                : folderFocus
+                  ? null
+                  : sceneId
             }
             selectedLoreId={selectedLoreId}
             readOnly={readOnly}
@@ -2822,8 +2885,15 @@ export function IdeShell({
           }}
         >
           <Inspector
-            meta={folderFocus && !chapterEdit ? null : scene?.meta ?? null}
-            folderFocus={chapterEdit ? null : folderFocus}
+            meta={
+              chapterEdit
+                ? scene?.meta ?? null
+                : folderFocus
+                  ? null
+                  : scene?.meta ?? null
+            }
+            folderFocus={folderFocus}
+            chapterEdit={Boolean(chapterEdit)}
             projectSlug={projectSlug}
             defaultChapterHeaderImage={
               projectConfig?.default_chapter_header_image ?? null

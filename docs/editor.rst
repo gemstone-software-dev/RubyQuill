@@ -191,6 +191,13 @@ With a scene open, the inspector **Scene** panel has **Meta** (status, POV,
 setting, notes, and related fields) and **Summary** (freeform synopsis text
 stored on the scene sidecar). Neither appears in compile output.
 
+In manuscript **Chapter Edit**, the inspector tabs are **Scene**, **Chapter**,
+and **Story Bible**. **Scene** follows the scene under the caret. **Chapter**
+edits the open chapter’s title, subtitle, epigraph, and header image without
+leaving the stitched chapter. The default tab is **Scene**. Selecting a
+chapter in the binder while not in Chapter Edit still opens the exclusive
+**Chapter** inspector and a quiet center placeholder.
+
 Live metrics
 ------------
 

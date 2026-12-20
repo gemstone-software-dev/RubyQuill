@@ -238,6 +238,7 @@ Manuscript Chapter Edit stitches one chapter’s scenes (and binder major-break 
 - Footnotes merge into one chapter-end drawer; colliding ids are renamed and stored in `footnote_id_map`. Annotations project into stitched coordinates and reattach by quote/prefix/suffix when offsets drift.
 - Checkpoints persist chapter HTML and ProseMirror steps under `_wal/chapter_<id>.*`. Crash resume re-enters Chapter Edit from the sidecar and trailing chapter WAL steps. Per-scene WAL replay is skipped for scenes in the active chapter.
 - Commit slices on divider nodes, rejects empty slices, and classifies clusters: in-place overwrite keeps the scene UUID; split, merge, or mixed rewrite mint new UUIDv7s and park inputs in `_lineage/` as `op: "rewrite"`. Removed major-break leaves go to Trash. Discard drops the buffer and leaves scenes unchanged.
+- Inspector tabs are **Scene | Chapter | Story Bible**. Scene stays caret-driven (the scene under the caret). Chapter shows the open chapter folder’s `_folder.json` metadata (title, subtitle, epigraph, header image) so authors can edit it without leaving the stitch. Default tab is Scene. Selecting a chapter in the binder outside Chapter Edit still shows the exclusive Chapter inspector.
 
 ### Open-time break migration
 

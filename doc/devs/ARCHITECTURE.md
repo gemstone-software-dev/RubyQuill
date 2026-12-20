@@ -79,6 +79,7 @@ WAL line formats: [`SPEC.md`](./SPEC.md#10-wal). Restore Points: [`SPEC.md`](./S
 - Tables: insert N×M; add/delete row/col; header row; cell align. **Merge/split deferred.**
 - Shared **AssetPicker** for `assets/images/` (scene Insert Image + chapter `header_image` / project `default_chapter_header_image`). Color master in editor; greyscale/bw at compile (Milestone 4). Clipboard paste deferred.
 - Selecting a **section/chapter** clears the scene editor (placeholder center pane) and shows folder metadata in the Inspector (subtitle, epigraph + attribution; chapter header preview/set). Multi-section compile emits section opener pages; chapter header falls back to the project default.
+- **Chapter Edit** keeps the stitch in the center pane. Inspector tabs are **Scene | Chapter | Story Bible**: Scene follows the caret; Chapter edits the open chapter folder without leaving Chapter Edit. Default tab is Scene. Binder chapter selection outside Chapter Edit still uses the exclusive Chapter inspector.
 
 ### Custom nodes & marks
 

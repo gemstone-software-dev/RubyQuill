@@ -31,6 +31,8 @@ export type FolderFocus = {
 type Props = {
   meta: SceneMeta | null;
   folderFocus: FolderFocus | null;
+  /** Chapter Edit keeps Scene (caret) and adds a Chapter tab for the open folder. */
+  chapterEdit?: boolean;
   projectSlug: string;
   defaultChapterHeaderImage?: string | null;
   readOnly: boolean;
@@ -77,6 +79,7 @@ function metaImage(meta: Record<string, unknown>, key: string): string | null {
 export function Inspector({
   meta,
   folderFocus,
+  chapterEdit = false,
   projectSlug,
   defaultChapterHeaderImage = null,
   readOnly,
@@ -96,7 +99,8 @@ export function Inspector({
   onJumpAnchor,
 }: Props) {
   const folderKind = folderFocus?.kind ?? null;
-  const primaryTab = folderKind ?? "scene";
+  const dualChapterEdit = Boolean(chapterEdit && folderKind === "chapter");
+  const primaryTab = dualChapterEdit ? "scene" : (folderKind ?? "scene");
   const [tab, setTab] = useState<"scene" | "chapter" | "section" | "bible">(
     primaryTab
   );
@@ -113,12 +117,16 @@ export function Inspector({
   const [headerPickerOpen, setHeaderPickerOpen] = useState(false);
 
   useEffect(() => {
+    if (dualChapterEdit) {
+      setTab("scene");
+      return;
+    }
     if (folderKind) {
       setTab(folderKind);
       return;
     }
     setTab((prev) => (prev === "chapter" || prev === "section" ? "scene" : prev));
-  }, [folderKind]);
+  }, [dualChapterEdit, folderKind]);
 
   useEffect(() => {
     if (!meta) {
@@ -216,14 +224,21 @@ export function Inspector({
     !folderDraft.header_image &&
     Boolean(defaultChapterHeaderImage);
 
-  const tabs: Array<["scene" | "chapter" | "section" | "bible", string]> = [
-    folderKind === "chapter"
-      ? ["chapter", "Chapter"]
-      : folderKind === "section"
-        ? ["section", "Section"]
-        : ["scene", "Scene"],
-    ["bible", "Story Bible"],
-  ];
+  const tabs: Array<["scene" | "chapter" | "section" | "bible", string]> =
+    dualChapterEdit
+      ? [
+          ["scene", "Scene"],
+          ["chapter", "Chapter"],
+          ["bible", "Story Bible"],
+        ]
+      : [
+          folderKind === "chapter"
+            ? ["chapter", "Chapter"]
+            : folderKind === "section"
+              ? ["section", "Section"]
+              : ["scene", "Scene"],
+          ["bible", "Story Bible"],
+        ];
 
   return (
     <div className="flex h-full flex-col bg-ink-50">
