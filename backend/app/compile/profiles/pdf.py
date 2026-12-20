@@ -46,6 +46,16 @@ from app.fs.project import ProjectService
 ProgressCb = Callable[[int, str], None]
 
 _IMG_SRC_RE = re.compile(r'(<img\b[^>]*\bsrc=")([^"]+)(")', re.I)
+_FIRST_INDENT_RE = re.compile(r"first-line-indent:\s*[0-9.]+em")
+_FIRST_PAR_RE = re.compile(r"#par\(([^)]*)\)")
+
+
+def _suppress_first_body_indent(typst_body: str) -> str:
+    match = _FIRST_PAR_RE.search(typst_body or "")
+    if not match or "first-line-indent:" not in match.group(1):
+        return typst_body
+    new_args = _FIRST_INDENT_RE.sub("first-line-indent: 0em", match.group(1), count=1)
+    return typst_body[: match.start(1)] + new_args + typst_body[match.end(1) :]
 _PAGE_OBJ_RE = re.compile(rb"/Type\s*/Page(?!\s*s)")
 
 
@@ -128,6 +138,10 @@ def _flatten_fonts(font_files: list[Path], dest_dir: Path) -> None:
             shutil.copy2(src, dest)
 
 
+def _typst_string(text: str) -> str:
+    return '"' + (text or "").replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def _typst_preamble(
     *,
     geometry: dict[str, float | bool],
@@ -137,6 +151,9 @@ def _typst_preamble(
     body_font: str,
     extra_fonts: list[str] | None = None,
     footnote_marker_style: str = "ordinal",
+    print_cfg: dict[str, Any] | None = None,
+    book_title: str = "",
+    book_author: str = "",
 ) -> str:
     fill = 'cmyk(0%, 0%, 0%, 100%)' if interior == "color" else "black"
     fonts: list[str] = []
@@ -148,9 +165,54 @@ def _typst_preamble(
         fonts.append(emoji_color)
     font_list = ", ".join(f'"{name}"' for name in fonts)
     numbering = "*" if footnote_marker_style == "symbol" else "1"
+    cfg = print_cfg or {}
+    front_folios = str(cfg.get("front_matter_folios") or "none")
+    folio_placement = str(cfg.get("folio_placement") or "bottom-center")
+    running_headers = bool(cfg.get("running_headers", True))
+    title_lit = _typst_string(book_title)
+    author_lit = _typst_string(book_author)
+    headers_lit = "true" if running_headers else "false"
     return "\n".join(
         [
-            f"#set page(",
+            f'#let rq-front-folios = "{front_folios}"',
+            f'#let rq-folio-placement = "{folio_placement}"',
+            f"#let rq-running-headers = {headers_lit}",
+            f"#let rq-book-title = {title_lit}",
+            f"#let rq-book-author = {author_lit}",
+            '#let rq-region = state("rq-region", "plain")',
+            '#let rq-drop-indent = state("rq-drop-indent", false)',
+            "#let rq-page-has(mark) = query(mark).any(it => it.location().page() == here().page())",
+            "#let rq-plain-page() = [#metadata(\"plain\") <rq-plain>]",
+            "#let rq-opener-page() = [#metadata(\"opener\") <rq-opener>]",
+            "#let rq-blank-page() = [#metadata(\"blank\") <rq-blank>]",
+            "#let rq-suppress-chrome() = {",
+            "  rq-page-has(<rq-plain>) or rq-page-has(<rq-blank>) or rq-page-has(<rq-opener>)",
+            "}",
+            "#let rq-folio-text() = {",
+            "  let region = rq-region.get()",
+            "  let n = counter(page).get().first()",
+            '  if region == "body" {',
+            '    numbering("1", n)',
+            '  } else if region == "front" and rq-front-folios == "roman" {',
+            '    numbering("i", n)',
+            "  } else {",
+            "    none",
+            "  }",
+            "}",
+            "#let rq-header-text() = {",
+            "  if calc.even(here().page()) { rq-book-title } else { rq-book-author }",
+            "}",
+            "#let rq-open-recto() = {",
+            "  pagebreak(weak: true)",
+            "  context {",
+            "    if calc.even(here().page()) {",
+            "      rq-blank-page()",
+            "      pagebreak()",
+            "    }",
+            "  }",
+            "}",
+            "#let rq-open-page() = pagebreak(weak: true)",
+            "#set page(",
             f"  width: {geometry['width']}in,",
             f"  height: {geometry['height']}in,",
             "  margin: (",
@@ -159,12 +221,55 @@ def _typst_preamble(
             f"    top: {geometry['top']}in,",
             f"    bottom: {geometry['bottom']}in,",
             "  ),",
-            '  binding: left,',
-            '  numbering: "1",',
+            "  binding: left,",
+            "  header: context {",
+            "    if rq-suppress-chrome() {",
+            "      none",
+            "    } else {",
+            "      let folio = rq-folio-text()",
+            '      let outer-folio = rq-folio-placement == "upper-outer" and folio != none',
+            "      let show-head = rq-running-headers and rq-region.get() != \"plain\"",
+            "      if not outer-folio and not show-head {",
+            "        none",
+            "      } else {",
+            "        set text(size: 9pt)",
+            "        grid(",
+            "          columns: (1fr, auto, 1fr),",
+            "          align: (left, center, right),",
+            "          if outer-folio and calc.even(here().page()) { folio } else { [] },",
+            "          if show-head { rq-header-text() } else { [] },",
+            "          if outer-folio and calc.odd(here().page()) { folio } else { [] },",
+            "        )",
+            "      }",
+            "    }",
+            "  },",
+            "  footer: context {",
+            "    if rq-suppress-chrome() {",
+            "      none",
+            '    } else if rq-folio-placement == "bottom-center" {',
+            "      let folio = rq-folio-text()",
+            "      if folio == none { none } else {",
+            "        set text(size: 9pt)",
+            "        align(center, folio)",
+            "      }",
+            "    } else {",
+            "      none",
+            "    }",
+            "  },",
             ")",
-            f"#set text(font: ({font_list}), size: 12pt, fill: {fill})",
+            f'#set text(font: ({font_list}), size: 12pt, fill: {fill}, lang: "en", hyphenate: true)',
             "#set par(justify: true, leading: 0.75em, first-line-indent: 1.5em)",
             "#show heading: set par(first-line-indent: 0em)",
+            "#show heading: set block(sticky: true)",
+            "#show par: it => context {",
+            "  if rq-drop-indent.get() {",
+            "    rq-drop-indent.update(false)",
+            "    set par(first-line-indent: 0em)",
+            "    it",
+            "  } else {",
+            "    it",
+            "  }",
+            "}",
             "#let rq-synth-smallcaps(body) = {",
             '  show regex("\\p{Ll}+"): it => text(size: 0.75em)[#upper(it)]',
             "  body",
@@ -177,11 +282,33 @@ def _typst_preamble(
     )
 
 
+def _isbn_line(raw: str | None) -> str:
+    text = (raw or "").strip()
+    if not text:
+        return ""
+    if text.upper().startswith("ISBN"):
+        return text
+    return f"ISBN {text}"
+
+
+def _copyright_present(ir: CompileIR) -> bool:
+    return bool(
+        (ir.meta.copyright or "").strip()
+        or (ir.meta.imprint_name or "").strip()
+        or ir.meta.imprint_logo_src
+        or (ir.meta.isbn or "").strip()
+        or (ir.meta.edition or "").strip()
+        or (ir.meta.printer_line or "").strip()
+    )
+
+
 def _title_page(ir: CompileIR) -> str:
     title = _plain(ir.meta.title)
     author = _plain(ir.meta.author)
     return "\n".join(
         [
+            '#rq-region.update("plain")',
+            "#rq-plain-page()",
             "#align(center + horizon)[",
             f"  #text(size: 22pt, weight: 600)[{title}]",
             "  #v(1em)",
@@ -196,13 +323,26 @@ def _title_page(ir: CompileIR) -> str:
 def _copyright_page(ir: CompileIR, image_hrefs: dict[str, str]) -> str:
     holder = (ir.meta.copyright or "").strip()
     imprint = (ir.meta.imprint_name or "").strip()
+    isbn = _isbn_line(ir.meta.isbn)
+    edition = (ir.meta.edition or "").strip()
+    printer_line = (ir.meta.printer_line or "").strip()
     logo = ir.meta.imprint_logo_src
-    if not holder and not imprint and not logo:
+    if not _copyright_present(ir):
         return ""
-    parts = ["#align(center + horizon)["]
+    parts = [
+        '#rq-region.update("plain")',
+        "#rq-plain-page()",
+        "#align(center + horizon)[",
+    ]
     if holder:
         parts.append(f"  © {_plain(ir.meta.year)} {_plain(holder)}")
-        parts.append("  #v(1em)")
+        parts.append("  #v(0.8em)")
+    if isbn:
+        parts.append(f"  {_plain(isbn)}")
+        parts.append("  #v(0.4em)")
+    if edition:
+        parts.append(f"  {_plain(edition)}")
+        parts.append("  #v(0.8em)")
     if logo:
         mapped = image_hrefs.get(Path(logo).name) or image_hrefs.get(logo)
         if mapped:
@@ -210,6 +350,9 @@ def _copyright_page(ir: CompileIR, image_hrefs: dict[str, str]) -> str:
             parts.append("  #v(0.6em)")
     if imprint:
         parts.append(f"  {_plain(imprint)}")
+        parts.append("  #v(0.6em)")
+    if printer_line:
+        parts.append(f"  {_plain(printer_line)}")
     parts.append("]")
     parts.append("#pagebreak()")
     parts.append("")
@@ -220,7 +363,16 @@ def _centered_page(text: str) -> str:
     body = _plain(text).replace("\n", " \\\n")
     if not body:
         return ""
-    return f"#align(center + horizon)[{body}]\n#pagebreak()\n\n"
+    return (
+        '#rq-region.update("plain")\n'
+        "#rq-plain-page()\n"
+        f"#align(center + horizon)[{body}]\n"
+        "#pagebreak()\n\n"
+    )
+
+
+def _open_recto(chapter_recto: bool) -> str:
+    return "#rq-open-recto()" if chapter_recto else "#rq-open-page()"
 
 
 def _styled_heading(
@@ -338,10 +490,21 @@ def _toc_typst(
                 break
         prefix = f"{chapter_n}. " if ir.toc_ordered and entry.kind == "chapter" else ""
         if label:
-            lines.append(f"#link(<{label}>)[{prefix}{title}]\\")
+            lines.append("#grid(")
+            lines.append("  columns: (1fr, auto),")
+            lines.append("  column-gutter: 0.6em,")
+            lines.append(f"  [#link(<{label}>)[{prefix}{title}]],")
+            lines.append("  context {")
+            lines.append(f"    let found = query(<{label}>)")
+            lines.append("    if found.len() > 0 {")
+            lines.append(
+                '      numbering("1", counter(page).at(found.first().location()).first())'
+            )
+            lines.append("    }")
+            lines.append("  },")
+            lines.append(")")
         else:
             lines.append(f"{prefix}{title}\\")
-    lines.append("#pagebreak()")
     lines.append("")
     return "\n".join(lines)
 
@@ -355,7 +518,11 @@ def _page_heading(
     smcp_families: set[str] | None = None,
     default_font_family: str | None = None,
 ) -> str:
-    parts = [f"#[] <{_chapter_label(page)}>"]
+    parts = [
+        "#v(2.2em)",
+        "#rq-opener-page()",
+        f"#[] <{_chapter_label(page)}>",
+    ]
     if page.header_image_zip:
         mapped = image_hrefs.get(Path(page.header_image_zip).name) or image_hrefs.get(
             page.header_image_zip
@@ -403,6 +570,7 @@ def _page_heading(
                     default_font_family=default_font_family,
                 )
             )
+    parts.append("#rq-drop-indent.update(true)")
     return "\n".join(parts) + "\n"
 
 
@@ -446,12 +614,16 @@ def _build_typst_source(
     footnote_placement: str = "bottom-of-page",
     footnote_marker_style: str = "ordinal",
     smcp_families: set[str] | None = None,
+    print_cfg: dict[str, Any] | None = None,
 ) -> str:
     body_font = "Source Serif 4"
     normal = ((custom_styles or {}).get("paragraph") or {}).get("normal") or {}
     attrs = normal.get("attrs") if isinstance(normal, dict) else None
     if isinstance(attrs, dict) and attrs.get("font_family"):
         body_font = str(attrs["font_family"])
+    cfg = print_cfg or {}
+    chapter_recto = bool(cfg.get("chapter_recto", True))
+    even_page_count = bool(cfg.get("even_page_count", True))
 
     chunks = [
         _typst_preamble(
@@ -462,15 +634,20 @@ def _build_typst_source(
             body_font=body_font,
             extra_fonts=_heading_fonts(custom_styles),
             footnote_marker_style=footnote_marker_style,
+            print_cfg=cfg,
+            book_title=html.unescape(ir.meta.title or "").strip(),
+            book_author=html.unescape(ir.meta.author or "").strip(),
         ),
         _title_page(ir),
         _copyright_page(ir, image_hrefs),
         _centered_page(ir.meta.dedication),
         _centered_page(ir.meta.content_note),
+        '#rq-region.update("front")',
     ]
 
     for page in ir.front_pages:
         body = rewrite_xrefs(page.body_html, ir, mode="print", settings=settings)
+        chunks.append("#rq-open-page()")
         chunks.append(f"#[] <{_chapter_label(page)}>")
         chunks.append(
             _convert_body(
@@ -484,21 +661,29 @@ def _build_typst_source(
                 default_font_family=body_font,
             )
         )
-        chunks.append("#pagebreak()")
 
-    chunks.append(
-        _toc_typst(
-            ir,
-            custom_styles=custom_styles,
-            interior=interior,
-            smcp_families=smcp_families,
-            default_font_family=body_font,
-        )
+    toc = _toc_typst(
+        ir,
+        custom_styles=custom_styles,
+        interior=interior,
+        smcp_families=smcp_families,
+        default_font_family=body_font,
     )
+    if toc:
+        chunks.append(_open_recto(chapter_recto))
+        chunks.append(toc)
 
+    started_body = False
+    has_chapter = any(page.kind == "chapter" for page in ir.pages)
     for page in ir.pages:
-        if page.kind in {"chapter", "section", "back"}:
-            chunks.append("#pagebreak()" if page.kind != "section" else "#pagebreak()")
+        if page.kind in {"chapter", "section"}:
+            chunks.append(_open_recto(chapter_recto))
+        elif page.kind == "back":
+            chunks.append("#rq-open-page()")
+        if not started_body and (page.kind == "chapter" or not has_chapter):
+            chunks.append("#counter(page).update(1)")
+            chunks.append('#rq-region.update("body")')
+            started_body = True
         chunks.append(
             _page_heading(
                 page,
@@ -510,18 +695,24 @@ def _build_typst_source(
             )
         )
         body = rewrite_xrefs(page.body_html, ir, mode="print", settings=settings)
-        chunks.append(
-            _convert_body(
-                body,
-                custom_styles=custom_styles,
-                interior=interior,
-                image_hrefs=image_hrefs,
-                ornament_href=ornament_href,
-                footnote_placement=footnote_placement,
-                smcp_families=smcp_families,
-                default_font_family=body_font,
-            )
+        converted = _convert_body(
+            body,
+            custom_styles=custom_styles,
+            interior=interior,
+            image_hrefs=image_hrefs,
+            ornament_href=ornament_href,
+            footnote_placement=footnote_placement,
+            smcp_families=smcp_families,
+            default_font_family=body_font,
         )
+        chunks.append(_suppress_first_body_indent(converted))
+    if even_page_count:
+        chunks.append("#context {")
+        chunks.append("  if calc.odd(here().page()) {")
+        chunks.append("    pagebreak()")
+        chunks.append("    rq-blank-page()")
+        chunks.append("  }")
+        chunks.append("}")
     return "\n".join(chunks) + "\n"
 
 
@@ -654,6 +845,7 @@ def render_print_pdf(
         footnote_placement=footnote_placement,
         footnote_marker_style=footnote_marker_style,
         smcp_families=smcp_families,
+        print_cfg=print_cfg,
     )
     (work / "book.typ").write_text(source, encoding="utf-8")
 
@@ -677,6 +869,7 @@ def render_print_pdf(
             footnote_placement=footnote_placement,
             footnote_marker_style=footnote_marker_style,
             smcp_families=smcp_families,
+            print_cfg=print_cfg,
         )
         (work / "book.typ").write_text(source, encoding="utf-8")
         pdf_path = _compile_typst(work)

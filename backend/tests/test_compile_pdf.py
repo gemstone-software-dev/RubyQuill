@@ -255,3 +255,107 @@ def test_print_trim_override_does_not_mutate_project(
     assert abs(height_pt - float(geom["height"]) * 72) < 1.5
     after = svc.get(slug).get("print") or {}
     assert after.get("trim_id") == before.get("trim_id")
+
+
+def _print_source(slug: str, settings: Settings, job_id: str) -> str:
+    return (
+        resolve_project(slug, settings) / "_exports" / job_id / "print" / "book.typ"
+    ).read_text(encoding="utf-8")
+
+
+def test_print_layout_default_source_and_even_pages(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    pdf_path = render_print_pdf(slug, job_id="pdf-layout-default", settings=settings)
+    source = _print_source(slug, settings, "pdf-layout-default")
+    assert 'rq-front-folios = "none"' in source
+    assert 'rq-folio-placement = "bottom-center"' in source
+    assert "#let rq-running-headers = true" in source
+    assert "#counter(page).update(1)" in source
+    before_arabic, after_arabic = source.split("#counter(page).update(1)", 1)
+    assert "<rq-section-" in before_arabic
+    assert "<rq-chapter-" in after_arabic
+    assert after_arabic.index("<rq-chapter-") < after_arabic.index("<rq-section-")
+    assert 'hyphenate: true' in source
+    assert 'lang: "en"' in source
+    assert "#rq-open-recto()" in source
+    assert "counter(page).at" in source
+    assert "first-line-indent: 0em" in source
+    assert "calc.odd(here().page())" in source
+    assert pdf_page_count(pdf_path) % 2 == 0
+    assert 'numbering: "1"' not in source.split("#set page(", 1)[-1][:400]
+
+
+def test_print_layout_roman_folios_and_upper_outer(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    pdf_path = render_print_pdf(
+        slug,
+        job_id="pdf-layout-roman",
+        settings=settings,
+        config_override={
+            "print": {
+                "front_matter_folios": "roman",
+                "folio_placement": "upper-outer",
+            }
+        },
+    )
+    assert pdf_path.read_bytes().startswith(b"%PDF-1.4")
+    source = _print_source(slug, settings, "pdf-layout-roman")
+    assert 'rq-front-folios = "roman"' in source
+    assert 'rq-folio-placement = "upper-outer"' in source
+    assert 'numbering("i", n)' in source
+    stored = ProjectService(settings).get(slug)["print"]
+    assert stored["front_matter_folios"] == "none"
+    assert stored["folio_placement"] == "bottom-center"
+
+
+def test_print_layout_headers_recto_and_even_pad_can_disable(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    render_print_pdf(
+        slug,
+        job_id="pdf-layout-plain",
+        settings=settings,
+        config_override={
+            "print": {
+                "running_headers": False,
+                "chapter_recto": False,
+                "even_page_count": False,
+            }
+        },
+    )
+    source = _print_source(slug, settings, "pdf-layout-plain")
+    assert "#let rq-running-headers = false" in source
+    assert "#rq-open-recto()" not in source.split("#rq-region.update(\"front\")", 1)[-1]
+    assert "#rq-open-page()" in source
+    assert "if calc.odd(here().page())" not in source
+
+
+def test_print_copyright_furniture(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    render_print_pdf(
+        slug,
+        job_id="pdf-copyright-furniture",
+        settings=settings,
+        config_override={
+            "isbn": "978-1-234-56789-0",
+            "edition": "First edition",
+            "printer_line": "Printed in the United States of America",
+        },
+    )
+    source = _print_source(slug, settings, "pdf-copyright-furniture")
+    assert "ISBN 978-1-234-56789-0" in source
+    assert "First edition" in source
+    assert "Printed in the United States of America" in source
+    cfg = ProjectService(settings).get(slug)
+    assert not str(cfg.get("isbn") or "").strip()

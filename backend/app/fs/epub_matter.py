@@ -25,6 +25,16 @@ EPUB_FRONT_ROLES: tuple[tuple[str, str], ...] = (
 
 EPUB_ROLE_KEYS = frozenset(r for r, _ in EPUB_FRONT_ROLES)
 
+_OLD_COPYRIGHT_STOCK = (
+    '<div class="rq-colophon" data-rq-epub-role="copyright">\n'
+    '  <p class="rq-copyright">© <$year> <$copyright></p>\n'
+    '  <div class="rq-imprint">\n'
+    "    <$imprint_logo>\n"
+    '    <p class="rq-imprint-name"><$imprint></p>\n'
+    "  </div>\n"
+    "</div>"
+)
+
 # TipTap-friendly bodies with <$placeholders> (Export fields inject at compile).
 EPUB_FRONT_ROLE_BODIES: dict[str, str] = {
     "title": (
@@ -36,10 +46,13 @@ EPUB_FRONT_ROLE_BODIES: dict[str, str] = {
     "copyright": (
         '<div class="rq-colophon" data-rq-epub-role="copyright">\n'
         '  <p class="rq-copyright">© <$year> <$copyright></p>\n'
+        '  <p class="rq-isbn"><$isbn></p>\n'
+        '  <p class="rq-edition"><$edition></p>\n'
         '  <div class="rq-imprint">\n'
         "    <$imprint_logo>\n"
         '    <p class="rq-imprint-name"><$imprint></p>\n'
         "  </div>\n"
+        '  <p class="rq-printer-line"><$printer_line></p>\n'
         "</div>\n"
     ),
     "dedication": (
@@ -114,6 +127,20 @@ def ensure_epub_front_matter(
         role = sm.get("epub_role")
         if isinstance(role, str) and role in EPUB_ROLE_KEYS:
             role_to_id[role] = sid
+            if role == "copyright":
+                html_path = folder / f"{sid}.html"
+                if html_path.is_file():
+                    raw = html_path.read_text(encoding="utf-8")
+                    from app.compile.placeholders import strip_scene_header
+
+                    body = strip_scene_header(raw).strip()
+                    if body == _OLD_COPYRIGHT_STOCK:
+                        title = str(sm.get("title") or "Copyright")
+                        atomic_write_text(
+                            html_path,
+                            scene_header(sid, title) + stock_body_for_role("copyright"),
+                        )
+                        changed = True
 
     new_order = list(order)
     for role, title in EPUB_FRONT_ROLES:

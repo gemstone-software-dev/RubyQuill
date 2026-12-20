@@ -16,6 +16,8 @@ TRIM_IDS = (
 )
 INTERIOR_MODES = frozenset({"mono", "color"})
 CUSTOM_UNITS = frozenset({"in", "mm"})
+FRONT_MATTER_FOLIOS = frozenset({"none", "roman"})
+FOLIO_PLACEMENTS = frozenset({"bottom-center", "upper-outer"})
 
 # Paperback dual-upload window used to validate custom sizes.
 CUSTOM_MIN_WIDTH_IN = 4.0
@@ -95,7 +97,28 @@ DEFAULT_PRINT: dict[str, Any] = {
     "custom_unit": "in",
     "bleed": False,
     "interior": "mono",
+    "front_matter_folios": "none",
+    "folio_placement": "bottom-center",
+    "running_headers": True,
+    "chapter_recto": True,
+    "even_page_count": True,
 }
+
+
+def _as_bool(value: Any, fallback: bool) -> bool:
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return fallback
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in {"true", "1", "yes", "on"}:
+            return True
+        if lowered in {"false", "0", "no", "off"}:
+            return False
+    return fallback
 
 
 def default_print() -> dict[str, Any]:
@@ -185,6 +208,29 @@ def normalize_print(raw: Any, *, strict: bool = False) -> dict[str, Any]:
 
     if "bleed" in data:
         out["bleed"] = bool(data.get("bleed"))
+
+    folios = str(data.get("front_matter_folios") or out["front_matter_folios"]).strip().lower()
+    if folios not in FRONT_MATTER_FOLIOS:
+        if strict:
+            raise ValueError("print.front_matter_folios must be 'none' or 'roman'")
+        folios = out["front_matter_folios"]
+    out["front_matter_folios"] = folios
+
+    placement = str(data.get("folio_placement") or out["folio_placement"]).strip().lower()
+    if placement not in FOLIO_PLACEMENTS:
+        if strict:
+            raise ValueError(
+                "print.folio_placement must be 'bottom-center' or 'upper-outer'"
+            )
+        placement = out["folio_placement"]
+    out["folio_placement"] = placement
+
+    for key in ("running_headers", "chapter_recto", "even_page_count"):
+        if key in data:
+            raw_flag = data.get(key)
+            if strict and not isinstance(raw_flag, bool):
+                raise ValueError(f"print.{key} must be a boolean")
+            out[key] = _as_bool(raw_flag, bool(out[key]))
     return out
 
 

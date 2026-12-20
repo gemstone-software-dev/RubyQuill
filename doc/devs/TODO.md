@@ -58,7 +58,7 @@ Default for typical novels (&lt;500 pp): `inside: 0.625in`, `outside/y: 0.5in`. 
 - [x] **CMYK conversion for print PDF (Pillow + ICC):** Workdir prep converts referenced rasters; masters stay untouched. Greyscale books → 8-bit grey PNG; color print → RGB→CMYK JPEG via LittleCMS (`PIL.ImageCms.profileToProfile`) and vendored `CGATS21_CRPC1.icc`. SVG rasterizes with `resvg_py`. Unicode-range WOFF2 slices are instanced and merged to TTF for Typst. Color interiors also subset Noto Color Emoji to used clusters; B&W stays the default and uses Noto Emoji. Print HTML rewrite spells out external `http(s)`, `mailto`, `tel`, and `sms` destinations in angle brackets unless the link text already is that destination; footnotes and xrefs stay unchanged. Typst `cmyk()` for fills/text where ink values matter; Typst does **not** yet own a full ICC output-intent pipeline — RubyQuill owns image separation.
 - [x] **Typst layout / PDF 1.4 compile:** Job workdir `_exports/{job_id}/print/` holds prepared fonts and images. HTML IR converts to Typst; `typst-py` writes a downloadable interior PDF. Compile dialog **Print PDF** is opt-in. Default compile targets stay HTML/EPUB.
 - [ ] **PDF/X stamp:** Optional later. Typst emits PDF 1.4; Ghostscript is not the default container path.
-- [ ] **Print running headers:** Deferred. First interior uses simple page numbers.
+- [x] **Print layout polish:** Front-matter folios (`none` / `roman`), folio placement, running headers, recto chapter/section/TOC starts, TOC page numbers, hyphenation, even page count, and optional ISBN / edition / printer line.
 
   **ICC / 240% TAC notes (implementation reference):**
   - Target default: **~240% total area coverage** (newsprint / CRPC1-class), not SWOP/GRACoL coated (~300%+).

@@ -29,6 +29,9 @@ class CompileOverrides(BaseModel):
     dedication: Optional[str] = None
     copyright: Optional[str] = None
     imprint_name: Optional[str] = None
+    isbn: Optional[str] = None
+    edition: Optional[str] = None
+    printer_line: Optional[str] = None
     imprint_logo: Optional[str] = None
     cover_image: Optional[str] = None
     html_profile: Optional[str] = None

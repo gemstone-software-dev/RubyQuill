@@ -397,3 +397,27 @@ def test_epubcheck_fixture_if_available(cinder_crown_project, settings, monkeypa
         check=False,
     )
     assert result.returncode == 0, result.stdout + "\n" + result.stderr
+
+
+def test_epub_copyright_furniture(cinder_crown_project, settings, monkeypatch):
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    svc = ProjectService(settings)
+    root = Path(svc.get(slug)["path"])
+    svc.update(
+        slug,
+        {
+            "copyright": AUTHOR,
+            "isbn": "978-1-234-56789-0",
+            "edition": "First edition",
+            "printer_line": "Printed in the United States of America",
+        },
+    )
+    job_id = uuid7_str()
+    (root / "_exports" / job_id).mkdir(parents=True, exist_ok=True)
+    epub_path = render_epub(slug, job_id=job_id, settings=settings)
+    with zipfile.ZipFile(epub_path) as zf:
+        copyright_page = zf.read("EPUB/xhtml/copyright.xhtml").decode("utf-8")
+    assert "ISBN 978-1-234-56789-0" in copyright_page
+    assert "First edition" in copyright_page
+    assert "Printed in the United States of America" in copyright_page

@@ -273,6 +273,9 @@ Default seed on project create:
   "dedication": "",
   "copyright": "",
   "imprint_name": "",
+  "isbn": "",
+  "edition": "",
+  "printer_line": "",
   "imprint_logo": null,
   "cover_image": null,
   "major_break_ornament": null,
@@ -287,7 +290,12 @@ Default seed on project create:
     "custom_height": 9.0,
     "custom_unit": "in",
     "bleed": false,
-    "interior": "mono"
+    "interior": "mono",
+    "front_matter_folios": "none",
+    "folio_placement": "bottom-center",
+    "running_headers": true,
+    "chapter_recto": true,
+    "even_page_count": true
   }
 }
 ```
@@ -310,6 +318,9 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `dedication` | Plain text for EPUB dedication page (HTML ignores). |
 | `copyright` | Copyright **holder** only; template adds `©` and year. |
 | `imprint_name` | Imprint / publisher label. |
+| `isbn` | Optional ISBN for HTML, EPUB, and print copyright pages. |
+| `edition` | Optional edition line for copyright pages. |
+| `printer_line` | Optional printer / manufacturing line for copyright pages. |
 | `imprint_logo` | Project-relative image path (`assets/images/…`) or `null`. |
 | `cover_image` | Project-relative image path for EPUB cover (`assets/images/…`) or `null`. |
 | `major_break_ornament` | Project-relative image for binder major breaks (`assets/images/…`), or `null` for the stock triple-quill SVG (`frontend/public/ornaments/major_scene_break.svg` / compile stock). |
@@ -328,8 +339,13 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `custom_unit` | `"in"` | `"in"` or `"mm"`. |
 | `bleed` | `false` | When true, print PDF layout adds 0.125″ on top, bottom, and outside only. |
 | `interior` | `"mono"` | `"mono"` → 8-bit grey PNG and Noto Emoji. `"color"` → CMYK JPEG via vendored `CGATS21_CRPC1.icc` (240% TAC), plus a COLRv1 subset of Noto Color Emoji for used clusters. Masters stay untouched. |
+| `front_matter_folios` | `"none"` | `"none"` or `"roman"`. Arabic `1` starts on the first chapter. |
+| `folio_placement` | `"bottom-center"` | `"bottom-center"` or `"upper-outer"`. |
+| `running_headers` | `true` | Book title on verso, author on recto. |
+| `chapter_recto` | `true` | Chapters, sections, and TOC start on a recto; blank verso inserted when needed. |
+| `even_page_count` | `true` | Append a blank verso when the last page is odd. |
 
-Print PDF compile writes a job workdir at `_exports/{job_id}/print/` with prepared TTF fonts, grey PNG or CMYK JPEG images, `book.typ`, and `book.pdf`. Typst-py compiles PDF 1.4. Page size follows `print.trim_id` (or custom size). Dual-upload margins are outside/top/bottom `0.5in` and inside `max(0.625in, KDP gutter for page count)`. Bleed grows the page on top, bottom, and outside only. Compile lays out once with the default inside margin, then recompiles once if the page count needs a larger gutter. The interior spine is title, copyright/imprint, dedication, content note, binder front matter, TOC, chapters, and back matter. Cover wrap is a separate file. After xref rewrite (`mode="print"` labels), `rewrite_print_links` appends the destination in angle brackets after a real external link (`http`, `https`, `mailto`, `tel`, `sms`) unless the visible text already is that destination. `mailto:` prints the address; `tel:` / `sms:` print the number (visual separators kept; `ext` and a `+` `phone-context` included). Footnotes, cross-references, and internal hrefs stay unchanged. HTML and EPUB keep clickable links and do not append destinations. The rewrite runs on print-path copies only and does not mutate shared IR. Print headings and chapter chrome use `custom_styles` (`heading_1/2/3`, `chapter_title`, `chapter_subtitle`, epigraph), including `font_family` and `small_caps`. Print footnotes follow `footnote_placement`: Typst page-bottom notes by default, or styled notes at chapter end when set to `end-of-chapter`. PDF/X, plates, and running headers are later work.
+Print PDF compile writes a job workdir at `_exports/{job_id}/print/` with prepared TTF fonts, grey PNG or CMYK JPEG images, `book.typ`, and `book.pdf`. Typst-py compiles PDF 1.4. Page size follows `print.trim_id` (or custom size). Dual-upload margins are outside/top/bottom `0.5in` and inside `max(0.625in, KDP gutter for page count)`. Bleed grows the page on top, bottom, and outside only. Compile lays out once with the default inside margin, then recompiles once if the page count needs a larger gutter. The interior spine is title (recto), copyright/imprint (verso when present), dedication, content note, binder front matter, TOC, chapters, and back matter. Cover wrap is a separate file. Front-matter folios follow `print.front_matter_folios`; arabic numbering starts at the first chapter. Folios, running headers, recto openers, TOC page numbers, English hyphenation, and even-page padding follow the `print` layout fields. Headers and folios are omitted on title, copyright, dedication, content note, blank versos, and chapter/section openers. After xref rewrite (`mode="print"` labels), `rewrite_print_links` appends the destination in angle brackets after a real external link (`http`, `https`, `mailto`, `tel`, `sms`) unless the visible text already is that destination. `mailto:` prints the address; `tel:` / `sms:` print the number (visual separators kept; `ext` and a `+` `phone-context` included). Footnotes, cross-references, and internal hrefs stay unchanged. HTML and EPUB keep clickable links and do not append destinations. The rewrite runs on print-path copies only and does not mutate shared IR. Print headings and chapter chrome use `custom_styles` (`heading_1/2/3`, `chapter_title`, `chapter_subtitle`, epigraph), including `font_family` and `small_caps`. Print footnotes follow `footnote_placement`: Typst page-bottom notes by default, or styled notes at chapter end when set to `end-of-chapter`. PDF/X and plates are later work.
 
 ### `export_font_colors`
 

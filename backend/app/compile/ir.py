@@ -48,6 +48,15 @@ _API_IMAGE_RE = re.compile(
     r"^/api/projects/[^/]+/assets/images/(.+)$",
     re.I,
 )
+
+
+def _isbn_display(raw: str | None) -> str:
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    if text.upper().startswith("ISBN"):
+        return text
+    return f"ISBN {text}"
 _GENERIC_CHAPTER_RE = re.compile(
     r"^chapter\s+\d+\s*$",
     re.I,
@@ -93,6 +102,9 @@ class BookMeta:
     dedication: str
     copyright: str  # holder only
     imprint_name: str
+    isbn: str
+    edition: str
+    printer_line: str
     imprint_logo_src: str | None
     cover_image_src: str | None
     project_slug: str
@@ -501,6 +513,9 @@ def build_compile_ir(
         dedication=str(config.get("dedication") or ""),
         copyright=str(config.get("copyright") or ""),
         imprint_name=str(config.get("imprint_name") or ""),
+        isbn=str(config.get("isbn") or ""),
+        edition=str(config.get("edition") or ""),
+        printer_line=str(config.get("printer_line") or ""),
         imprint_logo_src=imprint_zip,
         cover_image_src=cover_zip,
         project_slug=project_slug,
@@ -848,6 +863,9 @@ def base_placeholder_values(ir: CompileIR) -> dict[str, str]:
         "copyright": escape_plain(meta.copyright),
         "year": escape_plain(meta.year),
         "imprint": escape_plain(meta.imprint_name),
+        "isbn": escape_plain(_isbn_display(meta.isbn)),
+        "edition": escape_plain(meta.edition),
+        "printer_line": escape_plain(meta.printer_line),
         "imprint_logo": imprint_logo_html(
             meta.imprint_logo_src, meta.imprint_name or "Imprint"
         ),

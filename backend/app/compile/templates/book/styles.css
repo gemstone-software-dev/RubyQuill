@@ -110,7 +110,10 @@ body.rq-book {
 }
 
 .rq-copyright,
-.rq-imprint-name {
+.rq-imprint-name,
+.rq-isbn,
+.rq-edition,
+.rq-printer-line {
   text-align: center;
 }
 

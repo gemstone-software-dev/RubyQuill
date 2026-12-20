@@ -22,8 +22,10 @@ from app.compile.print_images import (
     prepare_print_image,
     prepare_stock_ornament,
 )
-from app.compile.print_settings import default_print, trim_size_inches
+from app.compile.config_override import apply_config_override
+from app.compile.print_settings import default_print, normalize_print, trim_size_inches
 from app.config import Settings
+from app.fs.project import ProjectService
 from app.main import app
 
 
@@ -90,6 +92,81 @@ def test_print_settings_round_trip(settings: Settings, monkeypatch) -> None:
         },
     )
     assert bad.status_code == 400
+
+
+def test_print_layout_defaults_and_normalize() -> None:
+    defaults = default_print()
+    assert defaults["front_matter_folios"] == "none"
+    assert defaults["folio_placement"] == "bottom-center"
+    assert defaults["running_headers"] is True
+    assert defaults["chapter_recto"] is True
+    assert defaults["even_page_count"] is True
+
+    filled = normalize_print({"trim_id": "trade"})
+    assert filled["front_matter_folios"] == "none"
+    assert filled["running_headers"] is True
+
+    roman = normalize_print(
+        {
+            "front_matter_folios": "roman",
+            "folio_placement": "upper-outer",
+            "running_headers": False,
+            "chapter_recto": False,
+            "even_page_count": False,
+        },
+        strict=True,
+    )
+    assert roman["front_matter_folios"] == "roman"
+    assert roman["folio_placement"] == "upper-outer"
+    assert roman["running_headers"] is False
+    assert roman["chapter_recto"] is False
+    assert roman["even_page_count"] is False
+
+    try:
+        normalize_print({"front_matter_folios": "arabic"}, strict=True)
+        raise AssertionError("expected ValueError")
+    except ValueError as exc:
+        assert "front_matter_folios" in str(exc)
+
+    try:
+        normalize_print({"folio_placement": "top-center"}, strict=True)
+        raise AssertionError("expected ValueError")
+    except ValueError as exc:
+        assert "folio_placement" in str(exc)
+
+
+def test_print_layout_override_does_not_mutate_project(
+    settings: Settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    client = TestClient(app)
+    created = client.post("/api/projects", json={"title": "Layout Novel"})
+    slug = created.json()["project"]["slug"]
+    svc = ProjectService(settings)
+    before = dict(svc.get(slug))
+    merged = apply_config_override(
+        dict(before),
+        {
+            "isbn": "978-0-000-00000-0",
+            "edition": "First edition",
+            "printer_line": "Printed in the United States of America",
+            "print": {
+                "front_matter_folios": "roman",
+                "folio_placement": "upper-outer",
+                "running_headers": False,
+            },
+        },
+    )
+    assert merged["isbn"] == "978-0-000-00000-0"
+    assert merged["print"]["front_matter_folios"] == "roman"
+    assert merged["print"]["folio_placement"] == "upper-outer"
+    assert merged["print"]["running_headers"] is False
+    assert merged["print"]["trim_id"] == before["print"]["trim_id"]
+    after = svc.get(slug)
+    assert after.get("isbn") in ("", None)
+    assert after["print"]["front_matter_folios"] == "none"
+    assert after["print"]["folio_placement"] == "bottom-center"
+    assert after["print"]["running_headers"] is True
 
 
 def test_alpha_flattens_to_white() -> None:

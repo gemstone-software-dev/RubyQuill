@@ -812,6 +812,9 @@ export const api = {
       dedication?: string;
       copyright?: string;
       imprint_name?: string;
+      isbn?: string;
+      edition?: string;
+      printer_line?: string;
       imprint_logo?: string | null;
       cover_image?: string | null;
       major_break_ornament?: string | null;
@@ -824,6 +827,11 @@ export const api = {
         custom_unit: "in" | "mm";
         bleed: boolean;
         interior: "mono" | "color";
+        front_matter_folios: "none" | "roman";
+        folio_placement: "bottom-center" | "upper-outer";
+        running_headers: boolean;
+        chapter_recto: boolean;
+        even_page_count: boolean;
       };
       author?: string;
       shared?: boolean;
@@ -860,6 +868,9 @@ export const api = {
         dedication?: string;
         copyright?: string;
         imprint_name?: string;
+        isbn?: string;
+        edition?: string;
+        printer_line?: string;
         imprint_logo?: string | null;
         cover_image?: string | null;
         html_profile?: "book" | "blog";
@@ -873,6 +884,11 @@ export const api = {
           custom_unit: "in" | "mm";
           bleed: boolean;
           interior: "mono" | "color";
+          front_matter_folios: "none" | "roman";
+          folio_placement: "bottom-center" | "upper-outer";
+          running_headers: boolean;
+          chapter_recto: boolean;
+          even_page_count: boolean;
         };
         footnote_placement?: string;
         footnote_marker_style?: "ordinal" | "symbol" | "id";

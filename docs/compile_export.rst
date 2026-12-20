@@ -24,9 +24,9 @@ From the Project ribbon, choose **Compile**.
   selected; uncheck items to omit them from this run.
 * Each tab prefills from project settings. Edits apply to **this compile
   only** and are not written back unless you save them in Project
-  settings. Overrides cover export metadata, print trim/bleed/interior,
-  footnote placement and markers, emoji export, and chapter heading
-  format.
+  settings. Overrides cover export metadata, print trim/bleed/interior
+  and layout, footnote placement and markers, emoji export, and chapter
+  heading format.
 * **Reset EPUB front matter templates** on the Export tab restores the
   binder EPUB role scenes under Front Matter → EPUB (and the cover
   template) from stock (after confirm).
@@ -79,19 +79,31 @@ What the print PDF contains
 ---------------------------
 
 Print PDF is a first interior for dual KDP / IngramSpark upload. It uses
-the project **trim size**, **interior bleed**, and **interior color**
-settings. Pages follow a print spine: title, copyright/imprint when
-present, dedication and content note when present, binder front matter,
-table of contents, chapters, and back matter. The cover wrap is a
-separate file.
+the project **trim size**, **interior bleed**, **interior color**, and
+print layout settings. Pages follow a print spine: title on a right-hand
+page, copyright/imprint when present, dedication and content note when
+present, binder front matter, table of contents, chapters, and back
+matter. The cover wrap is a separate file.
+
+Front matter can omit page numbers or use lowercase roman numerals.
+Arabic **1** starts on the first chapter. Page numbers sit at the bottom
+center or in the upper outer corners. Running headers, when enabled, put
+the book title on left-hand pages and the author on right-hand pages.
+Title, copyright, dedication, content note, blank versos, and chapter or
+section openers omit headers and page numbers. Chapters, sections, and
+the table of contents can start on a right-hand page, which inserts a
+blank left-hand page when needed. The contents list shows each chapter’s
+page number. Body text is justified with English hyphenation. The PDF
+can pad to an even page count. The copyright page prints the holder,
+year, imprint, and any ISBN, edition, or printer line.
 
 Images are prepared for print (greyscale PNG, or CMYK JPEG for color
 interiors). Fonts used in the book are embedded as TTF. External links
 print the destination in angle brackets after the link text unless the
 text already is that destination. Footnotes sit at the bottom of the
 page when Footnotes placement is **Bottom of page**, or at the end of
-the chapter when placement is **End of chapter**. Page numbers appear at the bottom of the page. Running headers,
-PDF/X, and illustration plates are not in this compile yet.
+the chapter when placement is **End of chapter**. PDF/X and illustration
+plates are not in this compile yet.
 
 Comments and placeholders
 -------------------------

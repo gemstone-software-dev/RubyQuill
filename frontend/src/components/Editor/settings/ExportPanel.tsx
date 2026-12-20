@@ -37,6 +37,11 @@ export function ExportPanel({
   const [imprintName, setImprintName] = useState(
     String(config.imprint_name || "")
   );
+  const [isbn, setIsbn] = useState(String(config.isbn || ""));
+  const [edition, setEdition] = useState(String(config.edition || ""));
+  const [printerLine, setPrinterLine] = useState(
+    String(config.printer_line || "")
+  );
   const [imprintLogo, setImprintLogo] = useState<string | null>(
     (config.imprint_logo as string | null | undefined) ?? null
   );
@@ -79,6 +84,9 @@ export function ExportPanel({
     setDedication(String(config.dedication || ""));
     setCopyright(String(config.copyright || ""));
     setImprintName(String(config.imprint_name || ""));
+    setIsbn(String(config.isbn || ""));
+    setEdition(String(config.edition || ""));
+    setPrinterLine(String(config.printer_line || ""));
     setImprintLogo((config.imprint_logo as string | null | undefined) ?? null);
     setCoverImage((config.cover_image as string | null | undefined) ?? null);
     setMajorBreakOrnament(
@@ -118,6 +126,9 @@ export function ExportPanel({
         dedication,
         copyright,
         imprint_name: imprintName,
+        isbn,
+        edition,
+        printer_line: printerLine,
         imprint_logo: imprintLogo,
         cover_image: coverImage,
         major_break_ornament: majorBreakOrnament,
@@ -141,7 +152,8 @@ export function ExportPanel({
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           <p className="mb-3 text-sm text-ink-600">
             Fields used on HTML and EPUB title pages, dedication, and colophon.
-            Trim size, bleed, and interior color feed the print PDF compile.
+            Trim size, bleed, interior color, and print layout feed the print
+            PDF compile.
           </p>
           <div className="flex flex-col gap-3 text-sm">
             <label className="flex flex-col gap-1">
@@ -257,6 +269,91 @@ export function ExportPanel({
                 Color interiors convert images with the bundled 240% TAC
                 profile and subset Noto Color Emoji. Black & white is the
                 default.
+              </span>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">Front-matter page numbers</span>
+              <select
+                className="rounded border border-ink-200 bg-paper px-2 py-1.5"
+                value={printSettings.front_matter_folios}
+                onChange={(e) =>
+                  setPrintSettings((prev) => ({
+                    ...prev,
+                    front_matter_folios:
+                      e.target.value === "roman" ? "roman" : "none",
+                  }))
+                }
+              >
+                <option value="none">None</option>
+                <option value="roman">Lowercase roman</option>
+              </select>
+              <span className="text-xs text-ink-500">
+                Arabic 1 starts on the first chapter. Title, copyright,
+                dedication, and content note stay unnumbered.
+              </span>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">Page number placement</span>
+              <select
+                className="rounded border border-ink-200 bg-paper px-2 py-1.5"
+                value={printSettings.folio_placement}
+                onChange={(e) =>
+                  setPrintSettings((prev) => ({
+                    ...prev,
+                    folio_placement:
+                      e.target.value === "upper-outer"
+                        ? "upper-outer"
+                        : "bottom-center",
+                  }))
+                }
+              >
+                <option value="bottom-center">Bottom center</option>
+                <option value="upper-outer">Upper outer corners</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={printSettings.running_headers}
+                onChange={(e) =>
+                  setPrintSettings((prev) => ({
+                    ...prev,
+                    running_headers: e.target.checked,
+                  }))
+                }
+              />
+              <span className="text-ink-700">
+                Running headers (title on left pages, author on right)
+              </span>
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={printSettings.chapter_recto}
+                onChange={(e) =>
+                  setPrintSettings((prev) => ({
+                    ...prev,
+                    chapter_recto: e.target.checked,
+                  }))
+                }
+              />
+              <span className="text-ink-700">
+                Start chapters, sections, and contents on a right-hand page
+              </span>
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={printSettings.even_page_count}
+                onChange={(e) =>
+                  setPrintSettings((prev) => ({
+                    ...prev,
+                    even_page_count: e.target.checked,
+                  }))
+                }
+              />
+              <span className="text-ink-700">
+                Pad to an even page count
               </span>
             </label>
             <label className="flex flex-col gap-1">
@@ -413,6 +510,33 @@ export function ExportPanel({
                 className="rounded border border-ink-200 bg-paper px-2 py-1.5"
                 value={imprintName}
                 onChange={(e) => setImprintName(e.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">ISBN</span>
+              <input
+                className="rounded border border-ink-200 bg-paper px-2 py-1.5"
+                value={isbn}
+                placeholder="978-…"
+                onChange={(e) => setIsbn(e.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">Edition</span>
+              <input
+                className="rounded border border-ink-200 bg-paper px-2 py-1.5"
+                value={edition}
+                placeholder="First edition"
+                onChange={(e) => setEdition(e.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">Printer line</span>
+              <input
+                className="rounded border border-ink-200 bg-paper px-2 py-1.5"
+                value={printerLine}
+                placeholder="Printed in the United States of America"
+                onChange={(e) => setPrinterLine(e.target.value)}
               />
             </label>
             <div className="flex flex-col gap-1">

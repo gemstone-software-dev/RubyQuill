@@ -566,3 +566,27 @@ def test_chapter_heading_override_does_not_mutate_project(
     titled_chapter = next(page for page in titled.pages if page.kind == "chapter")
     assert titled_chapter.heading_html == "Smoke on the Ridge"
     assert svc.get(slug)["chapter_heading_format"] == "chapter-number-title"
+
+
+def test_html_copyright_furniture(cinder_crown_project, settings, monkeypatch):
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    svc = ProjectService(settings)
+    svc.update(
+        slug,
+        {
+            "isbn": "978-1-234-56789-0",
+            "edition": "First edition",
+            "printer_line": "Printed in the United States of America",
+        },
+    )
+    root = Path(svc.get(slug)["path"])
+    job_id = uuid7_str()
+    (root / "_exports" / job_id).mkdir(parents=True, exist_ok=True)
+    zip_path = render_html_book_zip(slug, job_id=job_id, settings=settings)
+    with zipfile.ZipFile(zip_path) as zf:
+        index = zf.read("index.html").decode("utf-8")
+    assert "ISBN 978-1-234-56789-0" in index
+    assert "First edition" in index
+    assert "Printed in the United States of America" in index
+    assert 'class="rq-isbn"' in index

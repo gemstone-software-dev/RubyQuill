@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 import shutil
 import zipfile
 from pathlib import Path
@@ -83,13 +84,19 @@ def _apply(template: str, values: dict[str, str]) -> str:
     return text
 
 
+_EMPTY_COPYRIGHT_LINE_RE = re.compile(
+    r'\s*<p class="rq-(?:isbn|edition|printer-line)">\s*</p>'
+)
+
+
 def _hide_empty_sections(html_text: str) -> str:
     """Drop content-note section when placeholder expanded to empty-ish."""
     # If content note paragraph is empty, remove the section wrapper content note
-    return html_text.replace(
+    text = html_text.replace(
         '<section class="rq-content-note" data-rq-if="content_note">\n      <p></p>\n    </section>',
         "",
     )
+    return _EMPTY_COPYRIGHT_LINE_RE.sub("", text)
 
 
 def render_html_book_zip(

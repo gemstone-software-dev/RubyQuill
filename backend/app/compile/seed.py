@@ -11,9 +11,9 @@ from app.fs.paths import resolve_project
 STOCK_BOOK = Path(__file__).resolve().parent / "templates" / "book"
 STOCK_EPUB = Path(__file__).resolve().parent / "templates" / "epub"
 # Bump when stock index.html / page.html / styles.css should refresh existing projects.
-STOCK_VERSION = 8
+STOCK_VERSION = 9
 # Bump when stock EPUB chrome / cover should refresh existing projects.
-STOCK_EPUB_VERSION = 6
+STOCK_EPUB_VERSION = 7
 
 # Cover remains an export-pack template; title/copyright/dedication/content_note
 # live as binder role scenes under front_matter/epub/.

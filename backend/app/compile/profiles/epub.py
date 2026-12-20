@@ -252,6 +252,10 @@ def _epub_base_values(ir: CompileIR, base: dict[str, str]) -> dict[str, str]:
     return values
 
 
+_EMPTY_COPYRIGHT_LINE_RE = re.compile(
+    r'\s*<p class="rq-(?:isbn|edition|printer-line)">\s*</p>'
+)
+
 # role → (doc title label, epub:type, filename, manifest id)
 _EPUB_ROLE_PAGE: dict[str, tuple[str, str, str, str]] = {
     "title": ("Title Page", "titlepage", "title.xhtml", "title-page"),
@@ -305,6 +309,8 @@ def _render_role_front_page(
     page_label, epub_type, _fname, _fid = meta
     expanded = _apply(normalize_var_spans_to_tokens(body_template), values)
     expanded = _rewrite_images_for_xhtml(expanded)
+    if role == "copyright":
+        expanded = _EMPTY_COPYRIGHT_LINE_RE.sub("", expanded)
     return _wrap_epub_role_xhtml(
         page_label=page_label,
         epub_type=epub_type,
@@ -506,7 +512,14 @@ def render_epub(
     _add_role("title", required=True)
 
     # Copyright (omit if no holder and no imprint)
-    if (ir.meta.copyright or "").strip() or (ir.meta.imprint_name or "").strip() or ir.meta.imprint_logo_src:
+    if (
+        (ir.meta.copyright or "").strip()
+        or (ir.meta.imprint_name or "").strip()
+        or ir.meta.imprint_logo_src
+        or (ir.meta.isbn or "").strip()
+        or (ir.meta.edition or "").strip()
+        or (ir.meta.printer_line or "").strip()
+    ):
         _add_role("copyright", required=True)
 
     # Dedication / content note: omit when Export fields empty

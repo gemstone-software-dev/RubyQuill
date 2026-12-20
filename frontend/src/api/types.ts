@@ -136,6 +136,9 @@ export type ProjectConfig = {
   /** Copyright holder only; template adds © and year. */
   copyright?: string;
   imprint_name?: string;
+  isbn?: string;
+  edition?: string;
+  printer_line?: string;
   imprint_logo?: string | null;
   /** Cover image path (`assets/images/…`) for EPUB. */
   cover_image?: string | null;
@@ -158,6 +161,11 @@ export type ProjectConfig = {
     custom_unit?: "in" | "mm";
     bleed?: boolean;
     interior?: "mono" | "color";
+    front_matter_folios?: "none" | "roman";
+    folio_placement?: "bottom-center" | "upper-outer";
+    running_headers?: boolean;
+    chapter_recto?: boolean;
+    even_page_count?: boolean;
   };
   custom_styles?: CustomStyles;
   project_fonts?: ProjectFont[];

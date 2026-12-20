@@ -46,6 +46,8 @@ Configure book export metadata used by HTML and EPUB compile:
 * **Dedication** — EPUB dedication page (HTML index does not use this)
 * **Copyright holder** — holder name only; templates add © and year
 * **Imprint name** and optional **imprint logo**
+* **ISBN**, **Edition**, and **Printer line** — optional copyright-page
+  lines for HTML, EPUB, and print PDF
 * **Include font colors in docx / epub** — HTML always includes color CSS
 * **Compile targets** — preferred defaults (HTML / DOCX / EPUB / PDF); the
   Compile dialog still lets you choose HTML, EPUB, and Print PDF per run
@@ -56,8 +58,17 @@ Configure book export metadata used by HTML and EPUB compile:
 * **Interior color** — black & white (8-bit grey, Noto Emoji) or color
   (CMYK images, plus a subset of Noto Color Emoji). Black & white is the
   default.
+* **Front-matter page numbers** — **None** (default) or **Lowercase
+  roman**. Arabic 1 starts on the first chapter.
+* **Page number placement** — **Bottom center** (default) or **Upper
+  outer corners**
+* **Running headers** — title on left-hand pages, author on right-hand
+  pages (on by default)
+* **Start chapters, sections, and contents on a right-hand page** — on
+  by default; inserts a blank left-hand page when needed
+* **Pad to an even page count** — on by default
 
-Trim, bleed, and interior color feed the print PDF compile. Real external
+Trim, bleed, interior color, and print layout feed the print PDF compile. Real external
 links (web, mail, phone, SMS) print the destination in angle brackets
 after the link text, unless the text already is that destination.
 Footnotes and cross-references stay as labels. HTML and EPUB keep the

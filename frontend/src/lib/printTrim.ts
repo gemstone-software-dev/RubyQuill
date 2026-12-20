@@ -10,6 +10,8 @@ export type TrimId =
 
 export type PrintInterior = "mono" | "color";
 export type PrintUnit = "in" | "mm";
+export type FrontMatterFolios = "none" | "roman";
+export type FolioPlacement = "bottom-center" | "upper-outer";
 
 export type PrintSettings = {
   trim_id: TrimId;
@@ -18,6 +20,11 @@ export type PrintSettings = {
   custom_unit: PrintUnit;
   bleed: boolean;
   interior: PrintInterior;
+  front_matter_folios: FrontMatterFolios;
+  folio_placement: FolioPlacement;
+  running_headers: boolean;
+  chapter_recto: boolean;
+  even_page_count: boolean;
 };
 
 export const DEFAULT_PRINT: PrintSettings = {
@@ -27,6 +34,11 @@ export const DEFAULT_PRINT: PrintSettings = {
   custom_unit: "in",
   bleed: false,
   interior: "mono",
+  front_matter_folios: "none",
+  folio_placement: "bottom-center",
+  running_headers: true,
+  chapter_recto: true,
+  even_page_count: true,
 };
 
 export const TRIM_GROUPS: {
@@ -96,6 +108,9 @@ export function printFromConfig(raw: unknown): PrintSettings {
   const interior = data.interior === "color" ? "color" : "mono";
   const width = Number(data.custom_width);
   const height = Number(data.custom_height);
+  const folios = data.front_matter_folios === "roman" ? "roman" : "none";
+  const placement =
+    data.folio_placement === "upper-outer" ? "upper-outer" : "bottom-center";
   return {
     trim_id: TRIM_IDS.has(trim) ? (trim as TrimId) : "trade",
     custom_width: Number.isFinite(width) && width > 0 ? width : DEFAULT_PRINT.custom_width,
@@ -106,5 +121,10 @@ export function printFromConfig(raw: unknown): PrintSettings {
     custom_unit: unit,
     bleed: Boolean(data.bleed),
     interior,
+    front_matter_folios: folios,
+    folio_placement: placement,
+    running_headers: data.running_headers !== false,
+    chapter_recto: data.chapter_recto !== false,
+    even_page_count: data.even_page_count !== false,
   };
 }

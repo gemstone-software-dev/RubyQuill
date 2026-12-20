@@ -62,6 +62,9 @@ DEFAULT_PROJECT = {
     "dedication": "",
     "copyright": "",
     "imprint_name": "",
+    "isbn": "",
+    "edition": "",
+    "printer_line": "",
     "imprint_logo": None,
     "cover_image": None,
     # null → stock triple-quill ornament; else project-relative assets/images/…
@@ -469,9 +472,15 @@ class ProjectService:
             ("dedication", ""),
             ("copyright", ""),
             ("imprint_name", ""),
+            ("isbn", ""),
+            ("edition", ""),
+            ("printer_line", ""),
         ):
             if key not in data or data[key] is None:
                 data[key] = default
+                dirty = True
+            elif not isinstance(data[key], str):
+                data[key] = str(data[key])
                 dirty = True
         if "imprint_logo" not in data:
             data["imprint_logo"] = None
@@ -574,6 +583,9 @@ class ProjectService:
             "dedication",
             "copyright",
             "imprint_name",
+            "isbn",
+            "edition",
+            "printer_line",
             "imprint_logo",
             "cover_image",
             "major_break_ornament",

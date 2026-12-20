@@ -49,6 +49,9 @@ type CompileOverrides = {
   dedication: string;
   copyright: string;
   imprint_name: string;
+  isbn: string;
+  edition: string;
+  printer_line: string;
   imprint_logo: string | null;
   cover_image: string | null;
   html_profile: "book" | "blog";
@@ -103,6 +106,9 @@ function overridesFromConfig(
     dedication: String(config?.dedication || ""),
     copyright: String(config?.copyright || ""),
     imprint_name: String(config?.imprint_name || ""),
+    isbn: String(config?.isbn || ""),
+    edition: String(config?.edition || ""),
+    printer_line: String(config?.printer_line || ""),
     imprint_logo: (config?.imprint_logo as string | null | undefined) ?? null,
     cover_image: (config?.cover_image as string | null | undefined) ?? null,
     html_profile: config?.html_profile === "blog" ? "blog" : "book",
@@ -394,6 +400,9 @@ export function CompileDialog({
                       ["dedication", "Dedication"],
                       ["copyright", "Copyright holder"],
                       ["imprint_name", "Imprint name"],
+                      ["isbn", "ISBN"],
+                      ["edition", "Edition"],
+                      ["printer_line", "Printer line"],
                     ] as const
                   ).map(([key, label]) => (
                     <label key={key} className="flex flex-col gap-1">
@@ -662,6 +671,98 @@ export function CompileDialog({
                       <option value="mono">Black & white</option>
                       <option value="color">Color (CMYK)</option>
                     </select>
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">Front-matter page numbers</span>
+                    <select
+                      className={fieldClass}
+                      value={overrides.print.front_matter_folios}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          print: {
+                            ...prev.print,
+                            front_matter_folios:
+                              e.target.value === "roman" ? "roman" : "none",
+                          },
+                        }))
+                      }
+                    >
+                      <option value="none">None</option>
+                      <option value="roman">Lowercase roman</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">Page number placement</span>
+                    <select
+                      className={fieldClass}
+                      value={overrides.print.folio_placement}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          print: {
+                            ...prev.print,
+                            folio_placement:
+                              e.target.value === "upper-outer"
+                                ? "upper-outer"
+                                : "bottom-center",
+                          },
+                        }))
+                      }
+                    >
+                      <option value="bottom-center">Bottom center</option>
+                      <option value="upper-outer">Upper outer corners</option>
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={overrides.print.running_headers}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          print: {
+                            ...prev.print,
+                            running_headers: e.target.checked,
+                          },
+                        }))
+                      }
+                    />
+                    <span>Running headers (title on left, author on right)</span>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={overrides.print.chapter_recto}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          print: {
+                            ...prev.print,
+                            chapter_recto: e.target.checked,
+                          },
+                        }))
+                      }
+                    />
+                    <span>
+                      Start chapters, sections, and contents on a right-hand page
+                    </span>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={overrides.print.even_page_count}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          print: {
+                            ...prev.print,
+                            even_page_count: e.target.checked,
+                          },
+                        }))
+                      }
+                    />
+                    <span>Pad to an even page count</span>
                   </label>
                 </div>
               )}
