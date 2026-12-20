@@ -1,9 +1,5 @@
-import {
-  useTheme,
-  THEME_PREFERENCES,
-  type ThemePreference,
-} from "@/lib/theme";
-import { Icon } from "@/components/ui/Icon";
+import { useTheme, type ThemePreference } from "@/lib/theme";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -12,53 +8,77 @@ type Props = {
   hideEditToggle?: boolean;
 };
 
+const SCHEME_ICONS: {
+  id: ThemePreference;
+  icon: IconName;
+  title: string;
+}[] = [
+  { id: "system", icon: "brightness_auto", title: "Match system" },
+  { id: "light", icon: "light_mode", title: "Light" },
+  { id: "dark", icon: "dark_mode", title: "Dark" },
+];
+
+function HeaderSep() {
+  return <span className="mx-0.5 h-5 w-px bg-ink-200" aria-hidden />;
+}
+
 export function ThemeToggle({ className, hideEditToggle }: Props) {
   const { preference, editPage, darkChrome, setPreference, setEditPage } =
     useTheme();
   const lightPage = editPage === "light";
+  const showLightPage = !hideEditToggle && darkChrome;
 
   return (
-    <div className={cn("flex items-center gap-1.5", className)}>
-      <label
-        className="text-xs font-medium text-ink-600"
-        htmlFor="rq-theme-pref"
-      >
-        Color scheme
-      </label>
-      <select
-        id="rq-theme-pref"
-        value={preference}
-        title="Color scheme"
-        aria-label="Color scheme"
-        className="h-7 rounded-md border border-ink-200 bg-paper px-1.5 text-xs text-ink-800 outline-none focus:border-ink-500"
-        onChange={(e) =>
-          setPreference(e.target.value as ThemePreference)
-        }
-      >
-        {THEME_PREFERENCES.map(({ id, label, title }) => (
-          <option key={id} value={id} title={title}>
-            {label}
-          </option>
-        ))}
-      </select>
-
-      {!hideEditToggle && darkChrome ? (
-        <button
-          type="button"
-          title="Light page"
-          aria-label="Light page"
-          aria-pressed={lightPage}
-          onClick={() => setEditPage(lightPage ? "dark" : "light")}
-          className={cn(
-            "inline-flex h-7 w-7 items-center justify-center rounded-md border border-ink-200 text-ink-600 transition-colors hover:text-ink-900",
-            lightPage
-              ? "bg-paper text-ink-900 shadow-sm"
-              : "bg-paper-muted"
-          )}
-        >
-          <Icon name="light_mode" className="h-3.5 w-3.5" />
-        </button>
+    <div className={cn("flex items-center gap-1", className)}>
+      {showLightPage ? (
+        <>
+          <button
+            type="button"
+            title="Light page"
+            aria-label="Light page"
+            aria-pressed={lightPage}
+            onClick={() => setEditPage(lightPage ? "dark" : "light")}
+            className="inline-flex h-7 w-9 items-center justify-center rounded-md text-ink-600 transition-colors hover:text-ink-900"
+          >
+            <Icon
+              name={lightPage ? "toggle_on" : "toggle_off"}
+              className="h-4 w-7"
+            />
+          </button>
+          <HeaderSep />
+        </>
+      ) : !hideEditToggle ? (
+        <HeaderSep />
       ) : null}
+
+      <div
+        role="radiogroup"
+        aria-label="Color scheme"
+        className="flex items-center gap-0.5"
+      >
+        {SCHEME_ICONS.map(({ id, icon, title }) => {
+          const selected = preference === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              title={title}
+              aria-label={title}
+              aria-checked={selected}
+              onClick={() => setPreference(id)}
+              className={cn(
+                "inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors",
+                selected
+                  ? "bg-ink-800 text-paper"
+                  : "text-ink-600 hover:text-ink-900"
+              )}
+            >
+              <Icon name={icon} className="h-3.5 w-3.5" />
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

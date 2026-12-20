@@ -3,7 +3,7 @@
 ## High Value / Next Sprint
 - [x] **Chapter Edit (manuscript):** Continuous edit of one manuscript chapter with scene dividers, lineage write-back, and Insert Break as a real split. Section and front/back matter stay single-scene.
 - [x] **Insert major break and page break:** Major break splits at the caret and inserts a binder leaf (Chapter Edit: major divider). Page break stays in-scene (`hr data-rq-break="page"`); compile uses CSS `break-before: page`.
-- [x] **Chrome polish:** Table tab groups Add table / Set header / Delete, then row, column, and merge/split, with separators. Header label is Color scheme. Dark chrome uses a Light page icon toggle. Revision Compare uses the difference icon.
+- [x] **Chrome polish:** Table tab groups Add table / Set header / Delete, then row, column, and merge/split, with separators. Header uses Scene and Chapter icons, a Light page on/off switch, and Match system / Light / Dark icons. Revision Compare uses the difference icon.
 - [ ] **Scrivenings Mode (Section / matter continuous view):** Extend continuous edit beyond one manuscript chapter.
 - [ ] **Milestone 4 Compiler & Export:** HTML book zip + EPUB (done in slice) → `.docx` later; blog HTML profile; polished backup/restore UX. (Image greyscale/bw for EPUB deferred — leave conversion to the reading system until RS support improves; print image transforms live under **Print PDF** below.)
 - [x] **EPUB color emoji (blackrenderer):** Used clusters render from the COLRv1 master to 1em SVGs. The image `alt` is the cluster.

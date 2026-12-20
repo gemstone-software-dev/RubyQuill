@@ -49,6 +49,6 @@ Common tree keys (when the binder has focus):
 Color scheme
 ------------
 
-Color scheme is controlled from the header select (System / Light /
-Dark), not a keyboard shortcut. On dark chrome, **Light page** toggles
-the cream editor page.
+Color scheme is controlled from the header icons (Match system / Light /
+Dark), not a keyboard shortcut. On dark chrome, the **Light page** switch
+toggles the cream editor page.

@@ -2462,12 +2462,17 @@ export function IdeShell({
               {requestingLock ? "Requesting…" : "Request Edit Lock"}
             </Button>
           )}
-          <div className="flex overflow-hidden rounded-md border border-ink-200 text-xs">
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
+              title="Scene"
+              aria-label="Scene"
+              aria-pressed={editorMode === "scene"}
               className={cn(
-                "px-2 py-1",
-                editorMode === "scene" ? "bg-ink-800 text-paper" : "bg-paper"
+                "inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors",
+                editorMode === "scene"
+                  ? "bg-ink-800 text-paper"
+                  : "text-ink-600 hover:text-ink-900"
               )}
               onClick={() => {
                 if (chapterEditRef.current) {
@@ -2477,13 +2482,18 @@ export function IdeShell({
                 }
               }}
             >
-              Scene
+              <Icon name="description" className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
+              title="Chapter"
+              aria-label="Chapter"
+              aria-pressed={editorMode === "chapter"}
               className={cn(
-                "px-2 py-1",
-                editorMode === "chapter" ? "bg-ink-800 text-paper" : "bg-paper"
+                "inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors",
+                editorMode === "chapter"
+                  ? "bg-ink-800 text-paper"
+                  : "text-ink-600 hover:text-ink-900"
               )}
               onClick={() => {
                 const chapterId =
@@ -2497,9 +2507,10 @@ export function IdeShell({
                 void enterChapterEdit(chapterId);
               }}
             >
-              Chapter
+              <Icon name="stacks" className="h-3.5 w-3.5" />
             </button>
           </div>
+          <span className="mx-0.5 h-5 w-px bg-ink-200" aria-hidden />
           <Button
             size="sm"
             variant="secondary"

@@ -5,7 +5,8 @@ Editor
 
 The center pane is a WYSIWYG rich-text canvas (TipTap). Scenes are stored as
 clean HTML on disk — not Markdown. The toolbar sits above the page; a bubble
-menu appears when you select text.
+menu appears when you select text. The header **Scene** and **Chapter**
+icons switch between one scene and the stitched chapter.
 
 Toolbar tabs
 ------------
