@@ -1,0 +1,535 @@
+"""Print interior PDF via Typst and prepared workdir assets."""
+
+from __future__ import annotations
+
+import html
+import re
+import shutil
+from copy import deepcopy
+from pathlib import Path
+from typing import Any, Callable
+
+from app.compile.emoji_export import collect_emoji_clusters, resolve_emoji_fonts
+from app.compile.ir import (
+    CompileIR,
+    CompilePage,
+    _STOCK_MAJOR_ORNAMENT,
+    _STOCK_MAJOR_ORNAMENT_KEY,
+    base_placeholder_values,
+    build_compile_ir,
+)
+from app.compile.placeholders import expand_placeholders, normalize_var_spans_to_tokens
+from app.compile.print_fonts import prepare_print_fonts
+from app.compile.print_images import prepare_print_image, prepare_stock_ornament
+from app.compile.print_links import rewrite_print_links
+from app.compile.print_settings import (
+    inside_margin_inches,
+    normalize_print,
+    page_geometry,
+)
+from app.compile.typst_html import escape_typst, html_to_typst, typst_label
+from app.compile.xrefs import rewrite_xrefs
+from app.config import Settings, get_settings
+from app.fs.paths import resolve_project
+from app.fs.project import ProjectService
+
+ProgressCb = Callable[[int, str], None]
+
+_IMG_SRC_RE = re.compile(r'(<img\b[^>]*\bsrc=")([^"]+)(")', re.I)
+_PAGE_OBJ_RE = re.compile(rb"/Type\s*/Page(?!\s*s)")
+
+
+def pdf_page_count(path: Path) -> int:
+    data = path.read_bytes()
+    count = len(_PAGE_OBJ_RE.findall(data))
+    return count or 1
+
+
+def _chapter_label(page: CompilePage) -> str:
+    if page.kind == "chapter":
+        return typst_label(f"rq-chapter-{page.id}")
+    if page.kind == "section":
+        return typst_label(f"rq-section-{page.id}")
+    return typst_label(f"rq-page-{page.id}")
+
+
+def _plain(text: str | None) -> str:
+    return escape_typst(html.unescape(text or "").strip())
+
+
+def _rewrite_prepared_images(html_text: str, image_hrefs: dict[str, str]) -> str:
+    def _repl(match: re.Match[str]) -> str:
+        prefix, src, suffix = match.group(1), match.group(2), match.group(3)
+        name = src.rsplit("/", 1)[-1]
+        mapped = image_hrefs.get(name)
+        if not mapped:
+            return match.group(0)
+        return f"{prefix}{mapped}{suffix}"
+
+    return _IMG_SRC_RE.sub(_repl, html_text or "")
+
+
+def _prepare_workdir_images(
+    *,
+    root: Path,
+    ir: CompileIR,
+    dest_dir: Path,
+    interior: str,
+) -> dict[str, str]:
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    hrefs: dict[str, str] = {}
+    used: set[str] = set()
+    for rel, zip_rel in ir.image_map.items():
+        if rel == _STOCK_MAJOR_ORNAMENT_KEY:
+            src = _STOCK_MAJOR_ORNAMENT
+        else:
+            src = root / rel
+            if not src.is_file():
+                src = root / "assets" / "images" / Path(rel).name
+        if not src.is_file():
+            continue
+        orig_name = Path(zip_rel).name
+        stem = Path(orig_name).stem
+        n = 2
+        candidate = stem
+        while candidate in used:
+            candidate = f"{stem}-{n}"
+            n += 1
+        used.add(candidate)
+        dest = prepare_print_image(src, dest_dir, interior=interior, stem=candidate)
+        href = f"images/{dest.name}"
+        hrefs[orig_name] = href
+        hrefs[zip_rel] = href
+        hrefs[dest.name] = href
+    ornament = prepare_stock_ornament(dest_dir, interior=interior)
+    hrefs["rq-major-break.svg"] = f"images/{ornament.name}"
+    hrefs["rq-major-break.png"] = f"images/{ornament.name}"
+    hrefs["rq-major-break.jpg"] = f"images/{ornament.name}"
+    return hrefs
+
+
+def _flatten_fonts(font_files: list[Path], dest_dir: Path) -> None:
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    for i, src in enumerate(font_files):
+        if not src.is_file():
+            continue
+        dest = dest_dir / f"{src.parent.name}-{src.stem}-{i}{src.suffix}"
+        if src.resolve() != dest.resolve():
+            shutil.copy2(src, dest)
+
+
+def _typst_preamble(
+    *,
+    geometry: dict[str, float | bool],
+    interior: str,
+    emoji_mono: str,
+    emoji_color: str,
+    body_font: str,
+) -> str:
+    fill = 'cmyk(0%, 0%, 0%, 100%)' if interior == "color" else "black"
+    fonts = [body_font, emoji_mono]
+    if interior == "color":
+        fonts.append(emoji_color)
+    font_list = ", ".join(f'"{name}"' for name in fonts)
+    return "\n".join(
+        [
+            f"#set page(",
+            f"  width: {geometry['width']}in,",
+            f"  height: {geometry['height']}in,",
+            "  margin: (",
+            f"    inside: {geometry['inside']}in,",
+            f"    outside: {geometry['outside']}in,",
+            f"    top: {geometry['top']}in,",
+            f"    bottom: {geometry['bottom']}in,",
+            "  ),",
+            '  binding: left,',
+            '  numbering: "1",',
+            ")",
+            f"#set text(font: ({font_list}), size: 12pt, fill: {fill})",
+            "#set par(justify: true, leading: 0.75em, first-line-indent: 1.5em)",
+            "#show heading: set par(first-line-indent: 0em)",
+            "#show heading.where(level: 1): set text(size: 18pt, weight: 600)",
+            "",
+        ]
+    )
+
+
+def _title_page(ir: CompileIR) -> str:
+    title = _plain(ir.meta.title)
+    author = _plain(ir.meta.author)
+    return "\n".join(
+        [
+            "#align(center + horizon)[",
+            f"  #text(size: 22pt, weight: 600)[{title}]",
+            "  #v(1em)",
+            f"  #text(size: 14pt)[{author}]",
+            "]",
+            "#pagebreak()",
+            "",
+        ]
+    )
+
+
+def _copyright_page(ir: CompileIR, image_hrefs: dict[str, str]) -> str:
+    holder = (ir.meta.copyright or "").strip()
+    imprint = (ir.meta.imprint_name or "").strip()
+    logo = ir.meta.imprint_logo_src
+    if not holder and not imprint and not logo:
+        return ""
+    parts = ["#align(center + horizon)["]
+    if holder:
+        parts.append(f"  © {_plain(ir.meta.year)} {_plain(holder)}")
+        parts.append("  #v(1em)")
+    if logo:
+        mapped = image_hrefs.get(Path(logo).name) or image_hrefs.get(logo)
+        if mapped:
+            parts.append(f'  #image("{mapped}", width: 1.6in)')
+            parts.append("  #v(0.6em)")
+    if imprint:
+        parts.append(f"  {_plain(imprint)}")
+    parts.append("]")
+    parts.append("#pagebreak()")
+    parts.append("")
+    return "\n".join(parts)
+
+
+def _centered_page(text: str) -> str:
+    body = _plain(text).replace("\n", " \\\n")
+    if not body:
+        return ""
+    return f"#align(center + horizon)[{body}]\n#pagebreak()\n\n"
+
+
+def _toc_typst(ir: CompileIR) -> str:
+    if not ir.toc_entries:
+        return ""
+    lines = ["#heading(level: 1)[Contents]", ""]
+    chapter_n = 0
+    for entry in ir.toc_entries:
+        title = _plain(entry.title)
+        if entry.kind == "section":
+            lines.append(f"#v(0.6em)\n#strong[{title}]\n")
+            continue
+        href = entry.href or ""
+        fragment = ""
+        if entry.kind == "chapter":
+            chapter_n += 1
+            # href is chapter filename; labels were emitted on pages.
+            fragment = ""
+        label = None
+        # Match page labels from filename via toc href stored as html filename.
+        for page in [*ir.front_pages, *ir.pages]:
+            if page.filename == href or page.title == entry.title:
+                if entry.kind == "back" and page.kind != "back":
+                    continue
+                if entry.kind == "chapter" and page.kind != "chapter":
+                    continue
+                label = _chapter_label(page)
+                break
+        prefix = f"{chapter_n}. " if ir.toc_ordered and entry.kind == "chapter" else ""
+        if label:
+            lines.append(f"#link(<{label}>)[{prefix}{title}]\\")
+        else:
+            lines.append(f"{prefix}{title}\\")
+    lines.append("#pagebreak()")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _page_heading(page: CompilePage, image_hrefs: dict[str, str]) -> str:
+    parts = [f"#[] <{_chapter_label(page)}>"]
+    if page.header_image_zip:
+        mapped = image_hrefs.get(Path(page.header_image_zip).name) or image_hrefs.get(
+            page.header_image_zip
+        )
+        if mapped:
+            parts.append(f'#align(center)[#image("{mapped}", width: 70%)]')
+    title = _plain(html.unescape(page.heading_html or page.title))
+    if page.kind == "section":
+        parts.append(f"#align(center)[#heading(level: 1)[{title}]]")
+    elif page.kind == "back":
+        parts.append(f"#heading(level: 1)[{title}]")
+    else:
+        parts.append(f"#heading(level: 1)[{title}]")
+    if page.subtitle:
+        parts.append(f"#align(center)[{_plain(page.subtitle)}]")
+    if page.epigraph_quote:
+        quote = _plain(page.epigraph_quote)
+        parts.append(f"#pad(left: 1.5em)[#emph[{quote}]]")
+        if page.epigraph_attribution:
+            parts.append(
+                f"#align(right)[{_plain(page.epigraph_attribution)}]"
+            )
+    return "\n".join(parts) + "\n"
+
+
+def _convert_body(
+    html_text: str,
+    *,
+    custom_styles: dict[str, Any] | None,
+    interior: str,
+    image_hrefs: dict[str, str],
+    ornament_href: str,
+) -> str:
+    rewritten = _rewrite_prepared_images(html_text, image_hrefs)
+    rewritten = rewrite_print_links(rewritten)
+    return html_to_typst(
+        rewritten,
+        custom_styles=custom_styles,
+        interior=interior,
+        image_hrefs=image_hrefs,
+        ornament_href=ornament_href,
+        include_font_colors=(interior == "color"),
+    )
+
+
+def _build_typst_source(
+    ir: CompileIR,
+    *,
+    geometry: dict[str, float | bool],
+    interior: str,
+    custom_styles: dict[str, Any] | None,
+    image_hrefs: dict[str, str],
+    ornament_href: str,
+    emoji_mono: str,
+    emoji_color: str,
+    settings: Settings,
+) -> str:
+    body_font = "Source Serif 4"
+    normal = ((custom_styles or {}).get("paragraph") or {}).get("normal") or {}
+    attrs = normal.get("attrs") if isinstance(normal, dict) else None
+    if isinstance(attrs, dict) and attrs.get("font_family"):
+        body_font = str(attrs["font_family"])
+
+    chunks = [
+        _typst_preamble(
+            geometry=geometry,
+            interior=interior,
+            emoji_mono=emoji_mono,
+            emoji_color=emoji_color,
+            body_font=body_font,
+        ),
+        _title_page(ir),
+        _copyright_page(ir, image_hrefs),
+        _centered_page(ir.meta.dedication),
+        _centered_page(ir.meta.content_note),
+    ]
+
+    for page in ir.front_pages:
+        body = rewrite_xrefs(page.body_html, ir, mode="print", settings=settings)
+        chunks.append(f"#[] <{_chapter_label(page)}>")
+        chunks.append(
+            _convert_body(
+                body,
+                custom_styles=custom_styles,
+                interior=interior,
+                image_hrefs=image_hrefs,
+                ornament_href=ornament_href,
+            )
+        )
+        chunks.append("#pagebreak()")
+
+    chunks.append(_toc_typst(ir))
+
+    for page in ir.pages:
+        if page.kind in {"chapter", "section", "back"}:
+            chunks.append("#pagebreak()" if page.kind != "section" else "#pagebreak()")
+        chunks.append(_page_heading(page, image_hrefs))
+        body = rewrite_xrefs(page.body_html, ir, mode="print", settings=settings)
+        chunks.append(
+            _convert_body(
+                body,
+                custom_styles=custom_styles,
+                interior=interior,
+                image_hrefs=image_hrefs,
+                ornament_href=ornament_href,
+            )
+        )
+    return "\n".join(chunks) + "\n"
+
+
+def _compile_typst(workdir: Path) -> Path:
+    import typst
+
+    pdf_path = workdir / "book.pdf"
+    typst.compile(
+        str(workdir / "book.typ"),
+        output=str(pdf_path),
+        root=str(workdir),
+        font_paths=[str(workdir / "fonts")],
+        ignore_system_fonts=True,
+        pdf_standards="1.4",
+    )
+    return pdf_path
+
+
+def render_print_pdf(
+    project_slug: str,
+    *,
+    job_id: str,
+    settings: Settings | None = None,
+    progress: ProgressCb | None = None,
+    include_ids: set[str] | None = None,
+    config_override: dict[str, Any] | None = None,
+    ir: CompileIR | None = None,
+) -> Path:
+    settings = settings or get_settings()
+    root = resolve_project(project_slug, settings)
+    config = dict(ProjectService(settings).get(project_slug))
+    if config_override:
+        for key, value in config_override.items():
+            if value is not None or key in ("imprint_logo", "cover_image"):
+                config[key] = value
+
+    def report(pct: int, msg: str) -> None:
+        if progress:
+            progress(pct, msg)
+
+    report(5, "Building manuscript IR")
+    if ir is None:
+        ir = build_compile_ir(
+            project_slug,
+            settings=settings,
+            include_ids=include_ids,
+            config_override=config_override,
+        )
+    else:
+        ir = deepcopy(ir)
+
+    print_cfg = normalize_print(config.get("print"))
+    interior = str(print_cfg["interior"])
+    custom_styles = (
+        config.get("custom_styles")
+        if isinstance(config.get("custom_styles"), dict)
+        else None
+    )
+
+    base = base_placeholder_values(ir)
+    fm, _ = expand_placeholders(
+        normalize_var_spans_to_tokens(ir.front_matter_html),
+        {**base, "front_matter": ""},
+        unknown="keep",
+    )
+    ir.front_matter_html = fm
+    for page in [*ir.front_pages, *ir.pages]:
+        body, _ = expand_placeholders(
+            normalize_var_spans_to_tokens(page.body_html),
+            base,
+            unknown="keep",
+        )
+        page.body_html = body
+
+    work = root / "_exports" / job_id / "print"
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True, exist_ok=True)
+    fonts_dir = work / "fonts"
+    images_dir = work / "images"
+    fonts_dir.mkdir(parents=True, exist_ok=True)
+    images_dir.mkdir(parents=True, exist_ok=True)
+
+    report(25, "Preparing print images")
+    image_hrefs = _prepare_workdir_images(
+        root=root, ir=ir, dest_dir=images_dir, interior=interior
+    )
+    ornament_name = (
+        "rq-major-break.png" if interior == "mono" else "rq-major-break.jpg"
+    )
+    # prepare_stock_ornament uses stem rq-major-break
+    ornament_href = image_hrefs.get("rq-major-break.svg") or f"images/{ornament_name}"
+
+    html_chunks = [p.body_html for p in ir.front_pages] + [p.body_html for p in ir.pages]
+    emoji_clusters = collect_emoji_clusters(html_chunks)
+    emoji_mono, emoji_color, _mode = resolve_emoji_fonts(config)
+
+    report(40, "Preparing print fonts")
+    font_files = prepare_print_fonts(
+        project_root=root,
+        dest_dir=fonts_dir,
+        custom_styles=custom_styles,
+        project_fonts=config.get("project_fonts")
+        if isinstance(config.get("project_fonts"), list)
+        else None,
+        emoji_font_mono=emoji_mono,
+        emoji_font_color=emoji_color,
+        interior=interior,
+        emoji_clusters=emoji_clusters,
+    )
+    _flatten_fonts(font_files, fonts_dir)
+
+    report(55, "Writing Typst source")
+    geometry = page_geometry(print_cfg, page_count=0)
+    source = _build_typst_source(
+        ir,
+        geometry=geometry,
+        interior=interior,
+        custom_styles=custom_styles,
+        image_hrefs=image_hrefs,
+        ornament_href=ornament_href,
+        emoji_mono=emoji_mono,
+        emoji_color=emoji_color,
+        settings=settings,
+    )
+    (work / "book.typ").write_text(source, encoding="utf-8")
+
+    report(70, "Compiling PDF")
+    pdf_path = _compile_typst(work)
+    pages = pdf_page_count(pdf_path)
+    needed = inside_margin_inches(pages)
+    if needed > float(geometry["inside"]) + 0.001:
+        report(85, "Adjusting gutter for page count")
+        geometry = page_geometry(print_cfg, page_count=pages)
+        source = _build_typst_source(
+            ir,
+            geometry=geometry,
+            interior=interior,
+            custom_styles=custom_styles,
+            image_hrefs=image_hrefs,
+            ornament_href=ornament_href,
+            emoji_mono=emoji_mono,
+            emoji_color=emoji_color,
+            settings=settings,
+        )
+        (work / "book.typ").write_text(source, encoding="utf-8")
+        pdf_path = _compile_typst(work)
+
+    artifact = root / "_exports" / job_id / f"{job_id}-print.pdf"
+    shutil.copy2(pdf_path, artifact)
+    report(100, "Done")
+    return artifact
+
+
+def compile_pdf(
+    project_slug: str,
+    job_id: str,
+    settings: Settings | None = None,
+    progress: ProgressCb | None = None,
+    include_ids: set[str] | None = None,
+    config_override: dict[str, Any] | None = None,
+    ir: CompileIR | None = None,
+) -> dict[str, Any]:
+    from app.fs.backup_restore import download_basename
+
+    pdf_path = render_print_pdf(
+        project_slug,
+        job_id=job_id,
+        settings=settings,
+        progress=progress,
+        include_ids=include_ids,
+        config_override=config_override,
+        ir=ir,
+    )
+    try:
+        cfg = ProjectService(settings).get(project_slug)
+    except FileNotFoundError:
+        cfg = {}
+    if config_override:
+        cfg = {**cfg, **{k: v for k, v in config_override.items() if v is not None}}
+    book_title = str(cfg.get("book_title") or "").strip()
+    title = book_title or str(cfg.get("title") or "") or project_slug
+    artifact_name = f"{download_basename(title, fallback=project_slug)}.pdf"
+    return {
+        "artifact_path": str(pdf_path),
+        "artifact_name": artifact_name,
+        "size": pdf_path.stat().st_size if pdf_path.is_file() else 0,
+    }

@@ -24,6 +24,9 @@ CUSTOM_MIN_HEIGHT_IN = 6.0
 CUSTOM_MAX_HEIGHT_IN = 11.69
 
 MM_PER_IN = 25.4
+BLEED_IN = 0.125
+OUTSIDE_MARGIN_IN = 0.5
+DEFAULT_INSIDE_MARGIN_IN = 0.625
 
 # Named sizes: inches are the compile source of truth. UK ids also keep mm.
 TRIM_PRESETS: dict[str, dict[str, Any]] = {
@@ -183,6 +186,52 @@ def normalize_print(raw: Any, *, strict: bool = False) -> dict[str, Any]:
     if "bleed" in data:
         out["bleed"] = bool(data.get("bleed"))
     return out
+
+
+def kdp_gutter_inches(page_count: int) -> float:
+    """KDP inside gutter by page-count band."""
+    count = max(int(page_count or 0), 0)
+    if count >= 701:
+        return 0.875
+    if count >= 501:
+        return 0.750
+    if count >= 301:
+        return 0.625
+    if count >= 151:
+        return 0.500
+    return 0.375
+
+
+def inside_margin_inches(page_count: int) -> float:
+    """Dual-upload inside margin: max(IngramSpark floor, KDP gutter)."""
+    return max(DEFAULT_INSIDE_MARGIN_IN, kdp_gutter_inches(page_count))
+
+
+def page_geometry(
+    print_settings: dict[str, Any] | None,
+    *,
+    page_count: int = 0,
+) -> dict[str, float | bool]:
+    """Return Typst page size and margins in inches."""
+    settings = normalize_print(print_settings)
+    trim_w, trim_h = trim_size_inches(settings)
+    bleed = bool(settings.get("bleed"))
+    extra = BLEED_IN if bleed else 0.0
+    inside = inside_margin_inches(page_count)
+    outside = OUTSIDE_MARGIN_IN + extra
+    top = OUTSIDE_MARGIN_IN + extra
+    bottom = OUTSIDE_MARGIN_IN + extra
+    return {
+        "trim_width": trim_w,
+        "trim_height": trim_h,
+        "width": trim_w + extra,
+        "height": trim_h + (2 * extra),
+        "inside": inside,
+        "outside": outside,
+        "top": top,
+        "bottom": bottom,
+        "bleed": bleed,
+    }
 
 
 def trim_size_inches(print_settings: dict[str, Any] | None) -> tuple[float, float]:

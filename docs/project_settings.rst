@@ -47,8 +47,8 @@ Configure book export metadata used by HTML and EPUB compile:
 * **Copyright holder** — holder name only; templates add © and year
 * **Imprint name** and optional **imprint logo**
 * **Include font colors in docx / epub** — HTML always includes color CSS
-* **Compile targets** — preferred defaults (HTML / DOCX / EPUB); the
-  Compile dialog still lets you choose HTML and EPUB per run
+* **Compile targets** — preferred defaults (HTML / DOCX / EPUB / PDF); the
+  Compile dialog still lets you choose HTML, EPUB, and Print PDF per run
 * **Trim size** — print interior size. US Standard, UK / International, and
   Custom groups. Custom asks for width, height, and inches or millimetres
 * **Interior bleed** — add 0.125 in on the top, bottom, and outside edges
@@ -57,12 +57,11 @@ Configure book export metadata used by HTML and EPUB compile:
   (CMYK images, plus a subset of Noto Color Emoji). Black & white is the
   default.
 
-Print PDF download is not available yet. Trim, bleed, and interior color
-are saved for that compile. When the print PDF is built, real external
-links (web, mail, phone, SMS) will print the destination in angle
-brackets after the link text, unless the text already is that
-destination. Footnotes and cross-references stay as labels. HTML and
-EPUB keep the original color images and clickable links.
+Trim, bleed, and interior color feed the print PDF compile. Real external
+links (web, mail, phone, SMS) print the destination in angle brackets
+after the link text, unless the text already is that destination.
+Footnotes and cross-references stay as labels. HTML and EPUB keep the
+original color images and clickable links.
 
 These values feed the packages described in :ref:`help_compile`. Compile
 options can override the metadata fields for a single job without saving

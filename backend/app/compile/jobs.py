@@ -13,6 +13,7 @@ from app.compile.hub import publish_threadsafe
 from app.compile.ir import build_compile_ir
 from app.compile.profiles.book import compile_html_to_zip
 from app.compile.profiles.epub import compile_epub
+from app.compile.profiles.pdf import compile_pdf
 from app.compile.seed import ensure_export_layout
 from app.config import Settings, get_settings
 from app.fs.atomic import atomic_write_text
@@ -25,7 +26,7 @@ _active_lock = threading.Lock()
 _active_jobs: dict[str, str] = {}  # slug -> job_id
 _threads: dict[str, threading.Thread] = {}
 
-SUPPORTED_TARGETS = frozenset({"html", "epub"})
+SUPPORTED_TARGETS = frozenset({"html", "epub", "pdf"})
 
 
 class CompileBusyError(RuntimeError):
@@ -165,6 +166,16 @@ def run_compile_job(
                 )
             elif target == "epub":
                 result = compile_epub(
+                    project_slug,
+                    job_id,
+                    settings=settings,
+                    progress=target_progress,
+                    include_ids=include_ids,
+                    config_override=overrides,
+                    ir=ir,
+                )
+            elif target == "pdf":
+                result = compile_pdf(
                     project_slug,
                     job_id,
                     settings=settings,

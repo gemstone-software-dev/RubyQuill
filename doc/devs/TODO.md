@@ -15,7 +15,7 @@
 Product direction: own a print-ready interior PDF (fonts stay embedded) rather than treating RubyQuill as IDE-only and pushing authors to paid formatters. One PDF should upload to **both KDP and IngramSpark** (`pod_profile: kdp_ingramspark` = max of both margin rules). EPUB stays RGB masters as-is.
 
 ### Trim presets
-- [ ] **Typst PDF trim presets + dual POD margins:** Compile settings (`print.trim_id`, optional custom W×H, `bleed`, page-count tier for inside gutter). Emit `#set page(width, height, margin, binding: left)` (bleed on top/bottom/outside only — never bind edge).
+- [x] **Typst PDF trim presets + dual POD margins:** Compile settings (`print.trim_id`, optional custom W×H, `bleed`, page-count tier for inside gutter). Emit `#set page(width, height, margin, binding: left)` (bleed on top/bottom/outside only — never bind edge).
 
 | `trim_id` | Group | Label | Trim (in) | Bleed page* (in) | Notes |
 |-----------|--------|--------|-----------|------------------|--------|
@@ -28,7 +28,7 @@ Product direction: own a print-ready interior PDF (fonts stay embedded) rather t
 | `royal` | UK / International | Royal (156 × 234 mm) | 6.14 × 9.21 | 6.265 × 9.46 | Dual PB+HC; KDP large trim |
 | `custom` | Custom | width × height, in or mm | W × H | +0.125″ on 3 outer edges | 4–8.5 × 6–11.69 in |
 
-Export UI stores these under `print`. Typst page setup still pending. 7×10 large print uses `custom`.
+Export UI stores these under `print`. Typst page setup uses these values. 7×10 large print uses `custom`.
 
 \*Bleed = +0.125″ on top, bottom, and **outside** only. Non-bleed interiors use trim as PDF page size.
 
@@ -55,7 +55,10 @@ Default for typical novels (&lt;500 pp): `inside: 0.625in`, `outside/y: 0.5in`. 
   - `optimize=true` (default if omitted) → async job **202** `{ job_id, job }`; staging under `_exports/asset_optimize/<job_id>/`; poll `GET …/assets/images/jobs/{job_id}`; WS `asset_optimize_progress` (same fan-out as compile).
   - Pipeline: **Pillow** (decode / palette / MAE quality gate) + **pyoxipng** (`oxipng.optimize_from_memory`, level=2). Skip `.svg` / leave `.gif`. Masters replaced in place with the winning candidate (JPEG→PNG-8 allowed when gate passes). No unconditional 8-bit indexed — keep palette only if size drops and downscaled MAE ≤ 1.
 - [x] **Binder Images UX + soft-delete:** Click selects; insert via DnD or context menu; double-click preview (~25vw) with Insert / Trash; `DELETE …/assets/images/{name}` moves binary to `_trash/assets/images/` + `{id}.image.json`; restore/empty via unified trash.
-- [x] **CMYK conversion for print PDF (Pillow + ICC):** Workdir prep converts referenced rasters; masters stay untouched. Greyscale books → 8-bit grey PNG; color print → RGB→CMYK JPEG via LittleCMS (`PIL.ImageCms.profileToProfile`) and vendored `CGATS21_CRPC1.icc`. SVG rasterizes with `resvg_py`. Unicode-range WOFF2 slices are instanced and merged to TTF for Typst. Color interiors also subset Noto Color Emoji to used clusters; B&W stays the default and uses Noto Emoji. Print HTML rewrite spells out external `http(s)`, `mailto`, `tel`, and `sms` destinations in angle brackets unless the link text already is that destination; footnotes and xrefs stay unchanged. Typst layout still pending. Typst `cmyk()` for fills/text where ink values matter; Typst does **not** yet own a full ICC output-intent pipeline — RubyQuill owns image separation.
+- [x] **CMYK conversion for print PDF (Pillow + ICC):** Workdir prep converts referenced rasters; masters stay untouched. Greyscale books → 8-bit grey PNG; color print → RGB→CMYK JPEG via LittleCMS (`PIL.ImageCms.profileToProfile`) and vendored `CGATS21_CRPC1.icc`. SVG rasterizes with `resvg_py`. Unicode-range WOFF2 slices are instanced and merged to TTF for Typst. Color interiors also subset Noto Color Emoji to used clusters; B&W stays the default and uses Noto Emoji. Print HTML rewrite spells out external `http(s)`, `mailto`, `tel`, and `sms` destinations in angle brackets unless the link text already is that destination; footnotes and xrefs stay unchanged. Typst `cmyk()` for fills/text where ink values matter; Typst does **not** yet own a full ICC output-intent pipeline — RubyQuill owns image separation.
+- [x] **Typst layout / PDF 1.4 compile:** Job workdir `_exports/{job_id}/print/` holds prepared fonts and images. HTML IR converts to Typst; `typst-py` writes a downloadable interior PDF. Compile dialog **Print PDF** is opt-in. Default compile targets stay HTML/EPUB.
+- [ ] **PDF/X stamp:** Optional later. Typst emits PDF 1.4; Ghostscript is not the default container path.
+- [ ] **Print running headers:** Deferred. First interior uses simple page numbers.
 
   **ICC / 240% TAC notes (implementation reference):**
   - Target default: **~240% total area coverage** (newsprint / CRPC1-class), not SWOP/GRACoL coated (~300%+).

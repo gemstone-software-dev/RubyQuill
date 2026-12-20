@@ -129,5 +129,11 @@ def compile_job_download(slug: str, job_id: str) -> FileResponse:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     name = job.get("artifact_name") or path.name
-    media = "application/epub+zip" if str(name).endswith(".epub") else "application/zip"
+    lower = str(name).lower()
+    if lower.endswith(".epub"):
+        media = "application/epub+zip"
+    elif lower.endswith(".pdf"):
+        media = "application/pdf"
+    else:
+        media = "application/zip"
     return FileResponse(path, filename=name, media_type=media)

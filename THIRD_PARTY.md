@@ -1,6 +1,6 @@
 # Third-party licenses (MPL-2.0 compatibility)
 
-**Audit date:** 2026-12-19  
+**Audit date:** 2026-12-20  
 **Project license:** [Mozilla Public License 2.0](./LICENSE)  
 **Verdict:** All reviewed runtime and build dependencies, plus bundled fonts,
 the CRPC1 print ICC profile, and the spellcheck dictionary shipped via Spylls,
@@ -41,6 +41,7 @@ LICENSE files in the local venv used for this audit):
 | pyoxipng | MIT | Python wheels wrapping Rust oxipng (`import oxipng`) |
 | blackrenderer | Apache-2.0 | EPUB emoji → SVG. Transitive `uharfbuzz` is Apache-2.0 |
 | resvg_py | MIT | Print-path SVG → PNG rasterizer (`resvg_py`) |
+| typst | Apache-2.0 | typst-py bindings; print PDF 1.4 compile (`import typst`) |
 
 Notable transitive licenses (also compatible): Starlette (BSD-3-Clause),
 certifi (MPL-2.0), `typing_extensions` (PSF-2.0), packaging

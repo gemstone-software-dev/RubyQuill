@@ -3,10 +3,10 @@
 Compile and export
 ==================
 
-Compile builds a downloadable **HTML site zip** and/or **EPUB 3** book from
-the current manuscript using the **book** profile. DOCX and print PDF are
-planned but not enabled yet. HTML and EPUB keep clickable links. The later
-print PDF will spell out external web, mail, phone, and SMS destinations
+Compile builds a downloadable **HTML site zip**, **EPUB 3** book, and/or
+print interior **PDF** from the current manuscript using the **book**
+profile. DOCX is planned but not enabled yet. HTML and EPUB keep clickable
+links. Print PDF spells out external web, mail, phone, and SMS destinations
 after the link text so a paper reader can still see them.
 
 Open Compile
@@ -14,7 +14,8 @@ Open Compile
 
 From the Project ribbon, choose **Compile**.
 
-* Check **HTML site zip** and/or **EPUB**.
+* Check **HTML site zip**, **EPUB**, and/or **Print PDF**. Default runs
+  keep HTML and EPUB; Print PDF is opt-in.
 * While the dialog is open, the binder shows **include checkboxes** on
   sections, chapters, scenes, and front/back matter. Everything starts
   selected; uncheck items to omit them from this run.
@@ -27,8 +28,8 @@ From the Project ribbon, choose **Compile**.
   (after confirm).
 
 Start the job; progress updates until it finishes, then download the
-artifact. One target downloads that file; both targets download a wrapper
-zip containing the HTML archive and the ``.epub``.
+artifact. One target downloads that file (HTML zip, ``.epub``, or
+``.pdf``); mixed targets download a wrapper zip.
 
 What the HTML zip contains
 --------------------------
@@ -69,6 +70,23 @@ setting (HTML always includes color CSS).
 
 Open the ``.epub`` in an e-reader or library app (Apple Books, Calibre,
 Thorium, Kindle after conversion, and similar).
+
+What the print PDF contains
+---------------------------
+
+Print PDF is a first interior for dual KDP / IngramSpark upload. It uses
+the project **trim size**, **interior bleed**, and **interior color**
+settings. Pages follow a print spine: title, copyright/imprint when
+present, dedication and content note when present, binder front matter,
+table of contents, chapters, and back matter. The cover wrap is a
+separate file.
+
+Images are prepared for print (greyscale PNG, or CMYK JPEG for color
+interiors). Fonts used in the book are embedded as TTF. External links
+print the destination in angle brackets after the link text unless the
+text already is that destination. Footnotes gather at the end of the
+chapter. Page numbers appear at the bottom of the page. Running headers,
+PDF/X, and illustration plates are not in this compile yet.
 
 Comments and placeholders
 -------------------------

@@ -1,4 +1,4 @@
-/** Trigger a browser download for a compile zip blob. */
+/** Trigger a browser download for a compile artifact blob. */
 
 export async function saveCompileBlob(
   filename: string,

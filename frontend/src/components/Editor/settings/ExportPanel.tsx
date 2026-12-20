@@ -11,7 +11,7 @@ import {
   type TrimId,
 } from "@/lib/printTrim";
 
-const COMPILE_TARGET_OPTIONS = ["html", "docx", "epub"] as const;
+const COMPILE_TARGET_OPTIONS = ["html", "docx", "epub", "pdf"] as const;
 
 type Props = {
   active: boolean;
@@ -141,7 +141,7 @@ export function ExportPanel({
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           <p className="mb-3 text-sm text-ink-600">
             Fields used on HTML and EPUB title pages, dedication, and colophon.
-            Trim size is saved for the print PDF path.
+            Trim size, bleed, and interior color feed the print PDF compile.
           </p>
           <div className="flex flex-col gap-3 text-sm">
             <label className="flex flex-col gap-1">

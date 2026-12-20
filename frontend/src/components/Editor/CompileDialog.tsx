@@ -51,6 +51,7 @@ export function CompileDialog({
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [targetHtml, setTargetHtml] = useState(true);
   const [targetEpub, setTargetEpub] = useState(true);
+  const [targetPdf, setTargetPdf] = useState(false);
   const [overrides, setOverrides] = useState<CompileOverrides>(() =>
     overridesFromConfig(projectConfig)
   );
@@ -78,6 +79,7 @@ export function CompileDialog({
       : ["html", "epub"];
     setTargetHtml(targets.includes("html"));
     setTargetEpub(targets.includes("epub"));
+    setTargetPdf(targets.includes("pdf"));
     setOverrides(overridesFromConfig(projectConfig));
   }, [open, projectConfig, stopPoll]);
 
@@ -113,6 +115,7 @@ export function CompileDialog({
     const targets: string[] = [];
     if (targetHtml) targets.push("html");
     if (targetEpub) targets.push("epub");
+    if (targetPdf) targets.push("pdf");
     if (!targets.length) {
       setError("Select at least one compile target.");
       return;
@@ -170,6 +173,7 @@ export function CompileDialog({
   const downloadLabel = (() => {
     const name = job?.artifact_name || "";
     if (name.endsWith(".epub")) return "Download EPUB";
+    if (name.endsWith(".pdf")) return "Download PDF";
     if (name.includes("compile.zip") || (job?.targets?.length ?? 0) > 1) {
       return "Download zip";
     }
@@ -208,8 +212,9 @@ export function CompileDialog({
             <HelpButton topic="compile" title="Help: Compile" />
           </div>
           <Dialog.Description className="mt-1 text-sm text-ink-600">
-            Build HTML site zip and/or EPUB. Use binder checkboxes to choose
-            content; Compile options override export fields for this run.
+            Build HTML site zip, EPUB, and/or print PDF. Use binder checkboxes
+            to choose content; Compile options override export fields for this
+            run.
           </Dialog.Description>
 
           <div className="mt-4 space-y-2 text-sm">
@@ -233,9 +238,13 @@ export function CompileDialog({
               <input type="checkbox" disabled />
               <span>DOCX (soon)</span>
             </label>
-            <label className="flex items-center gap-2 text-ink-400">
-              <input type="checkbox" disabled />
-              <span>PDF (soon)</span>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={targetPdf}
+                onChange={(e) => setTargetPdf(e.target.checked)}
+              />
+              <span>Print PDF</span>
             </label>
           </div>
 

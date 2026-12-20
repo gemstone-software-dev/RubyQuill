@@ -60,10 +60,10 @@ Prefix: `/api/projects`. Slugs are URL-encoded project titles (see SPEC).
 | POST | `/api/projects/{slug}/cloud-backup` | Lock-holder only. Body `{ "tab_id", "force?", "lock_id?" }`. Uploads backup zip to configured S3-compatible storage. Returns `{ status: uploaded\|skipped\|disabled\|error, detail?, key? }` (soft-fail for remote errors) |
 | GET/PATCH | `/api/projects/{slug}/config` | Read / patch project config (`author`, `shared`, `custom_styles`, `project_fonts`, `print`, …). `shared=true` requires custom path. `print` is `{ trim_id, custom_width, custom_height, custom_unit, bleed, interior }` |
 | POST | `/api/projects/{slug}/git/commit` | Manual git checkpoint (`{ "summary" }`) |
-| POST | `/api/projects/{slug}/compile` | Start compile job. Body: `{ "targets": ["html"\|"epub", …], "profile?": "book", "include_ids?": ["…"], "overrides?": { book_title, content_note, dedication, copyright, imprint_name, imprint_logo, cover_image } }` → **202** `{ job_id, job }` (**409** if busy). Single target → that artifact; both → wrapper zip |
+| POST | `/api/projects/{slug}/compile` | Start compile job. Body: `{ "targets": ["html"\|"epub"\|"pdf", …], "profile?": "book", "include_ids?": ["…"], "overrides?": { book_title, content_note, dedication, copyright, imprint_name, imprint_logo, cover_image } }` → **202** `{ job_id, job }` (**409** if busy). Single target → that artifact (`{title}.pdf` for PDF); mixed targets → wrapper zip |
 | POST | `/api/projects/{slug}/compile/reset-epub-front-matter` | Restore stock `export/templates/epub/front_matter/*` |
 | GET | `/api/projects/{slug}/compile/{job_id}` | Job status (`queued` / `running` / `done` / `error`) |
-| GET | `/api/projects/{slug}/compile/{job_id}/download` | Download HTML zip, `.epub`, or multi-target wrapper zip when `done` |
+| GET | `/api/projects/{slug}/compile/{job_id}/download` | Download HTML zip, `.epub`, `.pdf`, or multi-target wrapper zip when `done` |
 
 ### Restore Points
 
