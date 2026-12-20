@@ -1,3 +1,48 @@
+# RubyQuill 0.6.0rc1 — Release candidate
+
+**Date:** 2026-12-19  
+**Channel:** GitHub **pre-release** → GHCR `devel` + `0.6.0rc1` (not `:latest`)
+
+Release candidate for **0.6.0**. The headline is **Chapter Edit / Scrivenings**:
+continuous edit of one manuscript chapter. Prefer a project backup before
+upgrading from 0.5.x.
+
+Container: `ghcr.io/gemstone-software-dev/rubyquill:0.6.0rc1` or `:devel`  
+Preflight: Actions → **CI** → Run workflow (*build edge* on) before tagging.  
+Image runtime: **Python 3.13-slim** (pyoxipng has no cp314 wheels).
+
+### Highlights since 0.5.6a1
+
+- **Chapter Edit / Scrivenings** — stitch one manuscript chapter, edit across
+  scene dividers, then **Save & Exit** to write back. Binder **Edit Chapter**
+  and the header **Chapter** icon open the stitch. **Discard** drops the buffer.
+  Front/back matter and sections stay single-scene
+- **Major and page breaks** — Insert major break splits at the caret and adds a
+  binder major-break leaf (Chapter Edit: major divider). Page break stays in
+  the scene; compile starts the following text on a new page
+- **Open-time break migration** — first read-write open promotes leftover
+  in-scene minor/major pills to binder scenes. A Restore Point is recorded
+  first. Restored backups migrate again on the next open
+- **Inspector** — Chapter Edit keeps **Scene** (caret) and adds a **Chapter**
+  tab for the open folder
+- **Chrome** — Material Symbols icons; table toolbar groups; header Scene /
+  Chapter, Light page, and Match system / Light / Dark controls
+- **Editor fixes** — manuscript figures resolve in the prose editor; loading
+  content from outside the editor no longer pollutes undo history
+
+### Upgrade notes
+
+Back up the project before the first open. A read-write open of a 0.5.x
+project may split scenes at leftover in-scene minor/major breaks. Use the
+Restore Point created at that open if you need the pre-migration tree.
+
+### Still deferred
+
+- Project-wide restore/compare, DOCX, print PDF, Windows installer
+  (see known limitations under 0.5.0 below)
+
+---
+
 # RubyQuill 0.5.6a1 — Feature alpha
 
 **Date:** 2026-12-18  

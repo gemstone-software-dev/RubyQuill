@@ -44,7 +44,7 @@ Once a project is open, the workspace is three panes:
 Pane       Width     Role
 =========  ========  ===============================================
 Binder     ~22%      Manuscript tree, front/back matter, trash
-Editor     ~50%      TipTap canvas for the selected scene
+Editor     ~50%      TipTap canvas for the selected scene or chapter stitch
 Inspector  ~28%      Story Bible, metrics, and related tools
 =========  ========  ===============================================
 
@@ -56,7 +56,8 @@ Typical first session
 
 1. Create or open a project from home (or link a cloud folder on another
    machine).
-2. Select a scene in the :ref:`help_binder` (or create one).
+2. Select a scene in the :ref:`help_binder` (or create one). To draft a
+   whole manuscript chapter at once, open :ref:`help_chapter_edit`.
 3. Draft in the :ref:`help_editor`. Your work is protected continuously as
    you type; switching scenes also flushes promptly. Use **Save** when you
    want a Restore Point you can compare or return to later
@@ -69,6 +70,20 @@ Typical first session
    imprint under Project Settings → Export first if you need them.
 6. Close the project cleanly when you are done so the write lock is
    released, a Restore Point is recorded, and your latest work is saved.
+
+.. _help_scene_break_migration:
+
+Opening a 0.5.x project
+-----------------------
+
+The first **read-write** open of a project from 0.5.x promotes leftover
+in-scene minor and major scene-break pills to binder scenes. RubyQuill
+records a Restore Point first. Legacy ``none`` spacers stay in the scene
+and are rewritten to the current spacer marker. After that open, the
+project is marked migrated.
+
+A restored backup omits that mark, so the next read-write open migrates
+again. Prefer a zip backup before upgrading. See :ref:`help_backup`.
 
 Read-only warning
 -----------------

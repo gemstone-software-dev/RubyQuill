@@ -201,7 +201,7 @@ Local manual builds (separate docs venv, not the backend): see [`docs/README.md`
 | Tag | When |
 |-----|------|
 | `edge` | **CI** Run workflow with *build edge* (default on), after checks pass; or standalone **Container edge** |
-| `devel` + `VERSION` | GitHub **prerelease** (tag `v0.5.6a1` → image `0.5.6a1`) |
+| `devel` + `VERSION` | GitHub **prerelease** (tag `v0.6.0rc1` → image `0.6.0rc1`) |
 | `latest` + `VERSION` | GitHub **release** (same version tagging) |
 
 ```bash

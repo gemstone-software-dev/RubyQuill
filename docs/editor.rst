@@ -6,7 +6,8 @@ Editor
 The center pane is a WYSIWYG rich-text canvas (TipTap). Scenes are stored as
 clean HTML on disk — not Markdown. The toolbar sits above the page; a bubble
 menu appears when you select text. The header **Scene** and **Chapter**
-icons switch between one scene and the stitched chapter.
+icons switch between one scene and manuscript **Chapter Edit**
+(:ref:`help_chapter_edit`).
 
 Toolbar tabs
 ------------
@@ -46,6 +47,60 @@ The fixed toolbar uses tabs:
   comment, image, and heading shortcuts. The binder context menu can still add
   a major break without splitting text (see :ref:`help_binder`).
 
+.. _help_chapter_edit:
+
+Chapter Edit
+------------
+
+**Chapter Edit** (Scrivenings) opens one manuscript chapter as a continuous
+document. Scene files stay on disk until you write back. Front matter, back
+matter, and sections stay single-scene.
+
+**Open Chapter Edit**
+
+* Header **Chapter** icon, with a manuscript scene or chapter already open
+* Binder chapter context menu → **Edit Chapter**
+* While Chapter Edit is already open, click another manuscript chapter in
+  the binder
+
+Entering records a Restore Point, then stitches the chapter’s scenes and
+binder major-break leaves. Dividers between scenes show the minor or major
+break. Footnotes appear in one chapter-end drawer.
+
+**While the stitch is open**
+
+* **Insert → Scene break** inserts a minor divider (write-back splits the
+  scene). **Insert → Major break** inserts a major divider (write-back
+  splits and places a binder major-break leaf). **Insert → Page break**
+  stays inside the current scene
+* The inspector tabs are **Scene**, **Chapter**, and **Story Bible**.
+  **Scene** follows the caret. **Chapter** edits that folder’s title,
+  subtitle, epigraph, and header image
+* Idle and periodic flushes checkpoint the stitch buffer. Scene HTML on
+  disk is unchanged until write-back
+* If the app or browser closes while Chapter Edit is open, the next
+  read-write open of that project returns to the stitch and replays
+  unsaved chapter keystrokes
+
+**Write back or discard**
+
+* **Save & Exit** writes the stitch back to the binder and leaves Chapter
+  Edit. If dividers were added or removed, RubyQuill asks you to confirm
+  the scene splits or merges
+* **Save** (toolbar or :kbd:`Ctrl+S` / :kbd:`Cmd+S`) also writes back,
+  then records a Restore Point
+* **Close**, **Compile**, **Backup**, **Revision Compare**, and switching
+  to the header **Scene** icon write back the same way
+* **Discard** drops the stitch. Scene files stay as they were when you
+  entered Chapter Edit
+
+Write-back keeps a scene id when that scene’s boundaries did not change.
+A split, merge, or mixed rewrite creates new scene ids and parks the old
+scenes in lineage (not Trash). A scene cannot be written back empty.
+
+Selecting a chapter in the binder while **not** in Chapter Edit still
+opens the exclusive **Chapter** inspector and a quiet center placeholder.
+
 .. _help_cross_references:
 
 Cross-references
@@ -80,6 +135,9 @@ changed?” and to roll a scene back.
 
 * **Save** (toolbar or :kbd:`Ctrl+S` / :kbd:`Cmd+S`)
 * **Close** (including leaving the project to open or create another)
+* Entering **Chapter Edit**, and writing Chapter Edit back to the binder
+* The first read-write open that migrates leftover in-scene scene breaks
+  (:ref:`help_scene_break_migration`)
 * Entering **Revision Compare** (a tip point is created first so compare has
   a stable “now”)
 * After **Restore scene to base** from the compare bar
@@ -196,11 +254,7 @@ setting, notes, and related fields) and **Summary** (freeform synopsis text
 stored on the scene sidecar). Neither appears in compile output.
 
 In manuscript **Chapter Edit**, the inspector tabs are **Scene**, **Chapter**,
-and **Story Bible**. **Scene** follows the scene under the caret. **Chapter**
-edits the open chapter’s title, subtitle, epigraph, and header image without
-leaving the stitched chapter. The default tab is **Scene**. Selecting a
-chapter in the binder while not in Chapter Edit still opens the exclusive
-**Chapter** inspector and a quiet center placeholder.
+and **Story Bible**. See :ref:`help_chapter_edit`.
 
 Live metrics
 ------------

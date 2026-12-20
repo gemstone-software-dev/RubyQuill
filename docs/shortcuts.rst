@@ -26,11 +26,15 @@ Editor
 ================================  =========================================
 Shortcut                          Action
 ================================  =========================================
-:kbd:`Ctrl+S` / :kbd:`Cmd+S`      Save (creates a Restore Point)
+:kbd:`Ctrl+S` / :kbd:`Cmd+S`      Save (creates a Restore Point). In
+                                  Chapter Edit, Save writes the stitch
+                                  back first
 ================================  =========================================
 
 Revision Compare is opened from the Project ribbon (history control), not a
-keyboard shortcut. See :ref:`help_restore_points`.
+keyboard shortcut. See :ref:`help_restore_points`. Chapter Edit is opened
+from the header **Chapter** icon or binder **Edit Chapter**
+(:ref:`help_chapter_edit`).
 
 Binder
 ------

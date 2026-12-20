@@ -46,6 +46,8 @@ If the project slug already exists, RubyQuill asks how to proceed:
 * **Restore as** a new project with a new title
 
 After a successful restore, open the project from the home screen.
+Restored 0.5.x archives migrate leftover in-scene scene breaks on that
+first read-write open (:ref:`help_scene_break_migration`).
 
 The repository includes a restoreable demo backup,
 ``demos/Ashes of the Cinder Crown-YYYY-MM-DD.zip``. Restore it from Project

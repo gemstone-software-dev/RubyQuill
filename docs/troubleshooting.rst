@@ -52,6 +52,14 @@ Cloud backup button disabled     Enable **Enable offsite backups** in App
 Image upload stuck optimizing    Wait for the progress bar; uncheck
                                  **Optimize file size** and re-upload to store
                                  bytes unchanged. See :ref:`help_editor`.
+Chapter Edit still open          A previous Chapter Edit session is still
+                                 active. **Save & Exit** writes the stitch
+                                 back; **Discard** drops it. See
+                                 :ref:`help_chapter_edit`.
+Scenes split on first open       A 0.5.x project migrated leftover in-scene
+                                 minor/major breaks. Use the Restore Point
+                                 from that open, or restore a backup. See
+                                 :ref:`help_scene_break_migration`.
 Unexpected project location      Check **Default project dir** in App Config
                                  or ``projects_dir`` in ``config.toml``
                                  (:ref:`help_app_settings`). Custom-path

@@ -42,10 +42,11 @@ A typical manuscript tree contains:
 
 Select a scene to load it in the editor. Selecting a section or chapter
 shows a quiet center placeholder and opens folder metadata in the
-inspector (scene editing resumes when you pick a scene). In manuscript
-**Chapter Edit**, clicking a chapter opens that chapter’s stitch; the
-inspector keeps **Scene** (caret) and adds a **Chapter** tab for that
-folder’s metadata.
+inspector (scene editing resumes when you pick a scene). The chapter
+placeholder points at **Chapter Edit** (:ref:`help_chapter_edit`): header
+**Chapter** icon, or binder **Edit Chapter**. In Chapter Edit, clicking a
+chapter opens that chapter’s stitch; the inspector keeps **Scene** (caret)
+and adds a **Chapter** tab for that folder’s metadata.
 
 When **Compile** is open, checkboxes appear on binder rows so you can
 include or exclude sections, chapters, scenes, and matter for that run.
@@ -60,12 +61,13 @@ Use the binder context menus and toolbar actions to:
 * Rename items
 * Drag-and-drop to reorder siblings or move scenes/breaks between chapters
 * Soft-delete items into **Trash** (restorable until permanently removed)
+* **Edit Chapter** on a manuscript chapter (opens :ref:`help_chapter_edit`)
 * **Combine with Next Scene** (adjacent scenes only) and **Split at Caret**
   (open scene with a non-empty caret split). These create new scene ids and
   park the old scene(s) in a lineage record (not Trash). Ctrl+Z undoes the
   combine or split when the editor has nothing left to undo; Ctrl+Shift+Z
-  redoes it until you edit the restored text. A chapter edit mode will be
-  the primary surface later.
+  redoes it until you edit the restored text. Chapter Edit is the usual
+  surface for splitting and merging scenes inside one chapter.
 
 Trash
 -----
