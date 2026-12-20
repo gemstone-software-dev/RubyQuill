@@ -145,6 +145,15 @@ export type ProjectConfig = {
    */
   default_chapter_header_image?: string | null;
   compile_targets?: string[];
+  /** Print interior trim, bleed, and color mode for the PDF path. */
+  print?: {
+    trim_id?: string;
+    custom_width?: number;
+    custom_height?: number;
+    custom_unit?: "in" | "mm";
+    bleed?: boolean;
+    interior?: "mono" | "color";
+  };
   custom_styles?: CustomStyles;
   project_fonts?: ProjectFont[];
   typography?: TypographyPreferences;

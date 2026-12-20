@@ -3,6 +3,13 @@ import { api } from "@/api/client";
 import type { ProjectConfig } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { AssetPicker } from "../AssetPicker";
+import {
+  TRIM_GROUPS,
+  TRIM_HELP,
+  printFromConfig,
+  type PrintSettings,
+  type TrimId,
+} from "@/lib/printTrim";
 
 const COMPILE_TARGET_OPTIONS = ["html", "docx", "epub"] as const;
 
@@ -55,6 +62,9 @@ export function ExportPanel({
       ? [...config.compile_targets]
       : ["html", "docx", "epub"]
   );
+  const [printSettings, setPrintSettings] = useState<PrintSettings>(() =>
+    printFromConfig(config.print)
+  );
   const [saving, setSaving] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerKind, setPickerKind] = useState<
@@ -84,6 +94,7 @@ export function ExportPanel({
         ? [...config.compile_targets]
         : ["html", "docx", "epub"]
     );
+    setPrintSettings(printFromConfig(config.print));
     setError(null);
   }, [active, config]);
 
@@ -114,6 +125,7 @@ export function ExportPanel({
         html_profile: htmlProfile,
         export_font_colors: exportFontColors,
         compile_targets: compileTargets,
+        print: printSettings,
       });
       onSaved(res.project);
     } catch (e) {
@@ -129,8 +141,124 @@ export function ExportPanel({
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           <p className="mb-3 text-sm text-ink-600">
             Fields used on HTML and EPUB title pages, dedication, and colophon.
+            Trim size is saved for the print PDF path.
           </p>
           <div className="flex flex-col gap-3 text-sm">
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">Trim size</span>
+              <select
+                className="rounded border border-ink-200 bg-paper px-2 py-1.5"
+                value={printSettings.trim_id}
+                onChange={(e) =>
+                  setPrintSettings((prev) => ({
+                    ...prev,
+                    trim_id: e.target.value as TrimId,
+                  }))
+                }
+              >
+                {TRIM_GROUPS.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.options.map((option) => (
+                      <option key={option.id} value={option.id}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <span className="text-xs text-ink-500">
+                {TRIM_HELP[printSettings.trim_id]}
+              </span>
+            </label>
+            {printSettings.trim_id === "custom" && (
+              <div className="grid grid-cols-[1fr_1fr_auto] gap-2">
+                <label className="flex flex-col gap-1">
+                  <span className="text-ink-700">Width</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    className="rounded border border-ink-200 bg-paper px-2 py-1.5"
+                    value={printSettings.custom_width}
+                    onChange={(e) =>
+                      setPrintSettings((prev) => ({
+                        ...prev,
+                        custom_width: Number(e.target.value),
+                      }))
+                    }
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-ink-700">Height</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    className="rounded border border-ink-200 bg-paper px-2 py-1.5"
+                    value={printSettings.custom_height}
+                    onChange={(e) =>
+                      setPrintSettings((prev) => ({
+                        ...prev,
+                        custom_height: Number(e.target.value),
+                      }))
+                    }
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-ink-700">Unit</span>
+                  <select
+                    className="rounded border border-ink-200 bg-paper px-2 py-1.5"
+                    value={printSettings.custom_unit}
+                    onChange={(e) =>
+                      setPrintSettings((prev) => ({
+                        ...prev,
+                        custom_unit: e.target.value === "mm" ? "mm" : "in",
+                      }))
+                    }
+                  >
+                    <option value="in">in</option>
+                    <option value="mm">mm</option>
+                  </select>
+                </label>
+              </div>
+            )}
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={printSettings.bleed}
+                onChange={(e) =>
+                  setPrintSettings((prev) => ({
+                    ...prev,
+                    bleed: e.target.checked,
+                  }))
+                }
+              />
+              <span className="text-ink-700">
+                Interior bleed (0.125″ on top, bottom, and outside)
+              </span>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">Interior color</span>
+              <select
+                className="rounded border border-ink-200 bg-paper px-2 py-1.5"
+                value={printSettings.interior}
+                onChange={(e) =>
+                  setPrintSettings((prev) => ({
+                    ...prev,
+                    interior: e.target.value === "color" ? "color" : "mono",
+                  }))
+                }
+              >
+                <option value="mono">Black & white</option>
+                <option value="color">Color (CMYK)</option>
+              </select>
+              <span className="text-xs text-ink-500">
+                Black & white interiors become 8-bit grey and use Noto Emoji.
+                Color interiors convert images with the bundled 240% TAC
+                profile and subset Noto Color Emoji. Black & white is the
+                default.
+              </span>
+            </label>
             <label className="flex flex-col gap-1">
               <span className="text-ink-700">Book title</span>
               <input

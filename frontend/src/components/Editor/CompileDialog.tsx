@@ -233,6 +233,10 @@ export function CompileDialog({
               <input type="checkbox" disabled />
               <span>DOCX (soon)</span>
             </label>
+            <label className="flex items-center gap-2 text-ink-400">
+              <input type="checkbox" disabled />
+              <span>PDF (soon)</span>
+            </label>
           </div>
 
           <div className="mt-3">

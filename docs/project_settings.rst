@@ -49,9 +49,20 @@ Configure book export metadata used by HTML and EPUB compile:
 * **Include font colors in docx / epub** — HTML always includes color CSS
 * **Compile targets** — preferred defaults (HTML / DOCX / EPUB); the
   Compile dialog still lets you choose HTML and EPUB per run
+* **Trim size** — print interior size. US Standard, UK / International, and
+  Custom groups. Custom asks for width, height, and inches or millimetres
+* **Interior bleed** — add 0.125 in on the top, bottom, and outside edges
+  when the print PDF is laid out
+* **Interior color** — black & white (8-bit grey, Noto Emoji) or color
+  (CMYK images, plus a subset of Noto Color Emoji). Black & white is the
+  default.
+
+Print PDF download is not available yet. Trim, bleed, and interior color
+are saved for that compile. HTML and EPUB keep the original color images.
 
 These values feed the packages described in :ref:`help_compile`. Compile
-options can override them for a single job without saving here.
+options can override the metadata fields for a single job without saving
+here.
 
 .. _help_settings_styles:
 

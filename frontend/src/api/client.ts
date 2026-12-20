@@ -812,6 +812,14 @@ export const api = {
       major_break_ornament?: string | null;
       default_chapter_header_image?: string | null;
       compile_targets?: string[];
+      print?: {
+        trim_id: string;
+        custom_width: number;
+        custom_height: number;
+        custom_unit: "in" | "mm";
+        bleed: boolean;
+        interior: "mono" | "color";
+      };
       author?: string;
       shared?: boolean;
       title?: string;

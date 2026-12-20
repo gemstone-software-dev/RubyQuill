@@ -17,16 +17,18 @@ Product direction: own a print-ready interior PDF (fonts stay embedded) rather t
 ### Trim presets
 - [ ] **Typst PDF trim presets + dual POD margins:** Compile settings (`print.trim_id`, optional custom W×H, `bleed`, page-count tier for inside gutter). Emit `#set page(width, height, margin, binding: left)` (bleed on top/bottom/outside only — never bind edge).
 
-| `trim_id` | Label | Trim (in) | Trim (mm) | Bleed page* (in) | Notes |
-|-----------|--------|-----------|-----------|------------------|--------|
-| `mass_market` | Mass market | 4.25 × 7 | 108 × 178 | 4.375 × 7.25 | Pocket / MM paperback |
-| `digest` | Digest | 5 × 8 | 127 × 203 | 5.125 × 8.25 | Common indie digest |
-| `b_format` | B-format (UK) | 5.06 × 7.81 | 129 × 198 | 5.185 × 8.06 | IngramSpark / UK trade |
-| `a5` | A5 | 5.83 × 8.27 | 148 × 210 | 5.955 × 8.52 | ISO; Typst `paper: "a5"` ok |
-| `trade` | Trade | 6 × 9 | 152 × 229 | 6.125 × 9.25 | Default US trade PB/HC |
-| `royal` | Royal / large HC | 6.14 × 9.21 | 156 × 234 | 6.265 × 9.46 | Royal 8vo; jacketed HC on IS |
-| `large_print` | Large print | 7 × 10 | 178 × 254 | 7.125 × 10.25 | Pair with ~16 pt body / generous leading |
-| `custom` | Custom | W × H | — | +0.125″ on 3 outer edges | Must be accepted by both printers |
+| `trim_id` | Group | Label | Trim (in) | Bleed page* (in) | Notes |
+|-----------|--------|--------|-----------|------------------|--------|
+| `pocket` | US Standard | Pocket Paperback | 4.25 × 7 | 4.375 × 7.25 | IS PB; KDP custom PB |
+| `compact` | US Standard | Compact PB / HC | 5 × 8 | 5.125 × 8.25 | IS PB+HC, KDP PB |
+| `digest` | US Standard | Classic Book Club HC / Trade | 5.5 × 8.5 | 5.625 × 8.75 | Dual PB+HC |
+| `trade` | US Standard | Modern Trade HC / Large PB | 6 × 9 | 6.125 × 9.25 | Default |
+| `b_format` | UK / International | B-Format (129 × 198 mm) | 5.06 × 7.81 | 5.185 × 8.06 | PB only |
+| `a5` | UK / International | A5 (148 × 210 mm) | 5.83 × 8.27 | 5.955 × 8.52 | IS PB+HC; US KDP custom PB |
+| `royal` | UK / International | Royal (156 × 234 mm) | 6.14 × 9.21 | 6.265 × 9.46 | Dual PB+HC; KDP large trim |
+| `custom` | Custom | width × height, in or mm | W × H | +0.125″ on 3 outer edges | 4–8.5 × 6–11.69 in |
+
+Export UI stores these under `print`. Typst page setup still pending. 7×10 large print uses `custom`.
 
 \*Bleed = +0.125″ on top, bottom, and **outside** only. Non-bleed interiors use trim as PDF page size.
 
@@ -53,7 +55,7 @@ Default for typical novels (&lt;500 pp): `inside: 0.625in`, `outside/y: 0.5in`. 
   - `optimize=true` (default if omitted) → async job **202** `{ job_id, job }`; staging under `_exports/asset_optimize/<job_id>/`; poll `GET …/assets/images/jobs/{job_id}`; WS `asset_optimize_progress` (same fan-out as compile).
   - Pipeline: **Pillow** (decode / palette / MAE quality gate) + **pyoxipng** (`oxipng.optimize_from_memory`, level=2). Skip `.svg` / leave `.gif`. Masters replaced in place with the winning candidate (JPEG→PNG-8 allowed when gate passes). No unconditional 8-bit indexed — keep palette only if size drops and downscaled MAE ≤ 1.
 - [x] **Binder Images UX + soft-delete:** Click selects; insert via DnD or context menu; double-click preview (~25vw) with Insert / Trash; `DELETE …/assets/images/{name}` moves binary to `_trash/assets/images/` + `{id}.image.json`; restore/empty via unified trash.
-- [ ] **CMYK conversion for print PDF (Pillow + ICC):** At compile, convert referenced rasters for the PDF workdir; do not rewrite masters. Greyscale books → 8-bit grey; color print → RGB→CMYK via LittleCMS (`PIL.ImageCms.profileToProfile`). Typst `cmyk()` for fills/text where ink values matter; Typst does **not** yet own a full ICC output-intent pipeline — RubyQuill owns image separation.
+- [x] **CMYK conversion for print PDF (Pillow + ICC):** Workdir prep converts referenced rasters; masters stay untouched. Greyscale books → 8-bit grey PNG; color print → RGB→CMYK JPEG via LittleCMS (`PIL.ImageCms.profileToProfile`) and vendored `CGATS21_CRPC1.icc`. SVG rasterizes with `resvg_py`. Unicode-range WOFF2 slices are instanced and merged to TTF for Typst. Color interiors also subset Noto Color Emoji to used clusters; B&W stays the default and uses Noto Emoji. Typst layout still pending. Typst `cmyk()` for fills/text where ink values matter; Typst does **not** yet own a full ICC output-intent pipeline — RubyQuill owns image separation.
 
   **ICC / 240% TAC notes (implementation reference):**
   - Target default: **~240% total area coverage** (newsprint / CRPC1-class), not SWOP/GRACoL coated (~300%+).

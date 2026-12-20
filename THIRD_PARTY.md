@@ -1,11 +1,11 @@
 # Third-party licenses (MPL-2.0 compatibility)
 
-**Audit date:** 2026-12-03  
+**Audit date:** 2026-12-19  
 **Project license:** [Mozilla Public License 2.0](./LICENSE)  
-**Verdict:** All reviewed runtime and build dependencies, plus bundled fonts and
-the spellcheck dictionary shipped via Spylls, use licenses that are compatible
-with distributing RubyQuill under MPL-2.0. No GPL-only, AGPL, SSPL, BUSL, or
-proprietary dependencies were found.
+**Verdict:** All reviewed runtime and build dependencies, plus bundled fonts,
+the CRPC1 print ICC profile, and the spellcheck dictionary shipped via Spylls,
+use licenses that are compatible with distributing RubyQuill under MPL-2.0. No
+GPL-only, AGPL, SSPL, BUSL, or proprietary dependencies were found.
 
 This is a compatibility / attribution record for a public release, not legal
 advice. Re-run the inventory below when adding dependencies.
@@ -37,9 +37,10 @@ LICENSE files in the local venv used for this audit):
 | spylls | MPL-2.0 | metadata says UNKNOWN; LICENSE file is MPL-2.0 |
 | dulwich | Apache-2.0 **OR** GPL-2.0-or-later | **We use Apache-2.0** |
 | minio | Apache-2.0 | S3-compatible cloud backup client |
-| Pillow | HPND (PIL License) | Image decode / palette / print color (future) |
+| Pillow | HPND (PIL License) | Image decode / palette / print CMYK via LittleCMS |
 | pyoxipng | MIT | Python wheels wrapping Rust oxipng (`import oxipng`) |
 | blackrenderer | Apache-2.0 | EPUB emoji → SVG. Transitive `uharfbuzz` is Apache-2.0 |
+| resvg_py | MIT | Print-path SVG → PNG rasterizer (`resvg_py`) |
 
 Notable transitive licenses (also compatible): Starlette (BSD-3-Clause),
 certifi (MPL-2.0), `typing_extensions` (PSF-2.0), packaging
@@ -84,6 +85,19 @@ compatible with MPL-2.0.
 EPUB packages are hand-rolled (stdlib `zipfile`). Do **not** add **EbookLib**
 (AGPL-3.0+). CI downloads **EPUBCheck** (BSD-3-Clause, w3c/epubcheck) as a
 validation JAR only — not shipped in the app runtime image.
+
+## Bundled print ICC profile
+
+`backend/app/compile/icc/CGATS21_CRPC1.icc` is the Idealliance / X-Rite
+CGATS.21-2 CRPC1 separator (240% TAC). It is shipped **unaltered**. The license
+lives in the profile’s ICC `cprt` tag; see `backend/app/compile/icc/NOTICE`.
+
+> Copyright X-Rite, Inc. This profile is made available by IDEAlliance, with
+> permission of X-Rite, Inc., and may be used, embedded, exchanged, included in
+> commercial software and shared without restriction. It may not be altered
+> without written permission of IDEAlliance except for single site use.
+
+Registry: https://registry.color.org/profile-registry/CGATS21_CRPC1
 
 ## Bundled UI icons
 

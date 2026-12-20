@@ -279,7 +279,15 @@ Default seed on project create:
   "custom_styles": { },
   "project_fonts": [],
   "lore_bfs": { "max_depth": 2, "max_token_budget": 4000 },
-  "scene_breaks_as_scenes": true
+  "scene_breaks_as_scenes": true,
+  "print": {
+    "trim_id": "trade",
+    "custom_width": 6.0,
+    "custom_height": 9.0,
+    "custom_unit": "in",
+    "bleed": false,
+    "interior": "mono"
+  }
 }
 ```
 
@@ -306,6 +314,17 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `major_break_ornament` | Project-relative image for binder major breaks (`assets/images/…`), or `null` for the stock triple-quill SVG (`frontend/public/ornaments/major_scene_break.svg` / compile stock). |
 | `default_chapter_header_image` | Project-relative image used when a chapter’s `header_image` is null (`assets/images/…`), or `null` for none. |
 | `scene_breaks_as_scenes` | `true` after leftover in-scene minor/major pills have been promoted to binder scenes. New projects seed `true`. Missing/false triggers open-time migration. |
+| `print` | Print interior settings. Missing keys fill on open. See below. |
+
+### `print`
+
+| Field | Default | Notes |
+|-------|---------|--------|
+| `trim_id` | `"trade"` | `pocket` 4.25×7, `compact` 5×8, `digest` 5.5×8.5, `trade` 6×9, `b_format` 5.06×7.81, `a5` 5.83×8.27, `royal` 6.14×9.21, or `custom`. |
+| `custom_width` / `custom_height` | `6` / `9` | Author’s unit. Used when `trim_id` is `custom`. Width 4–8.5 in, height 6–11.69 in. |
+| `custom_unit` | `"in"` | `"in"` or `"mm"`. |
+| `bleed` | `false` | When true, later PDF layout adds 0.125″ on top, bottom, and outside only. |
+| `interior` | `"mono"` | `"mono"` → 8-bit grey PNG and Noto Emoji. `"color"` → CMYK JPEG via vendored `CGATS21_CRPC1.icc` (240% TAC), plus a COLRv1 subset of Noto Color Emoji for used clusters. Masters stay untouched. |
 
 ### `export_font_colors`
 

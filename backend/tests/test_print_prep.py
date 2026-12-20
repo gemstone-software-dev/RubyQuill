@@ -1,0 +1,190 @@
+"""Print settings, ICC conversion, and Typst font prep."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from fontTools.ttLib import TTFont
+from PIL import Image
+
+from app.compile.print_fonts import prepare_print_fonts, prepared_font_families
+from app.compile.print_images import (
+    flatten_alpha_on_white,
+    max_cmyk_tac_percent,
+    open_crpc1_profile,
+    prepare_print_image,
+    prepare_stock_ornament,
+)
+from app.compile.print_settings import default_print, trim_size_inches
+from app.config import Settings
+from app.main import app
+
+
+def _patch_settings(settings: Settings, monkeypatch) -> None:
+    def _get() -> Settings:
+        return settings
+
+    for mod_name in list(sys.modules):
+        if not mod_name.startswith("app."):
+            continue
+        mod = sys.modules.get(mod_name)
+        if mod is not None and hasattr(mod, "get_settings"):
+            monkeypatch.setattr(mod, "get_settings", _get)
+    monkeypatch.setattr("app.config.get_settings", _get)
+
+
+def test_crpc1_profile_opens() -> None:
+    profile = open_crpc1_profile()
+    assert profile is not None
+
+
+def test_print_settings_round_trip(settings: Settings, monkeypatch) -> None:
+    _patch_settings(settings, monkeypatch)
+    client = TestClient(app)
+    created = client.post("/api/projects", json={"title": "Print Novel"})
+    assert created.status_code == 200
+    project = created.json()["project"]
+    assert project["print"] == default_print()
+    assert trim_size_inches(project["print"]) == (6.0, 9.0)
+
+    slug = project["slug"]
+    patched = client.patch(
+        f"/api/projects/{slug}/config",
+        json={
+            "print": {
+                "trim_id": "custom",
+                "custom_width": 148,
+                "custom_height": 210,
+                "custom_unit": "mm",
+                "bleed": True,
+                "interior": "color",
+            }
+        },
+    )
+    assert patched.status_code == 200
+    saved = patched.json()["project"]["print"]
+    assert saved["trim_id"] == "custom"
+    assert saved["custom_unit"] == "mm"
+    assert saved["bleed"] is True
+    assert saved["interior"] == "color"
+    width, height = trim_size_inches(saved)
+    assert abs(width - 148 / 25.4) < 0.001
+    assert abs(height - 210 / 25.4) < 0.001
+
+    bad = client.patch(
+        f"/api/projects/{slug}/config",
+        json={
+            "print": {
+                "trim_id": "custom",
+                "custom_width": 1,
+                "custom_height": 1,
+                "custom_unit": "in",
+            }
+        },
+    )
+    assert bad.status_code == 400
+
+
+def test_alpha_flattens_to_white() -> None:
+    image = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
+    image.putpixel((1, 1), (200, 0, 0, 255))
+    flat = flatten_alpha_on_white(image)
+    assert flat.mode == "RGB"
+    assert flat.getpixel((0, 0)) == (255, 255, 255)
+    assert flat.getpixel((1, 1)) == (200, 0, 0)
+
+
+def test_color_print_image_is_cmyk_under_240_tac(tmp_path: Path) -> None:
+    src = tmp_path / "red.png"
+    image = Image.new("RGBA", (8, 8), (0, 0, 0, 0))
+    for x in range(8):
+        for y in range(8):
+            image.putpixel((x, y), (180, 20, 20, 200 if x > 1 else 0))
+    image.save(src)
+    master = src.read_bytes()
+    dest = prepare_print_image(src, tmp_path / "out", interior="color")
+    assert dest.suffix == ".jpg"
+    converted = Image.open(dest)
+    assert converted.mode == "CMYK"
+    assert max_cmyk_tac_percent(converted) <= 240.01
+    assert src.read_bytes() == master
+
+
+def test_mono_print_image_is_grey_png(tmp_path: Path) -> None:
+    src = tmp_path / "swatch.png"
+    Image.new("RGB", (6, 6), (40, 80, 120)).save(src)
+    dest = prepare_print_image(src, tmp_path / "mono", interior="mono")
+    assert dest.suffix == ".png"
+    converted = Image.open(dest)
+    assert converted.mode == "L"
+
+
+def test_stock_ornament_rasterizes(tmp_path: Path) -> None:
+    dest = prepare_stock_ornament(tmp_path, interior="mono")
+    image = Image.open(dest)
+    assert image.mode == "L"
+    assert image.size[0] > 0
+
+
+def test_woff2_slices_merge_to_one_ttf(tmp_path: Path) -> None:
+    files = prepare_print_fonts(
+        project_root=tmp_path,
+        dest_dir=tmp_path / "fonts",
+        custom_styles={
+            "paragraph": {
+                "normal": {"attrs": {"font_family": "Source Serif 4"}}
+            }
+        },
+    )
+    serif = [path for path in files if "Source" in path.parent.name]
+    assert serif
+    regular = next(path for path in serif if path.name.startswith("400-"))
+    cmap = TTFont(str(regular)).getBestCmap() or {}
+    assert ord("A") in cmap
+    assert 0x2014 in cmap
+    families = prepared_font_families([regular])
+    assert "Source Serif 4" in families
+    # Default / mono interiors do not ship the color emoji face.
+    assert not any("Color" in path.as_posix() for path in files)
+
+
+def test_color_interior_subsets_noto_color_emoji(tmp_path: Path) -> None:
+    files = prepare_print_fonts(
+        project_root=tmp_path,
+        dest_dir=tmp_path / "fonts",
+        custom_styles={
+            "paragraph": {
+                "normal": {"attrs": {"font_family": "Source Serif 4"}}
+            }
+        },
+        interior="color",
+        emoji_clusters={"😀"},
+    )
+    color = [path for path in files if path.name == "subset.ttf"]
+    assert color
+    cmap = TTFont(str(color[0])).getBestCmap() or {}
+    assert 0x1F600 in cmap
+    families = prepared_font_families(color)
+    assert "Noto Color Emoji" in families
+    font = TTFont(str(color[0]))
+    try:
+        assert "COLR" in font
+    finally:
+        font.close()
+    assert any("Noto_Emoji" in path.as_posix() or "NotoEmoji" in path.as_posix() for path in files)
+
+
+def test_color_interior_without_emoji_skips_color_face(tmp_path: Path) -> None:
+    files = prepare_print_fonts(
+        project_root=tmp_path,
+        dest_dir=tmp_path / "fonts",
+        custom_styles={
+            "paragraph": {
+                "normal": {"attrs": {"font_family": "Source Serif 4"}}
+            }
+        },
+        interior="color",
+    )
+    assert not any("Color" in path.as_posix() for path in files)

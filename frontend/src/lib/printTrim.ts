@@ -1,0 +1,110 @@
+export type TrimId =
+  | "pocket"
+  | "compact"
+  | "digest"
+  | "trade"
+  | "b_format"
+  | "a5"
+  | "royal"
+  | "custom";
+
+export type PrintInterior = "mono" | "color";
+export type PrintUnit = "in" | "mm";
+
+export type PrintSettings = {
+  trim_id: TrimId;
+  custom_width: number;
+  custom_height: number;
+  custom_unit: PrintUnit;
+  bleed: boolean;
+  interior: PrintInterior;
+};
+
+export const DEFAULT_PRINT: PrintSettings = {
+  trim_id: "trade",
+  custom_width: 6,
+  custom_height: 9,
+  custom_unit: "in",
+  bleed: false,
+  interior: "mono",
+};
+
+export const TRIM_GROUPS: {
+  label: string;
+  options: { id: TrimId; label: string }[];
+}[] = [
+  {
+    label: "US Standard",
+    options: [
+      { id: "pocket", label: '4.25" × 7" — Pocket Paperback' },
+      {
+        id: "compact",
+        label: '5" × 8" — Compact PB / HC (Hardy Boys size)',
+      },
+      {
+        id: "digest",
+        label: '5.5" × 8.5" — Classic Book Club HC / Trade',
+      },
+      { id: "trade", label: '6" × 9" — Modern Trade HC / Large PB' },
+    ],
+  },
+  {
+    label: "UK / International",
+    options: [
+      {
+        id: "b_format",
+        label: '5.06" × 7.81" — B-Format (129 × 198 mm)',
+      },
+      { id: "a5", label: '5.83" × 8.27" — A5 (148 × 210 mm)' },
+      { id: "royal", label: '6.14" × 9.21" — Royal (156 × 234 mm)' },
+    ],
+  },
+  {
+    label: "Custom",
+    options: [
+      { id: "custom", label: "Custom (width × height in in or mm)" },
+    ],
+  },
+];
+
+export const TRIM_HELP: Record<TrimId, string> = {
+  pocket:
+    "IngramSpark paperback. KDP standard sizes start at 5×8; 4.25×7 can still go up as a custom KDP paperback. No hardcover.",
+  compact: "IngramSpark paperback and hardcover. KDP paperback.",
+  digest:
+    "Paperback and hardcover on both KDP and IngramSpark.",
+  trade:
+    "Paperback and hardcover on both KDP and IngramSpark. Default trim.",
+  b_format:
+    "KDP and IngramSpark paperback. Neither platform offers hardcover at this size.",
+  a5: "IngramSpark paperback and case-laminate hardcover. US KDP can take it as a custom paperback.",
+  royal:
+    "Paperback and hardcover on both platforms. KDP treats this as a large trim, so print cost is higher.",
+  custom:
+    "Width 4–8.5 in (102–216 mm), height 6–11.69 in (152–297 mm). Confirm the size with both printers before upload.",
+};
+
+const TRIM_IDS = new Set<string>(
+  TRIM_GROUPS.flatMap((group) => group.options.map((option) => option.id))
+);
+
+export function printFromConfig(raw: unknown): PrintSettings {
+  const data =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const trim = String(data.trim_id || DEFAULT_PRINT.trim_id);
+  const unit = data.custom_unit === "mm" ? "mm" : "in";
+  const interior = data.interior === "color" ? "color" : "mono";
+  const width = Number(data.custom_width);
+  const height = Number(data.custom_height);
+  return {
+    trim_id: TRIM_IDS.has(trim) ? (trim as TrimId) : "trade",
+    custom_width: Number.isFinite(width) && width > 0 ? width : DEFAULT_PRINT.custom_width,
+    custom_height:
+      Number.isFinite(height) && height > 0
+        ? height
+        : DEFAULT_PRINT.custom_height,
+    custom_unit: unit,
+    bleed: Boolean(data.bleed),
+    interior,
+  };
+}

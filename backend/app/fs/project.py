@@ -34,6 +34,7 @@ from app.fs.fonts import (
 )
 from app.fs.styles import default_custom_styles, migrate_custom_styles
 from app.fs.preferences import normalize_preferences
+from app.compile.print_settings import default_print, normalize_print
 from app.uuid7 import uuid7_str
 
 
@@ -67,6 +68,7 @@ DEFAULT_PROJECT = {
     "typography": normalize_preferences({})["typography"],
     "lore_bfs": {"max_depth": 2, "max_token_budget": 4000},
     "scene_breaks_as_scenes": True,
+    "print": default_print(),
 }
 
 
@@ -425,6 +427,10 @@ class ProjectService:
         if marker not in ("ordinal", "symbol", "id"):
             data["footnote_marker_style"] = "ordinal"
             dirty = True
+        normalized_print = normalize_print(data.get("print"))
+        if data.get("print") != normalized_print:
+            data["print"] = normalized_print
+            dirty = True
         if not isinstance(data.get("export_font_colors"), bool):
             data["export_font_colors"] = False
             dirty = True
@@ -561,10 +567,13 @@ class ProjectService:
             "title",
             "typography",
             "shared",
+            "print",
         }
         for key, value in patch.items():
             if key in allowed:
                 data[key] = value
+        if "print" in patch:
+            data["print"] = normalize_print(patch.get("print"), strict=True)
         if "shared" in patch:
             if data.get("shared") and not has_custom_path(slug, self.settings):
                 raise ValueError(

@@ -1,0 +1,22 @@
+CGATS21_CRPC1.icc
+================
+
+Print CMYK separator used by RubyQuill PDF image conversion.
+
+Source: ICC Profile Registry
+https://registry.color.org/profile-registry/CGATS21_CRPC1
+File: https://www.color.org/registry/CGATS21_CRPC1.xalter
+
+Provider: IDEAlliance
+Copyright: X-Rite, Inc.
+
+The license is stored in the profile’s ICC `cprt` tag. The file is shipped
+unaltered.
+
+Copyright X-Rite, Inc. This profile is made available by IDEAlliance, with
+permission of X-Rite, Inc., and may be used, embedded, exchanged, included in
+commercial software and shared without restriction. It may not be altered
+without written permission of IDEAlliance except for single site use.
+
+Printing condition: ISO DIS 15339-2:2013, CGATS.21-2 CRPC1
+Separation: TAC 240%, Medium+ GCR, max black 100%

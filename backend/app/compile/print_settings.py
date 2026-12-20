@@ -1,0 +1,198 @@
+"""Print trim catalog and project ``print`` settings."""
+
+from __future__ import annotations
+
+from typing import Any
+
+TRIM_IDS = (
+    "pocket",
+    "compact",
+    "digest",
+    "trade",
+    "b_format",
+    "a5",
+    "royal",
+    "custom",
+)
+INTERIOR_MODES = frozenset({"mono", "color"})
+CUSTOM_UNITS = frozenset({"in", "mm"})
+
+# Paperback dual-upload window used to validate custom sizes.
+CUSTOM_MIN_WIDTH_IN = 4.0
+CUSTOM_MAX_WIDTH_IN = 8.5
+CUSTOM_MIN_HEIGHT_IN = 6.0
+CUSTOM_MAX_HEIGHT_IN = 11.69
+
+MM_PER_IN = 25.4
+
+# Named sizes: inches are the compile source of truth. UK ids also keep mm.
+TRIM_PRESETS: dict[str, dict[str, Any]] = {
+    "pocket": {
+        "label": '4.25" × 7" — Pocket Paperback',
+        "group": "US Standard",
+        "width_in": 4.25,
+        "height_in": 7.0,
+        "width_mm": 108.0,
+        "height_mm": 178.0,
+    },
+    "compact": {
+        "label": '5" × 8" — Compact PB / HC (Hardy Boys size)',
+        "group": "US Standard",
+        "width_in": 5.0,
+        "height_in": 8.0,
+        "width_mm": 127.0,
+        "height_mm": 203.0,
+    },
+    "digest": {
+        "label": '5.5" × 8.5" — Classic Book Club HC / Trade',
+        "group": "US Standard",
+        "width_in": 5.5,
+        "height_in": 8.5,
+        "width_mm": 140.0,
+        "height_mm": 216.0,
+    },
+    "trade": {
+        "label": '6" × 9" — Modern Trade HC / Large PB',
+        "group": "US Standard",
+        "width_in": 6.0,
+        "height_in": 9.0,
+        "width_mm": 152.0,
+        "height_mm": 229.0,
+    },
+    "b_format": {
+        "label": '5.06" × 7.81" — B-Format (129 × 198 mm)',
+        "group": "UK / International",
+        "width_in": 5.06,
+        "height_in": 7.81,
+        "width_mm": 129.0,
+        "height_mm": 198.0,
+    },
+    "a5": {
+        "label": '5.83" × 8.27" — A5 (148 × 210 mm)',
+        "group": "UK / International",
+        "width_in": 5.83,
+        "height_in": 8.27,
+        "width_mm": 148.0,
+        "height_mm": 210.0,
+    },
+    "royal": {
+        "label": '6.14" × 9.21" — Royal (156 × 234 mm)',
+        "group": "UK / International",
+        "width_in": 6.14,
+        "height_in": 9.21,
+        "width_mm": 156.0,
+        "height_mm": 234.0,
+    },
+}
+
+DEFAULT_PRINT: dict[str, Any] = {
+    "trim_id": "trade",
+    "custom_width": 6.0,
+    "custom_height": 9.0,
+    "custom_unit": "in",
+    "bleed": False,
+    "interior": "mono",
+}
+
+
+def default_print() -> dict[str, Any]:
+    return dict(DEFAULT_PRINT)
+
+
+def _as_float(value: Any, fallback: float) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return fallback
+    if number != number:  # NaN
+        return fallback
+    return number
+
+
+def custom_size_inches(width: float, height: float, unit: str) -> tuple[float, float]:
+    if unit == "mm":
+        return width / MM_PER_IN, height / MM_PER_IN
+    return width, height
+
+
+def validate_custom_size(width: float, height: float, unit: str) -> None:
+    if unit not in CUSTOM_UNITS:
+        raise ValueError("print.custom_unit must be 'in' or 'mm'")
+    if width <= 0 or height <= 0:
+        raise ValueError("print custom size must be positive")
+    width_in, height_in = custom_size_inches(width, height, unit)
+    if not (CUSTOM_MIN_WIDTH_IN <= width_in <= CUSTOM_MAX_WIDTH_IN):
+        raise ValueError(
+            "print custom width must be between 4 and 8.5 inches "
+            "(102–216 mm)"
+        )
+    if not (CUSTOM_MIN_HEIGHT_IN <= height_in <= CUSTOM_MAX_HEIGHT_IN):
+        raise ValueError(
+            "print custom height must be between 6 and 11.69 inches "
+            "(152–297 mm)"
+        )
+
+
+def normalize_print(raw: Any, *, strict: bool = False) -> dict[str, Any]:
+    """Return a complete print settings dict.
+
+    ``strict=True`` raises ``ValueError`` on bad PATCH input. Open/migrate
+    uses ``strict=False`` and falls back to defaults.
+    """
+    data = raw if isinstance(raw, dict) else {}
+    out = default_print()
+
+    trim_id = str(data.get("trim_id") or out["trim_id"]).strip()
+    if trim_id not in TRIM_IDS:
+        if strict:
+            raise ValueError(f"Unknown print.trim_id: {trim_id}")
+        trim_id = out["trim_id"]
+    out["trim_id"] = trim_id
+
+    unit = str(data.get("custom_unit") or out["custom_unit"]).strip().lower()
+    if unit not in CUSTOM_UNITS:
+        if strict:
+            raise ValueError("print.custom_unit must be 'in' or 'mm'")
+        unit = out["custom_unit"]
+    out["custom_unit"] = unit
+
+    out["custom_width"] = _as_float(data.get("custom_width"), out["custom_width"])
+    out["custom_height"] = _as_float(
+        data.get("custom_height"), out["custom_height"]
+    )
+    if trim_id == "custom" or strict:
+        try:
+            validate_custom_size(
+                out["custom_width"], out["custom_height"], out["custom_unit"]
+            )
+        except ValueError:
+            if strict and trim_id == "custom":
+                raise
+            if trim_id == "custom":
+                out["custom_width"] = DEFAULT_PRINT["custom_width"]
+                out["custom_height"] = DEFAULT_PRINT["custom_height"]
+                out["custom_unit"] = DEFAULT_PRINT["custom_unit"]
+
+    interior = str(data.get("interior") or out["interior"]).strip().lower()
+    if interior not in INTERIOR_MODES:
+        if strict:
+            raise ValueError("print.interior must be 'mono' or 'color'")
+        interior = out["interior"]
+    out["interior"] = interior
+
+    if "bleed" in data:
+        out["bleed"] = bool(data.get("bleed"))
+    return out
+
+
+def trim_size_inches(print_settings: dict[str, Any] | None) -> tuple[float, float]:
+    settings = normalize_print(print_settings)
+    trim_id = settings["trim_id"]
+    if trim_id == "custom":
+        return custom_size_inches(
+            float(settings["custom_width"]),
+            float(settings["custom_height"]),
+            str(settings["custom_unit"]),
+        )
+    preset = TRIM_PRESETS[trim_id]
+    return float(preset["width_in"]), float(preset["height_in"])
