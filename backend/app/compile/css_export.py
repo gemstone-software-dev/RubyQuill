@@ -207,6 +207,11 @@ def build_book_style_rules(
         for name, hex_color in PRINT_NAMED_FONT_COLORS.items():
             rules.append(f".theme_{name} {{ color: {hex_color}; }}")
 
+    # List-item paragraphs should not inherit manuscript first-line indent.
+    rules.append(
+        "li > p[data-rq-style], li > p:not([data-rq-style]) { text-indent: 0; }"
+    )
+
     return "\n".join(r for r in rules if r)
 
 

@@ -482,6 +482,47 @@ body {
   float: right;
 }
 
+/* Tailwind preflight zeros list markers and padding; restore manuscript lists. */
+.prose-editor ul,
+.prose-editor ol {
+  margin: 0 0 0.85em;
+  padding-left: 1.5em;
+}
+
+.prose-editor ul {
+  list-style-type: disc;
+}
+
+.prose-editor ol {
+  list-style-type: decimal;
+}
+
+.prose-editor ul ul {
+  list-style-type: circle;
+}
+
+.prose-editor ul ul ul {
+  list-style-type: square;
+}
+
+.prose-editor ol ol {
+  list-style-type: lower-alpha;
+}
+
+.prose-editor ol ol ol {
+  list-style-type: lower-roman;
+}
+
+.prose-editor li > p {
+  margin: 0;
+}
+
+/* Manuscript Normal uses first-line indent; list items should stay flush. */
+.prose-editor li > p[data-rq-style],
+.prose-editor li > p:not([data-rq-style]) {
+  text-indent: 0;
+}
+
 .prose-editor ul[data-rq-list-style="dash"] {
   list-style-type: none;
 }
@@ -489,6 +530,11 @@ body {
 .prose-editor ul[data-rq-list-style="dash"] > li::before {
   content: "– ";
   margin-left: -1.2em;
+}
+
+.prose-editor ul[data-rq-list-style="none"],
+.prose-editor ol[data-rq-list-style="none"] {
+  list-style-type: none;
 }
 
 /* Binder icon tints: lighter on dark chrome */

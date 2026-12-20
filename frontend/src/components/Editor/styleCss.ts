@@ -174,6 +174,11 @@ export function buildStylesheet(
       emoji
     );
   }
+  // List-item paragraphs inherit Normal first-line indent unless overridden
+  // with equal-or-higher specificity than the generated style selectors.
+  rules.push(
+    ".prose-editor li > p[data-rq-style], .prose-editor li > p:not([data-rq-style]) { text-indent: 0; }"
+  );
   return rules.filter(Boolean).join("\n");
 }
 
