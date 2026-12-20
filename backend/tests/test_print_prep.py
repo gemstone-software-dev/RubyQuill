@@ -9,7 +9,12 @@ from fastapi.testclient import TestClient
 from fontTools.ttLib import TTFont
 from PIL import Image
 
-from app.compile.print_fonts import prepare_print_fonts, prepared_font_families
+from app.compile.print_fonts import (
+    families_with_smcp,
+    prepare_print_fonts,
+    prepared_font_families,
+)
+from app.compile.typst_html import apply_text_style
 from app.compile.print_images import (
     flatten_alpha_on_white,
     max_cmyk_tac_percent,
@@ -153,6 +158,36 @@ def test_woff2_slices_merge_to_one_ttf(tmp_path: Path) -> None:
     assert font_has_layout_feature(semibold, "smcp")
     # Default / mono interiors do not ship the color emoji face.
     assert not any("Color" in path.as_posix() for path in files)
+
+
+def test_small_caps_synthesis_when_font_lacks_smcp(tmp_path: Path) -> None:
+    files = prepare_print_fonts(
+        project_root=tmp_path,
+        dest_dir=tmp_path / "fonts",
+        custom_styles={
+            "paragraph": {
+                "chapter_title": {"attrs": {"font_family": "Crimson Pro"}},
+                "heading_2": {"attrs": {"font_family": "Source Serif 4"}},
+            }
+        },
+    )
+    smcp = families_with_smcp(files)
+    assert "Source Serif 4" in smcp
+    assert "Crimson Pro" not in smcp
+    crimson = apply_text_style(
+        "Title",
+        {"font_family": "Crimson Pro", "small_caps": True, "font_weight": 600},
+        interior="mono",
+        smcp_families=smcp,
+    )
+    serif = apply_text_style(
+        "Title",
+        {"font_family": "Source Serif 4", "small_caps": True, "font_weight": 600},
+        interior="mono",
+        smcp_families=smcp,
+    )
+    assert "#rq-synth-smallcaps[" in crimson
+    assert "#smallcaps[" in serif
 
 
 def test_color_interior_subsets_noto_color_emoji(tmp_path: Path) -> None:

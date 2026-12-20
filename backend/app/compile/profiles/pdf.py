@@ -20,7 +20,7 @@ from app.compile.ir import (
     build_compile_ir,
 )
 from app.compile.placeholders import expand_placeholders, normalize_var_spans_to_tokens
-from app.compile.print_fonts import prepare_print_fonts
+from app.compile.print_fonts import families_with_smcp, prepare_print_fonts
 from app.compile.print_images import prepare_print_image, prepare_stock_ornament
 from app.compile.print_links import rewrite_print_links
 from app.compile.print_settings import (
@@ -165,6 +165,10 @@ def _typst_preamble(
             f"#set text(font: ({font_list}), size: 12pt, fill: {fill})",
             "#set par(justify: true, leading: 0.75em, first-line-indent: 1.5em)",
             "#show heading: set par(first-line-indent: 0em)",
+            "#let rq-synth-smallcaps(body) = {",
+            '  show regex("\\p{Ll}+"): it => text(size: 0.75em)[#upper(it)]',
+            "  body",
+            "}",
             f'#set footnote(numbering: "{numbering}")',
             "#show footnote.entry: set text(size: 9pt)",
             "#show footnote.entry: set par(first-line-indent: 0em, justify: false)",
@@ -225,10 +229,12 @@ def _styled_heading(
     *,
     interior: str,
     level: int = 1,
+    smcp_families: set[str] | None = None,
+    default_font_family: str | None = None,
 ) -> str:
     heading = (
         f"#heading(level: {level})"
-        f"[{apply_text_style(text, attrs, interior=interior)}]"
+        f"[{apply_text_style(text, attrs, interior=interior, smcp_families=smcp_families, default_font_family=default_font_family)}]"
     )
     chunks: list[str] = []
     before = attrs.get("space_before_em")
@@ -241,8 +247,21 @@ def _styled_heading(
     return "\n".join(chunks)
 
 
-def _styled_para(text: str, attrs: dict[str, Any], *, interior: str) -> str:
-    body = apply_text_style(text, attrs, interior=interior)
+def _styled_para(
+    text: str,
+    attrs: dict[str, Any],
+    *,
+    interior: str,
+    smcp_families: set[str] | None = None,
+    default_font_family: str | None = None,
+) -> str:
+    body = apply_text_style(
+        text,
+        attrs,
+        interior=interior,
+        smcp_families=smcp_families,
+        default_font_family=default_font_family,
+    )
     par_args = _par_args(attrs)
     if par_args:
         body = f"#par({', '.join(par_args)})[{body}]"
@@ -280,6 +299,8 @@ def _toc_typst(
     *,
     custom_styles: dict[str, Any] | None,
     interior: str,
+    smcp_families: set[str] | None = None,
+    default_font_family: str | None = None,
 ) -> str:
     if not ir.toc_entries:
         return ""
@@ -288,6 +309,8 @@ def _toc_typst(
             "Contents",
             _style_attrs(custom_styles, "heading_1"),
             interior=interior,
+            smcp_families=smcp_families,
+            default_font_family=default_font_family,
         ),
         "",
     ]
@@ -329,6 +352,8 @@ def _page_heading(
     *,
     custom_styles: dict[str, Any] | None,
     interior: str,
+    smcp_families: set[str] | None = None,
+    default_font_family: str | None = None,
 ) -> str:
     parts = [f"#[] <{_chapter_label(page)}>"]
     if page.header_image_zip:
@@ -344,6 +369,8 @@ def _page_heading(
             title,
             _style_attrs(custom_styles, title_style),
             interior=interior,
+            smcp_families=smcp_families,
+            default_font_family=default_font_family,
         )
     )
     if page.subtitle:
@@ -352,6 +379,8 @@ def _page_heading(
                 _plain(page.subtitle),
                 _style_attrs(custom_styles, "chapter_subtitle"),
                 interior=interior,
+                smcp_families=smcp_families,
+                default_font_family=default_font_family,
             )
         )
     if page.epigraph_quote:
@@ -360,6 +389,8 @@ def _page_heading(
                 _plain(page.epigraph_quote),
                 _style_attrs(custom_styles, "epigraph"),
                 interior=interior,
+                smcp_families=smcp_families,
+                default_font_family=default_font_family,
             )
         )
         if page.epigraph_attribution:
@@ -368,6 +399,8 @@ def _page_heading(
                     _plain(page.epigraph_attribution),
                     _style_attrs(custom_styles, "epigraph_author"),
                     interior=interior,
+                    smcp_families=smcp_families,
+                    default_font_family=default_font_family,
                 )
             )
     return "\n".join(parts) + "\n"
@@ -381,6 +414,8 @@ def _convert_body(
     image_hrefs: dict[str, str],
     ornament_href: str,
     footnote_placement: str = "bottom-of-page",
+    smcp_families: set[str] | None = None,
+    default_font_family: str | None = None,
 ) -> str:
     rewritten = _rewrite_prepared_images(html_text, image_hrefs)
     rewritten = rewrite_print_links(rewritten)
@@ -392,6 +427,8 @@ def _convert_body(
         ornament_href=ornament_href,
         include_font_colors=(interior == "color"),
         footnote_placement=footnote_placement,
+        smcp_families=smcp_families,
+        default_font_family=default_font_family,
     )
 
 
@@ -408,6 +445,7 @@ def _build_typst_source(
     settings: Settings,
     footnote_placement: str = "bottom-of-page",
     footnote_marker_style: str = "ordinal",
+    smcp_families: set[str] | None = None,
 ) -> str:
     body_font = "Source Serif 4"
     normal = ((custom_styles or {}).get("paragraph") or {}).get("normal") or {}
@@ -442,11 +480,21 @@ def _build_typst_source(
                 image_hrefs=image_hrefs,
                 ornament_href=ornament_href,
                 footnote_placement=footnote_placement,
+                smcp_families=smcp_families,
+                default_font_family=body_font,
             )
         )
         chunks.append("#pagebreak()")
 
-    chunks.append(_toc_typst(ir, custom_styles=custom_styles, interior=interior))
+    chunks.append(
+        _toc_typst(
+            ir,
+            custom_styles=custom_styles,
+            interior=interior,
+            smcp_families=smcp_families,
+            default_font_family=body_font,
+        )
+    )
 
     for page in ir.pages:
         if page.kind in {"chapter", "section", "back"}:
@@ -457,6 +505,8 @@ def _build_typst_source(
                 image_hrefs,
                 custom_styles=custom_styles,
                 interior=interior,
+                smcp_families=smcp_families,
+                default_font_family=body_font,
             )
         )
         body = rewrite_xrefs(page.body_html, ir, mode="print", settings=settings)
@@ -468,6 +518,8 @@ def _build_typst_source(
                 image_hrefs=image_hrefs,
                 ornament_href=ornament_href,
                 footnote_placement=footnote_placement,
+                smcp_families=smcp_families,
+                default_font_family=body_font,
             )
         )
     return "\n".join(chunks) + "\n"
@@ -585,6 +637,7 @@ def render_print_pdf(
         emoji_clusters=emoji_clusters,
     )
     _flatten_fonts(font_files, fonts_dir)
+    smcp_families = families_with_smcp(font_files)
 
     report(55, "Writing Typst source")
     geometry = page_geometry(print_cfg, page_count=0)
@@ -600,6 +653,7 @@ def render_print_pdf(
         settings=settings,
         footnote_placement=footnote_placement,
         footnote_marker_style=footnote_marker_style,
+        smcp_families=smcp_families,
     )
     (work / "book.typ").write_text(source, encoding="utf-8")
 
@@ -622,6 +676,7 @@ def render_print_pdf(
             settings=settings,
             footnote_placement=footnote_placement,
             footnote_marker_style=footnote_marker_style,
+            smcp_families=smcp_families,
         )
         (work / "book.typ").write_text(source, encoding="utf-8")
         pdf_path = _compile_typst(work)

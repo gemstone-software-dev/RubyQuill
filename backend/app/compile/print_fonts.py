@@ -323,3 +323,12 @@ def prepare_print_fonts(
 
 def prepared_font_families(font_files: Iterable[Path]) -> set[str]:
     return {_ttf_family_name(path) for path in font_files if path.is_file()}
+
+
+def families_with_smcp(font_files: Iterable[Path]) -> set[str]:
+    """Family names whose prepared print faces include OpenType small caps."""
+    found: set[str] = set()
+    for path in font_files:
+        if path.is_file() and font_has_layout_feature(path, "smcp"):
+            found.add(_ttf_family_name(path))
+    return found

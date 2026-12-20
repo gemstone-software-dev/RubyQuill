@@ -151,10 +151,24 @@ def _align_wrap(body: str, align: Any) -> str:
     return body
 
 
-def apply_text_style(body: str, attrs: dict[str, Any], *, interior: str) -> str:
+def apply_text_style(
+    body: str,
+    attrs: dict[str, Any],
+    *,
+    interior: str,
+    smcp_families: set[str] | None = None,
+    default_font_family: str | None = None,
+) -> str:
     styled = body
     if attrs.get("small_caps") is True:
-        styled = f"#smallcaps[{styled}]"
+        family = attrs.get("font_family") or default_font_family
+        family_name = family.strip() if isinstance(family, str) else ""
+        # Typst `#smallcaps` only enables OpenType smcp/c2sc. Faces such as
+        # Crimson Pro have no small-cap glyphs, so synthesize them instead.
+        if smcp_families is not None and family_name not in smcp_families:
+            styled = f"#rq-synth-smallcaps[{styled}]"
+        else:
+            styled = f"#smallcaps[{styled}]"
     if attrs.get("underline") is True:
         styled = f"#underline[{styled}]"
     text_args = _text_args(attrs, interior=interior)
@@ -180,6 +194,8 @@ class TypstHtmlConverter:
         ornament_href: str = "images/rq-major-break.png",
         include_font_colors: bool = True,
         footnote_placement: str = "bottom-of-page",
+        smcp_families: set[str] | None = None,
+        default_font_family: str | None = None,
     ) -> None:
         self.custom_styles = custom_styles or {}
         self.interior = interior
@@ -187,6 +203,8 @@ class TypstHtmlConverter:
         self.ornament_href = ornament_href
         self.include_font_colors = include_font_colors
         self.footnote_placement = resolve_print_footnote_placement(footnote_placement)
+        self.smcp_families = smcp_families
+        self.default_font_family = default_font_family
         self.footnotes: dict[str, str] = {}
         self.footnote_order: list[str] = []
         self.footnote_labels: dict[str, str] = {}
@@ -347,7 +365,10 @@ class TypstHtmlConverter:
         inner = self._emit_children(node).strip()
         if node.tag in {"h1", "h2", "h3"}:
             level = int(node.tag[1])
-            heading = f"#heading(level: {level})[{apply_text_style(inner, attrs, interior=self.interior)}]"
+            heading = (
+                f"#heading(level: {level})"
+                f"[{apply_text_style(inner, attrs, interior=self.interior, smcp_families=self.smcp_families, default_font_family=self.default_font_family)}]"
+            )
             chunks = ["\n"]
             before = attrs.get("space_before_em")
             after = attrs.get("space_after_em")
@@ -359,7 +380,13 @@ class TypstHtmlConverter:
                 chunks.append(f"#v({after}em)\n")
             return "".join(chunks)
         par_args = _par_args(attrs)
-        body = apply_text_style(inner, attrs, interior=self.interior)
+        body = apply_text_style(
+            inner,
+            attrs,
+            interior=self.interior,
+            smcp_families=self.smcp_families,
+            default_font_family=self.default_font_family,
+        )
         if par_args:
             body = f"#par({', '.join(par_args)})[{body}]"
         left = attrs.get("indent_em")
@@ -389,6 +416,8 @@ class TypstHtmlConverter:
                 inner,
                 _char_attrs(self.custom_styles, char_id),
                 interior=self.interior,
+                smcp_families=self.smcp_families,
+                default_font_family=self.default_font_family,
             )
         classes = (node.attrs.get("class") or "").split()
         if self.include_font_colors and self.interior != "mono":
@@ -519,6 +548,8 @@ def html_to_typst(
     ornament_href: str = "images/rq-major-break.png",
     include_font_colors: bool = True,
     footnote_placement: str = "bottom-of-page",
+    smcp_families: set[str] | None = None,
+    default_font_family: str | None = None,
 ) -> str:
     converter = TypstHtmlConverter(
         custom_styles=custom_styles,
@@ -527,5 +558,7 @@ def html_to_typst(
         ornament_href=ornament_href,
         include_font_colors=include_font_colors,
         footnote_placement=footnote_placement,
+        smcp_families=smcp_families,
+        default_font_family=default_font_family,
     )
     return converter.convert(html_text)
