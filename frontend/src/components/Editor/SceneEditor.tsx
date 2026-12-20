@@ -444,7 +444,11 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
     const incoming = migrateLegacyFootnotesHtml(html || "<p></p>");
     if (incoming === lastHtml.current && !hasRecovery) return;
     applyingExternal.current = true;
-    editor.commands.setContent(incoming, { emitUpdate: false });
+    editor
+      .chain()
+      .setMeta("addToHistory", false)
+      .setContent(incoming, { emitUpdate: false })
+      .run();
     if (hasRecovery) {
       const steps = pendingRecovery.current;
       pendingRecovery.current = [];
