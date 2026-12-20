@@ -58,7 +58,11 @@ Configure book export metadata used by HTML and EPUB compile:
   default.
 
 Print PDF download is not available yet. Trim, bleed, and interior color
-are saved for that compile. HTML and EPUB keep the original color images.
+are saved for that compile. When the print PDF is built, real external
+links (web, mail, phone, SMS) will print the destination in angle
+brackets after the link text, unless the text already is that
+destination. Footnotes and cross-references stay as labels. HTML and
+EPUB keep the original color images and clickable links.
 
 These values feed the packages described in :ref:`help_compile`. Compile
 options can override the metadata fields for a single job without saving

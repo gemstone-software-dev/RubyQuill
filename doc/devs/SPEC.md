@@ -326,6 +326,8 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `bleed` | `false` | When true, later PDF layout adds 0.125″ on top, bottom, and outside only. |
 | `interior` | `"mono"` | `"mono"` → 8-bit grey PNG and Noto Emoji. `"color"` → CMYK JPEG via vendored `CGATS21_CRPC1.icc` (240% TAC), plus a COLRv1 subset of Noto Color Emoji for used clusters. Masters stay untouched. |
 
+Print PDF spelling of hyperlinks (layout still pending): after xref rewrite, `rewrite_print_links` appends the destination in angle brackets after a real external link (`http`, `https`, `mailto`, `tel`, `sms`) unless the visible text already is that destination. `mailto:` prints the address; `tel:` / `sms:` print the number (visual separators kept; `ext` and a `+` `phone-context` included). Footnotes, cross-references, and internal hrefs stay unchanged. HTML and EPUB keep clickable links and do not append destinations. The rewrite runs on print-path copies only and does not mutate shared IR.
+
 ### `export_font_colors`
 
 Default `false`. Controls whether **docx / epub** include font colors at compile. **HTML always includes** color-only CSS for used `theme_*` / `custom_color_*` classes and for `attrs.color` on named styles.

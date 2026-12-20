@@ -4,8 +4,10 @@ Compile and export
 ==================
 
 Compile builds a downloadable **HTML site zip** and/or **EPUB 3** book from
-the current manuscript using the **book** profile. DOCX is planned but not
-enabled yet.
+the current manuscript using the **book** profile. DOCX and print PDF are
+planned but not enabled yet. HTML and EPUB keep clickable links. The later
+print PDF will spell out external web, mail, phone, and SMS destinations
+after the link text so a paper reader can still see them.
 
 Open Compile
 ------------
