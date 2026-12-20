@@ -4,6 +4,40 @@ import {
   ReactNodeViewRenderer,
   type NodeViewProps,
 } from "@tiptap/react";
+import { encodeSlug } from "@/api/client";
+
+export type FigureOptions = {
+  projectSlug: string;
+};
+
+/** Map stored manuscript image paths to a browser-loadable editor URL. */
+export function resolveEditorFigureSrc(src: string, projectSlug: string): string {
+  const raw = (src || "").trim();
+  if (!raw) return raw;
+  if (
+    raw.startsWith("/api/") ||
+    raw.startsWith("http://") ||
+    raw.startsWith("https://") ||
+    raw.startsWith("blob:") ||
+    raw.startsWith("data:")
+  ) {
+    return raw;
+  }
+  let name = "";
+  if (raw.startsWith("assets/images/")) {
+    name = raw.slice("assets/images/".length);
+  } else if (raw.includes("/assets/images/")) {
+    name = raw.slice(raw.lastIndexOf("/") + 1);
+  }
+  name = name.split("?")[0].split("#")[0];
+  if (!name || !projectSlug) return raw;
+  try {
+    name = decodeURIComponent(name);
+  } catch {
+    /* keep raw name */
+  }
+  return `/api/projects/${encodeSlug(projectSlug)}/assets/images/${encodeURIComponent(name)}`;
+}
 
 export type FigureAttrs = {
   src: string;
@@ -22,15 +56,18 @@ declare module "@tiptap/core" {
   }
 }
 
-function FigureView({ node, updateAttributes, selected }: NodeViewProps) {
+function FigureView({ node, updateAttributes, selected, extension }: NodeViewProps) {
   const { src, alt, caption, align, width } = node.attrs as FigureAttrs;
+  const projectSlug =
+    (extension.options as FigureOptions | undefined)?.projectSlug || "";
+  const displaySrc = resolveEditorFigureSrc(src, projectSlug);
   return (
     <NodeViewWrapper
       as="span"
       className={`rq-figure rq-figure-${align}${selected ? " is-selected" : ""}`}
       style={{ width: width || undefined }}
     >
-      <img src={src} alt={alt || ""} draggable={false} />
+      <img src={displaySrc} alt={alt || ""} draggable={false} />
       <input
         className="rq-figure-caption"
         value={caption || ""}
@@ -41,12 +78,18 @@ function FigureView({ node, updateAttributes, selected }: NodeViewProps) {
   );
 }
 
-export const Figure = Node.create({
+export const Figure = Node.create<FigureOptions>({
   name: "figure",
   group: "inline",
   inline: true,
   atom: true,
   draggable: true,
+
+  addOptions() {
+    return {
+      projectSlug: "",
+    };
+  },
 
   addAttributes() {
     return {

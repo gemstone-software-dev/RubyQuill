@@ -276,7 +276,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
       CharacterStyle,
       FontColor,
       ListStyle,
-      Figure,
+      Figure.configure({ projectSlug: projectSlug || "" }),
       TemplateVar,
       CrossRef,
       RqAnchor,
