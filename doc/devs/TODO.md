@@ -80,3 +80,4 @@ Default for typical novels (&lt;500 pp): `inside: 0.625in`, `outside/y: 0.5in`. 
 ## v1.5 / v2.0
 - [ ] OIDC Authentication (Google, Microsoft, Discord, generic OIDC discovery URL) + Reverse Proxy header mode.
 - [ ] AI Assistant Integration (OpenAI / Gemini / Claude / local Ollama) with BFS Lorebook context & Markdown paste sanitizer.
+- [ ] **International Support:** UI localization; manuscript language for spellcheck dictionaries, word/character metrics, lore matching, revision compare, typography defaults, chapter labels, and HTML/EPUB `lang` / `dc:language`; CJK-capable fonts with unicode-range download and embed; RTL layout. Until then, non-English manuscripts are not recommended.

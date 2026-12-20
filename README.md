@@ -3,6 +3,14 @@
 Local filesystem-first story IDE for drafting, worldbuilding, and manuscript
 export (HTML site zip and EPUB 3).
 
+## Language support
+
+RubyQuill’s interface and manuscript tools are English-only. A manuscript can
+be written in another language and saved as Unicode text, but many features
+will not work properly — including spellcheck, word counts, lore matching,
+revision compare, chapter labels, EPUB language metadata, and CJK font
+embedding. Non-English manuscripts are not recommended at this time.
+
 ## Stack
 
 - **Backend:** Python **3.12+** / FastAPI / WebSockets  
