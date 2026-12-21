@@ -25,6 +25,7 @@ export type PrintSettings = {
   running_headers: boolean;
   chapter_recto: boolean;
   even_page_count: boolean;
+  scale_type_for_trim: boolean;
 };
 
 export const DEFAULT_PRINT: PrintSettings = {
@@ -39,6 +40,7 @@ export const DEFAULT_PRINT: PrintSettings = {
   running_headers: true,
   chapter_recto: true,
   even_page_count: true,
+  scale_type_for_trim: true,
 };
 
 export const TRIM_GROUPS: {
@@ -100,6 +102,67 @@ const TRIM_IDS = new Set<string>(
   TRIM_GROUPS.flatMap((group) => group.options.map((option) => option.id))
 );
 
+const TRIM_WIDTH_IN: Record<Exclude<TrimId, "custom">, number> = {
+  pocket: 4.25,
+  compact: 5,
+  digest: 5.5,
+  trade: 6,
+  b_format: 5.06,
+  a5: 5.83,
+  royal: 6.14,
+};
+
+const TRIM_TYPE_SCALE: Record<
+  Exclude<TrimId, "custom">,
+  { factor: number; lineHeight: number; label: string }
+> = {
+  pocket: { factor: 0.8, lineHeight: 1.3, label: "Pocket" },
+  compact: { factor: 0.85, lineHeight: 1.35, label: "Compact" },
+  digest: { factor: 0.88, lineHeight: 1.38, label: "Digest" },
+  trade: { factor: 0.9, lineHeight: 1.4, label: "Trade" },
+  b_format: { factor: 0.85, lineHeight: 1.35, label: "B-format" },
+  a5: { factor: 0.88, lineHeight: 1.38, label: "A5" },
+  royal: { factor: 0.9, lineHeight: 1.4, label: "Royal" },
+};
+
+function nearestTrimId(widthIn: number): Exclude<TrimId, "custom"> {
+  let best: Exclude<TrimId, "custom"> = "trade";
+  let bestDelta = Number.POSITIVE_INFINITY;
+  (Object.keys(TRIM_WIDTH_IN) as Exclude<TrimId, "custom">[]).forEach((id) => {
+    const delta = Math.abs(TRIM_WIDTH_IN[id] - widthIn);
+    if (delta < bestDelta) {
+      best = id;
+      bestDelta = delta;
+    }
+  });
+  return best;
+}
+
+function formatPt(value: number): string {
+  const rounded = Math.round(value * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+}
+
+export function printTypeScaleHint(
+  print: PrintSettings,
+  bodyPt = 12
+): string {
+  if (!print.scale_type_for_trim) {
+    return "Print PDF uses the project type sizes.";
+  }
+  const widthIn =
+    print.trim_id === "custom"
+      ? print.custom_unit === "mm"
+        ? print.custom_width / 25.4
+        : print.custom_width
+      : TRIM_WIDTH_IN[print.trim_id];
+  const trimId =
+    print.trim_id === "custom" ? nearestTrimId(widthIn) : print.trim_id;
+  const scale = TRIM_TYPE_SCALE[trimId];
+  const size = formatPt(bodyPt * scale.factor);
+  return `${scale.label}: ${size}pt body, line height ${scale.lineHeight.toFixed(2)}`;
+}
+
 export function printFromConfig(raw: unknown): PrintSettings {
   const data =
     raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
@@ -126,5 +189,6 @@ export function printFromConfig(raw: unknown): PrintSettings {
     running_headers: data.running_headers !== false,
     chapter_recto: data.chapter_recto !== false,
     even_page_count: data.even_page_count !== false,
+    scale_type_for_trim: data.scale_type_for_trim !== false,
   };
 }

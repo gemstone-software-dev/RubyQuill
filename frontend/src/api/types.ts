@@ -166,6 +166,7 @@ export type ProjectConfig = {
     running_headers?: boolean;
     chapter_recto?: boolean;
     even_page_count?: boolean;
+    scale_type_for_trim?: boolean;
   };
   custom_styles?: CustomStyles;
   project_fonts?: ProjectFont[];

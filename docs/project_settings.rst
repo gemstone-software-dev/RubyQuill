@@ -67,6 +67,10 @@ Configure book export metadata used by HTML and EPUB compile:
 * **Start chapters, sections, and contents on a right-hand page** — on
   by default; inserts a blank left-hand page when needed
 * **Pad to an even page count** — on by default
+* **Scale type for trim size** — on by default. Print PDF scales the
+  current type sizes and retargets screen-like body line height for the
+  trim. Trade and Royal use 90% and line height 1.40. Pocket uses 80%
+  and 1.30. HTML, EPUB, and the editor keep the project styles.
 
 Trim, bleed, interior color, and print layout feed the print PDF compile. Real external
 links (web, mail, phone, SMS) print the destination in angle brackets

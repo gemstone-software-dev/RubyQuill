@@ -359,3 +359,66 @@ def test_print_copyright_furniture(
     assert "Printed in the United States of America" in source
     cfg = ProjectService(settings).get(slug)
     assert not str(cfg.get("isbn") or "").strip()
+
+
+def test_print_type_scale_default_trade_and_pocket(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    render_print_pdf(slug, job_id="pdf-scale-trade", settings=settings)
+    trade = _print_source(slug, settings, "pdf-scale-trade")
+    assert "size: 10.8pt" in trade
+    assert "leading: 0.4em" in trade
+    assert "size: 19.8pt" in trade
+    stored = ProjectService(settings).get(slug)
+    normal = stored["custom_styles"]["paragraph"]["normal"]["attrs"]
+    assert normal["font_size_pt"] == 12
+    assert normal["line_height"] == 1.75
+
+    render_print_pdf(
+        slug,
+        job_id="pdf-scale-pocket",
+        settings=settings,
+        config_override={"print": {"trim_id": "pocket"}},
+    )
+    pocket = _print_source(slug, settings, "pdf-scale-pocket")
+    assert "size: 9.6pt" in pocket
+    assert "leading: 0.3em" in pocket
+    assert "0.30000000000000004" not in pocket
+    assert ProjectService(settings).get(slug)["print"]["trim_id"] == "trade"
+
+
+def test_print_type_scale_can_disable_and_custom_width(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    render_print_pdf(
+        slug,
+        job_id="pdf-scale-off",
+        settings=settings,
+        config_override={"print": {"scale_type_for_trim": False}},
+    )
+    off = _print_source(slug, settings, "pdf-scale-off")
+    assert "size: 12pt" in off
+    assert "leading: 0.75em" in off
+    assert "size: 22pt" in off
+    assert ProjectService(settings).get(slug)["print"]["scale_type_for_trim"] is True
+
+    render_print_pdf(
+        slug,
+        job_id="pdf-scale-custom",
+        settings=settings,
+        config_override={
+            "print": {
+                "trim_id": "custom",
+                "custom_width": 4.3,
+                "custom_height": 7.0,
+                "custom_unit": "in",
+            }
+        },
+    )
+    custom = _print_source(slug, settings, "pdf-scale-custom")
+    assert "size: 9.6pt" in custom
+    assert "leading: 0.3em" in custom

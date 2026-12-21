@@ -23,7 +23,14 @@ from app.compile.print_images import (
     prepare_stock_ornament,
 )
 from app.compile.config_override import apply_config_override
-from app.compile.print_settings import default_print, normalize_print, trim_size_inches
+from app.compile.print_settings import (
+    default_print,
+    nearest_trim_id_for_width,
+    normalize_print,
+    print_type_scale,
+    scale_print_styles,
+    trim_size_inches,
+)
 from app.config import Settings
 from app.fs.project import ProjectService
 from app.main import app
@@ -101,10 +108,12 @@ def test_print_layout_defaults_and_normalize() -> None:
     assert defaults["running_headers"] is True
     assert defaults["chapter_recto"] is True
     assert defaults["even_page_count"] is True
+    assert defaults["scale_type_for_trim"] is True
 
     filled = normalize_print({"trim_id": "trade"})
     assert filled["front_matter_folios"] == "none"
     assert filled["running_headers"] is True
+    assert filled["scale_type_for_trim"] is True
 
     roman = normalize_print(
         {
@@ -113,6 +122,7 @@ def test_print_layout_defaults_and_normalize() -> None:
             "running_headers": False,
             "chapter_recto": False,
             "even_page_count": False,
+            "scale_type_for_trim": False,
         },
         strict=True,
     )
@@ -121,6 +131,13 @@ def test_print_layout_defaults_and_normalize() -> None:
     assert roman["running_headers"] is False
     assert roman["chapter_recto"] is False
     assert roman["even_page_count"] is False
+    assert roman["scale_type_for_trim"] is False
+
+    try:
+        normalize_print({"scale_type_for_trim": "yes"}, strict=True)
+        raise AssertionError("expected ValueError")
+    except ValueError as exc:
+        assert "scale_type_for_trim" in str(exc)
 
     try:
         normalize_print({"front_matter_folios": "arabic"}, strict=True)
@@ -154,6 +171,7 @@ def test_print_layout_override_does_not_mutate_project(
                 "front_matter_folios": "roman",
                 "folio_placement": "upper-outer",
                 "running_headers": False,
+                "scale_type_for_trim": False,
             },
         },
     )
@@ -161,12 +179,64 @@ def test_print_layout_override_does_not_mutate_project(
     assert merged["print"]["front_matter_folios"] == "roman"
     assert merged["print"]["folio_placement"] == "upper-outer"
     assert merged["print"]["running_headers"] is False
+    assert merged["print"]["scale_type_for_trim"] is False
     assert merged["print"]["trim_id"] == before["print"]["trim_id"]
     after = svc.get(slug)
     assert after.get("isbn") in ("", None)
     assert after["print"]["front_matter_folios"] == "none"
     assert after["print"]["folio_placement"] == "bottom-center"
     assert after["print"]["running_headers"] is True
+    assert after["print"]["scale_type_for_trim"] is True
+
+
+def test_print_type_scale_table_and_custom_width() -> None:
+    trade = print_type_scale({"trim_id": "trade"})
+    assert trade["enabled"] is True
+    assert trade["factor"] == 0.90
+    assert trade["line_height"] == 1.40
+
+    pocket = print_type_scale({"trim_id": "pocket"})
+    assert pocket["factor"] == 0.80
+    assert pocket["line_height"] == 1.30
+
+    custom = print_type_scale(
+        {
+            "trim_id": "custom",
+            "custom_width": 4.3,
+            "custom_height": 7.0,
+            "custom_unit": "in",
+        }
+    )
+    assert custom["trim_id"] == "pocket"
+    assert nearest_trim_id_for_width(5.8) == "a5"
+
+    off = print_type_scale({"scale_type_for_trim": False, "trim_id": "pocket"})
+    assert off["enabled"] is False
+    assert off["factor"] == 1.0
+
+
+def test_scale_print_styles_does_not_mutate_source() -> None:
+    styles = {
+        "paragraph": {
+            "normal": {"attrs": {"font_size_pt": 12, "line_height": 1.75}},
+            "heading_1": {"attrs": {"font_size_pt": 22, "line_height": 1.3}},
+        },
+        "character": {},
+    }
+    scaled = scale_print_styles(styles, {"trim_id": "trade"})
+    assert scaled is not styles
+    assert scaled["paragraph"]["normal"]["attrs"]["font_size_pt"] == 10.8
+    assert scaled["paragraph"]["normal"]["attrs"]["line_height"] == 1.40
+    assert scaled["paragraph"]["heading_1"]["attrs"]["font_size_pt"] == 19.8
+    assert scaled["paragraph"]["heading_1"]["attrs"]["line_height"] == 1.3
+    assert styles["paragraph"]["normal"]["attrs"]["font_size_pt"] == 12
+    assert styles["paragraph"]["normal"]["attrs"]["line_height"] == 1.75
+
+    custom = scale_print_styles(
+        {"paragraph": {"normal": {"attrs": {"font_size_pt": 10.5, "line_height": 1.75}}}},
+        {"trim_id": "pocket"},
+    )
+    assert custom["paragraph"]["normal"]["attrs"]["font_size_pt"] == 8.4
 
 
 def test_alpha_flattens_to_white() -> None:

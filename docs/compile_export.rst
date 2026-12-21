@@ -94,8 +94,11 @@ section openers omit headers and page numbers. Chapters, sections, and
 the table of contents can start on a right-hand page, which inserts a
 blank left-hand page when needed. The contents list shows each chapter’s
 page number. Body text is justified with English hyphenation. The PDF
-can pad to an even page count. The copyright page prints the holder,
-year, imprint, and any ISBN, edition, or printer line.
+can pad to an even page count. **Scale type for trim size** is on by
+default and applies only to the print PDF: current type sizes scale with
+the trim, and Normal line height 1.75 becomes the trim target. The
+copyright page prints the holder, year, imprint, and any ISBN, edition,
+or printer line.
 
 Images are prepared for print (greyscale PNG, or CMYK JPEG for color
 interiors). Fonts used in the book are embedded as TTF. External links

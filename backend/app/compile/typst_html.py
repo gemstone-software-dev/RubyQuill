@@ -134,7 +134,8 @@ def _par_args(attrs: dict[str, Any]) -> list[str]:
     if isinstance(leading, (int, float)):
         # Typst leading is extra space; CSS line-height 1.75 ≈ 0.75em leading.
         extra = max(float(leading) - 1.0, 0.0)
-        args.append(f"leading: {extra}em")
+        extra_s = f"{round(extra, 4):g}"
+        args.append(f"leading: {extra_s}em")
     align = attrs.get("align")
     if align in {"left", "center", "right"}:
         args.append(f'justify: false')
@@ -196,6 +197,7 @@ class TypstHtmlConverter:
         footnote_placement: str = "bottom-of-page",
         smcp_families: set[str] | None = None,
         default_font_family: str | None = None,
+        footnote_size_pt: float = 9.0,
     ) -> None:
         self.custom_styles = custom_styles or {}
         self.interior = interior
@@ -205,6 +207,7 @@ class TypstHtmlConverter:
         self.footnote_placement = resolve_print_footnote_placement(footnote_placement)
         self.smcp_families = smcp_families
         self.default_font_family = default_font_family
+        self.footnote_size_pt = float(footnote_size_pt or 9.0)
         self.footnotes: dict[str, str] = {}
         self.footnote_order: list[str] = []
         self.footnote_labels: dict[str, str] = {}
@@ -247,7 +250,7 @@ class TypstHtmlConverter:
             label = typst_label(f"fn-{fn_id}")
             lines.append(f"#[] <{label}>")
             lines.append(
-                f"#text(size: 9pt)[#super[{escape_typst(marker)}] {body}]"
+                f"#text(size: {self.footnote_size_pt:g}pt)[#super[{escape_typst(marker)}] {body}]"
             )
             lines.append("")
         return "\n".join(lines).strip()
@@ -550,6 +553,7 @@ def html_to_typst(
     footnote_placement: str = "bottom-of-page",
     smcp_families: set[str] | None = None,
     default_font_family: str | None = None,
+    footnote_size_pt: float = 9.0,
 ) -> str:
     converter = TypstHtmlConverter(
         custom_styles=custom_styles,
@@ -560,5 +564,6 @@ def html_to_typst(
         footnote_placement=footnote_placement,
         smcp_families=smcp_families,
         default_font_family=default_font_family,
+        footnote_size_pt=footnote_size_pt,
     )
     return converter.convert(html_text)

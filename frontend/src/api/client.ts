@@ -832,6 +832,7 @@ export const api = {
         running_headers: boolean;
         chapter_recto: boolean;
         even_page_count: boolean;
+        scale_type_for_trim: boolean;
       };
       author?: string;
       shared?: boolean;
@@ -889,6 +890,7 @@ export const api = {
           running_headers: boolean;
           chapter_recto: boolean;
           even_page_count: boolean;
+          scale_type_for_trim: boolean;
         };
         footnote_placement?: string;
         footnote_marker_style?: "ordinal" | "symbol" | "id";

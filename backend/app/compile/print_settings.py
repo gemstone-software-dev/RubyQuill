@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any
 
 TRIM_IDS = (
@@ -18,6 +19,24 @@ INTERIOR_MODES = frozenset({"mono", "color"})
 CUSTOM_UNITS = frozenset({"in", "mm"})
 FRONT_MATTER_FOLIOS = frozenset({"none", "roman"})
 FOLIO_PLACEMENTS = frozenset({"bottom-center", "upper-outer"})
+
+SCREEN_BODY_LINE_HEIGHT = 1.75
+DEFAULT_BODY_PT = 12.0
+DEFAULT_NOTE_PT = 9.0
+NOTE_FLOOR_PT = 8.0
+TITLE_PAGE_PT = 22.0
+TITLE_AUTHOR_PT = 14.0
+
+# Exact factors from the 12pt / 1.75 screen base. Compile scales current sizes.
+TRIM_TYPE_SCALE: dict[str, dict[str, float]] = {
+    "pocket": {"factor": 0.80, "line_height": 1.30},
+    "compact": {"factor": 0.85, "line_height": 1.35},
+    "b_format": {"factor": 0.85, "line_height": 1.35},
+    "digest": {"factor": 0.88, "line_height": 1.38},
+    "a5": {"factor": 0.88, "line_height": 1.38},
+    "trade": {"factor": 0.90, "line_height": 1.40},
+    "royal": {"factor": 0.90, "line_height": 1.40},
+}
 
 # Paperback dual-upload window used to validate custom sizes.
 CUSTOM_MIN_WIDTH_IN = 4.0
@@ -102,6 +121,7 @@ DEFAULT_PRINT: dict[str, Any] = {
     "running_headers": True,
     "chapter_recto": True,
     "even_page_count": True,
+    "scale_type_for_trim": True,
 }
 
 
@@ -225,7 +245,12 @@ def normalize_print(raw: Any, *, strict: bool = False) -> dict[str, Any]:
         placement = out["folio_placement"]
     out["folio_placement"] = placement
 
-    for key in ("running_headers", "chapter_recto", "even_page_count"):
+    for key in (
+        "running_headers",
+        "chapter_recto",
+        "even_page_count",
+        "scale_type_for_trim",
+    ):
         if key in data:
             raw_flag = data.get(key)
             if strict and not isinstance(raw_flag, bool):
@@ -291,3 +316,136 @@ def trim_size_inches(print_settings: dict[str, Any] | None) -> tuple[float, floa
         )
     preset = TRIM_PRESETS[trim_id]
     return float(preset["width_in"]), float(preset["height_in"])
+
+
+def nearest_trim_id_for_width(width_in: float) -> str:
+    """Return the named trim whose width is closest to ``width_in``."""
+    best_id = "trade"
+    best_delta: float | None = None
+    for trim_id, preset in TRIM_PRESETS.items():
+        delta = abs(float(preset["width_in"]) - float(width_in))
+        if best_delta is None or delta < best_delta:
+            best_id = trim_id
+            best_delta = delta
+    return best_id
+
+
+def format_pt(value: float) -> str:
+    rounded = round(float(value), 2)
+    if abs(rounded - round(rounded)) < 1e-9:
+        return str(int(round(rounded)))
+    return f"{rounded:.2f}".rstrip("0").rstrip(".")
+
+
+def scale_pt(size: float, factor: float) -> float:
+    return round(float(size) * float(factor), 2)
+
+
+def print_type_scale(print_settings: dict[str, Any] | None) -> dict[str, Any]:
+    """Return the trim type-scale transform for a print job."""
+    settings = normalize_print(print_settings)
+    enabled = bool(settings.get("scale_type_for_trim", True))
+    trim_id = str(settings["trim_id"])
+    if trim_id == "custom":
+        width_in, _height_in = trim_size_inches(settings)
+        trim_id = nearest_trim_id_for_width(width_in)
+    spec = TRIM_TYPE_SCALE[trim_id]
+    if not enabled:
+        return {
+            "enabled": False,
+            "trim_id": trim_id,
+            "factor": 1.0,
+            "line_height": None,
+        }
+    return {
+        "enabled": True,
+        "trim_id": trim_id,
+        "factor": float(spec["factor"]),
+        "line_height": float(spec["line_height"]),
+    }
+
+
+def chrome_note_pt(body_pt: float, factor: float, *, enabled: bool) -> float:
+    """Scale footnote / folio type, keeping an 8pt floor when possible."""
+    if not enabled:
+        return DEFAULT_NOTE_PT
+    scaled = max(NOTE_FLOOR_PT, scale_pt(DEFAULT_NOTE_PT, factor))
+    body = float(body_pt)
+    if body <= NOTE_FLOOR_PT:
+        return min(scaled, body) if body > 0 else scaled
+    if scaled >= body:
+        return max(NOTE_FLOOR_PT, round(body - 0.5, 2))
+    return scaled
+
+
+def scale_print_styles(
+    custom_styles: dict[str, Any] | None,
+    print_settings: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Deep-copy and scale print styles for one PDF job."""
+    scale = print_type_scale(print_settings)
+    if not scale["enabled"] or not isinstance(custom_styles, dict):
+        return custom_styles
+    out = deepcopy(custom_styles)
+    factor = float(scale["factor"])
+    target_leading = float(scale["line_height"])
+    for group_name in ("paragraph", "character"):
+        group = out.get(group_name)
+        if not isinstance(group, dict):
+            continue
+        for style in group.values():
+            if not isinstance(style, dict):
+                continue
+            attrs = style.get("attrs")
+            if not isinstance(attrs, dict):
+                continue
+            size = attrs.get("font_size_pt")
+            if isinstance(size, (int, float)):
+                attrs["font_size_pt"] = scale_pt(float(size), factor)
+            leading = attrs.get("line_height")
+            if (
+                isinstance(leading, (int, float))
+                and abs(float(leading) - SCREEN_BODY_LINE_HEIGHT) < 0.001
+            ):
+                attrs["line_height"] = target_leading
+    return out
+
+
+def print_type_metrics(
+    custom_styles: dict[str, Any] | None,
+    print_settings: dict[str, Any] | None,
+) -> dict[str, float]:
+    """Body, leading, chrome, and title sizes for Typst preamble."""
+    scale = print_type_scale(print_settings)
+    enabled = bool(scale["enabled"])
+    factor = float(scale["factor"])
+    if not enabled:
+        return {
+            "body_pt": DEFAULT_BODY_PT,
+            "line_height": SCREEN_BODY_LINE_HEIGHT,
+            "leading_em": SCREEN_BODY_LINE_HEIGHT - 1.0,
+            "chrome_pt": DEFAULT_NOTE_PT,
+            "title_pt": TITLE_PAGE_PT,
+            "author_pt": TITLE_AUTHOR_PT,
+            "factor": 1.0,
+        }
+    normal = ((custom_styles or {}).get("paragraph") or {}).get("normal") or {}
+    attrs = normal.get("attrs") if isinstance(normal, dict) else None
+    body_pt = scale_pt(DEFAULT_BODY_PT, factor)
+    line_height = float(scale["line_height"])
+    if isinstance(attrs, dict):
+        size = attrs.get("font_size_pt")
+        if isinstance(size, (int, float)):
+            body_pt = float(size)
+        leading = attrs.get("line_height")
+        if isinstance(leading, (int, float)):
+            line_height = float(leading)
+    return {
+        "body_pt": body_pt,
+        "line_height": line_height,
+        "leading_em": max(line_height - 1.0, 0.0),
+        "chrome_pt": chrome_note_pt(body_pt, factor, enabled=True),
+        "title_pt": scale_pt(TITLE_PAGE_PT, factor),
+        "author_pt": scale_pt(TITLE_AUTHOR_PT, factor),
+        "factor": factor,
+    }

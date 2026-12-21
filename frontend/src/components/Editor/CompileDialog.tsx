@@ -21,6 +21,7 @@ import {
   TRIM_GROUPS,
   TRIM_HELP,
   printFromConfig,
+  printTypeScaleHint,
   type PrintSettings,
   type TrimId,
 } from "@/lib/printTrim";
@@ -763,6 +764,31 @@ export function CompileDialog({
                       }
                     />
                     <span>Pad to an even page count</span>
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={overrides.print.scale_type_for_trim}
+                        onChange={(e) =>
+                          setOverrides((prev) => ({
+                            ...prev,
+                            print: {
+                              ...prev.print,
+                              scale_type_for_trim: e.target.checked,
+                            },
+                          }))
+                        }
+                      />
+                      <span>Scale type for trim size</span>
+                    </span>
+                    <span className="text-xs text-ink-500">
+                      {printTypeScaleHint(
+                        overrides.print,
+                        projectConfig?.custom_styles?.paragraph?.normal?.attrs
+                          ?.font_size_pt || 12
+                      )}
+                    </span>
                   </label>
                 </div>
               )}

@@ -59,6 +59,7 @@ Default for typical novels (&lt;500 pp): `inside: 0.625in`, `outside/y: 0.5in`. 
 - [x] **Typst layout / PDF 1.4 compile:** Job workdir `_exports/{job_id}/print/` holds prepared fonts and images. HTML IR converts to Typst; `typst-py` writes a downloadable interior PDF. Compile dialog **Print PDF** is opt-in. Default compile targets stay HTML/EPUB.
 - [ ] **PDF/X stamp:** Optional later. Typst emits PDF 1.4; Ghostscript is not the default container path.
 - [x] **Print layout polish:** Front-matter folios (`none` / `roman`), folio placement, running headers, recto chapter/section/TOC starts, TOC page numbers, hyphenation, even page count, and optional ISBN / edition / printer line.
+- [x] **Print type scaling:** Default-on `print.scale_type_for_trim` scales the PDF type ramp and retargets Normal line height `1.75` from the trim. HTML, EPUB, and stored styles stay unchanged.
 
   **ICC / 240% TAC notes (implementation reference):**
   - Target default: **~240% total area coverage** (newsprint / CRPC1-class), not SWOP/GRACoL coated (~300%+).

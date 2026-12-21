@@ -24,9 +24,12 @@ from app.compile.print_fonts import families_with_smcp, prepare_print_fonts
 from app.compile.print_images import prepare_print_image, prepare_stock_ornament
 from app.compile.print_links import rewrite_print_links
 from app.compile.print_settings import (
+    format_pt,
     inside_margin_inches,
     normalize_print,
     page_geometry,
+    print_type_metrics,
+    scale_print_styles,
 )
 from app.compile.typst_html import (
     _align_wrap,
@@ -154,6 +157,7 @@ def _typst_preamble(
     print_cfg: dict[str, Any] | None = None,
     book_title: str = "",
     book_author: str = "",
+    type_metrics: dict[str, float] | None = None,
 ) -> str:
     fill = 'cmyk(0%, 0%, 0%, 100%)' if interior == "color" else "black"
     fonts: list[str] = []
@@ -172,6 +176,10 @@ def _typst_preamble(
     title_lit = _typst_string(book_title)
     author_lit = _typst_string(book_author)
     headers_lit = "true" if running_headers else "false"
+    metrics = type_metrics or print_type_metrics(None, cfg)
+    chrome_pt = format_pt(metrics["chrome_pt"])
+    body_pt = format_pt(metrics["body_pt"])
+    leading_em = format_pt(metrics["leading_em"])
     return "\n".join(
         [
             f'#let rq-front-folios = "{front_folios}"',
@@ -232,7 +240,7 @@ def _typst_preamble(
             "      if not outer-folio and not show-head {",
             "        none",
             "      } else {",
-            "        set text(size: 9pt)",
+            f"        set text(size: {chrome_pt}pt)",
             "        grid(",
             "          columns: (1fr, auto, 1fr),",
             "          align: (left, center, right),",
@@ -249,7 +257,7 @@ def _typst_preamble(
             '    } else if rq-folio-placement == "bottom-center" {',
             "      let folio = rq-folio-text()",
             "      if folio == none { none } else {",
-            "        set text(size: 9pt)",
+            f"        set text(size: {chrome_pt}pt)",
             "        align(center, folio)",
             "      }",
             "    } else {",
@@ -257,8 +265,8 @@ def _typst_preamble(
             "    }",
             "  },",
             ")",
-            f'#set text(font: ({font_list}), size: 12pt, fill: {fill}, lang: "en", hyphenate: true)',
-            "#set par(justify: true, leading: 0.75em, first-line-indent: 1.5em)",
+            f'#set text(font: ({font_list}), size: {body_pt}pt, fill: {fill}, lang: "en", hyphenate: true)',
+            f"#set par(justify: true, leading: {leading_em}em, first-line-indent: 1.5em)",
             "#show heading: set par(first-line-indent: 0em)",
             "#show heading: set block(sticky: true)",
             "#show par: it => context {",
@@ -275,7 +283,7 @@ def _typst_preamble(
             "  body",
             "}",
             f'#set footnote(numbering: "{numbering}")',
-            "#show footnote.entry: set text(size: 9pt)",
+            f"#show footnote.entry: set text(size: {chrome_pt}pt)",
             "#show footnote.entry: set par(first-line-indent: 0em, justify: false)",
             "",
         ]
@@ -302,7 +310,9 @@ def _copyright_present(ir: CompileIR) -> bool:
     )
 
 
-def _title_page(ir: CompileIR) -> str:
+def _title_page(
+    ir: CompileIR, *, title_pt: float = 22.0, author_pt: float = 14.0
+) -> str:
     title = _plain(ir.meta.title)
     author = _plain(ir.meta.author)
     return "\n".join(
@@ -310,9 +320,9 @@ def _title_page(ir: CompileIR) -> str:
             '#rq-region.update("plain")',
             "#rq-plain-page()",
             "#align(center + horizon)[",
-            f"  #text(size: 22pt, weight: 600)[{title}]",
+            f"  #text(size: {format_pt(title_pt)}pt, weight: 600)[{title}]",
             "  #v(1em)",
-            f"  #text(size: 14pt)[{author}]",
+            f"  #text(size: {format_pt(author_pt)}pt)[{author}]",
             "]",
             "#pagebreak()",
             "",
@@ -584,6 +594,7 @@ def _convert_body(
     footnote_placement: str = "bottom-of-page",
     smcp_families: set[str] | None = None,
     default_font_family: str | None = None,
+    footnote_size_pt: float = 9.0,
 ) -> str:
     rewritten = _rewrite_prepared_images(html_text, image_hrefs)
     rewritten = rewrite_print_links(rewritten)
@@ -597,6 +608,7 @@ def _convert_body(
         footnote_placement=footnote_placement,
         smcp_families=smcp_families,
         default_font_family=default_font_family,
+        footnote_size_pt=footnote_size_pt,
     )
 
 
@@ -624,6 +636,8 @@ def _build_typst_source(
     cfg = print_cfg or {}
     chapter_recto = bool(cfg.get("chapter_recto", True))
     even_page_count = bool(cfg.get("even_page_count", True))
+    metrics = print_type_metrics(custom_styles, cfg)
+    footnote_size_pt = float(metrics["chrome_pt"])
 
     chunks = [
         _typst_preamble(
@@ -637,8 +651,11 @@ def _build_typst_source(
             print_cfg=cfg,
             book_title=html.unescape(ir.meta.title or "").strip(),
             book_author=html.unescape(ir.meta.author or "").strip(),
+            type_metrics=metrics,
         ),
-        _title_page(ir),
+        _title_page(
+            ir, title_pt=metrics["title_pt"], author_pt=metrics["author_pt"]
+        ),
         _copyright_page(ir, image_hrefs),
         _centered_page(ir.meta.dedication),
         _centered_page(ir.meta.content_note),
@@ -659,6 +676,7 @@ def _build_typst_source(
                 footnote_placement=footnote_placement,
                 smcp_families=smcp_families,
                 default_font_family=body_font,
+                footnote_size_pt=footnote_size_pt,
             )
         )
 
@@ -704,6 +722,7 @@ def _build_typst_source(
             footnote_placement=footnote_placement,
             smcp_families=smcp_families,
             default_font_family=body_font,
+            footnote_size_pt=footnote_size_pt,
         )
         chunks.append(_suppress_first_body_indent(converted))
     if even_page_count:
@@ -768,6 +787,7 @@ def render_print_pdf(
         if isinstance(config.get("custom_styles"), dict)
         else None
     )
+    custom_styles = scale_print_styles(custom_styles, print_cfg)
     stored_footnote_placement = str(config.get("footnote_placement") or "").strip()
     footnote_marker_style = str(config.get("footnote_marker_style") or "ordinal")
     if footnote_marker_style not in {"ordinal", "symbol", "id"}:
