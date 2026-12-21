@@ -55,6 +55,26 @@ def _family_dir_name(family: str) -> str:
     return _CORE_DIR_BY_FAMILY.get(family) or re.sub(r"[^A-Za-z0-9]+", "", family)
 
 
+def _woff2_weight_css(path: Path) -> str:
+    try:
+        from fontTools.ttLib import TTFont
+
+        font = TTFont(str(path))
+        try:
+            if "fvar" in font:
+                for axis in font["fvar"].axes:
+                    if axis.axisTag == "wght":
+                        lo = int(axis.minValue)
+                        hi = int(axis.maxValue)
+                        return f"{lo} {hi}" if lo != hi else str(lo)
+            return str(int(font["OS/2"].usWeightClass) or 400)
+        finally:
+            font.close()
+    except Exception:
+        m = re.match(r"^(\d{3})", path.name)
+        return m.group(1) if m else "400"
+
+
 def _emoji_face_css(family: str, dir_name: str, file_name: str) -> str:
     url = f"../fonts/{dir_name}/{file_name}"
     return (
@@ -212,35 +232,37 @@ def _copy_project_font(
     family_dest.mkdir(parents=True, exist_ok=True)
     files = entry.get("files") or []
     weights = entry.get("weights") or []
+    faces = entry.get("faces") if isinstance(entry.get("faces"), list) else None
     for i, rel in enumerate(files):
         src = project_root / str(rel)
         if not src.is_file():
             continue
-        weight = 400
-        if i < len(weights) and isinstance(weights[i], int):
-            weight = weights[i]
-        else:
-            # Try parse from filename like 400.woff2
-            m = re.search(r"(\d{3})", src.stem)
-            if m:
-                weight = int(m.group(1))
-        dest_name = f"{weight}.woff2"
+        face = faces[i] if faces and i < len(faces) and isinstance(faces[i], dict) else {}
+        style = str(face.get("style") or ("italic" if "italic" in src.name.lower() else "normal"))
+        weight_css = face.get("weight")
+        if weight_css is None:
+            if src.name in {"roman.woff2", "italic.woff2"}:
+                weight_css = _woff2_weight_css(src)
+            elif i < len(weights) and isinstance(weights[i], int):
+                weight_css = str(weights[i])
+            else:
+                m = re.search(r"(\d{3})", src.stem)
+                weight_css = m.group(1) if m else _woff2_weight_css(src)
+        dest_name = src.name
         dest = family_dest / dest_name
-        # Avoid collisions
         n = 1
         while dest.exists() and dest.read_bytes() != src.read_bytes():
-            dest_name = f"{weight}_{n}.woff2"
+            dest_name = f"{src.stem}_{n}{src.suffix}"
             dest = family_dest / dest_name
             n += 1
         if not dest.exists():
             shutil.copy2(src, dest)
-        # Paths are relative to css/book.css
         url = f"../fonts/{safe}/{dest_name}"
         rules.append(
             "@font-face {\n"
             f"  font-family: '{family}';\n"
-            "  font-style: normal;\n"
-            f"  font-weight: {weight};\n"
+            f"  font-style: {style};\n"
+            f"  font-weight: {weight_css};\n"
             "  font-display: swap;\n"
             f"  src: url('{url}') format('woff2');\n"
             "}"
@@ -270,11 +292,8 @@ def _copy_core_font(core_root: Path, family: str, dest_fonts_dir: Path) -> str:
     rules: list[str] = []
     for woff in sorted(src_dir.glob("*.woff2")):
         shutil.copy2(woff, dest_dir / woff.name)
-        weight = 400
-        m = re.match(r"^(\d{3})", woff.name)
-        if m:
-            weight = int(m.group(1))
         style = "italic" if "italic" in woff.name.lower() else "normal"
+        weight = _woff2_weight_css(woff)
         url = f"../fonts/{dir_name}/{woff.name}"
         rules.append(
             "@font-face {\n"
@@ -315,7 +334,7 @@ def _extract_and_rewrite_core_css(
         if not url_m:
             continue
         rel = url_m.group(1)
-        # rel like SourceSerif4/400-normal-0.woff2
+        # rel like SourceSerif4/roman.woff2
         file_name = Path(rel).name
         src = src_dir / file_name
         if not src.is_file():

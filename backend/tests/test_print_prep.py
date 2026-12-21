@@ -9,8 +9,10 @@ from fastapi.testclient import TestClient
 from fontTools.ttLib import TTFont
 from PIL import Image
 
+from app.compile.fonts_export import copy_fonts_for_export, resolve_core_fonts_root
 from app.compile.print_fonts import (
-    families_with_smcp,
+    faces_with_smcp,
+    font_has_layout_feature,
     prepare_print_fonts,
     prepared_font_families,
 )
@@ -292,7 +294,7 @@ def test_stock_ornament_rasterizes(tmp_path: Path) -> None:
     assert image.size[0] > 0
 
 
-def test_woff2_slices_merge_to_one_ttf(tmp_path: Path) -> None:
+def test_master_woff2_instances_to_print_ttf(tmp_path: Path) -> None:
     files = prepare_print_fonts(
         project_root=tmp_path,
         dest_dir=tmp_path / "fonts",
@@ -310,8 +312,6 @@ def test_woff2_slices_merge_to_one_ttf(tmp_path: Path) -> None:
     assert 0x2014 in cmap
     families = prepared_font_families([regular])
     assert "Source Serif 4" in families
-    from app.compile.print_fonts import font_has_layout_feature
-
     assert font_has_layout_feature(regular, "smcp")
     semibold = next(path for path in serif if path.name == "600-normal.ttf")
     assert font_has_layout_feature(semibold, "smcp")
@@ -368,9 +368,10 @@ def test_small_caps_synthesis_when_font_lacks_smcp(tmp_path: Path) -> None:
             }
         },
     )
-    smcp = families_with_smcp(files)
-    assert "Source Serif 4" in smcp
-    assert "Crimson Pro" not in smcp
+    smcp = faces_with_smcp(files)
+    assert ("Source Serif 4", "normal") in smcp
+    assert ("Source Serif 4", "italic") not in smcp
+    assert ("Crimson Pro", "normal") not in smcp
     crimson = apply_text_style(
         "Title",
         {"font_family": "Crimson Pro", "small_caps": True, "font_weight": 600},
@@ -383,8 +384,49 @@ def test_small_caps_synthesis_when_font_lacks_smcp(tmp_path: Path) -> None:
         interior="mono",
         smcp_families=smcp,
     )
+    serif_italic = apply_text_style(
+        "Title",
+        {
+            "font_family": "Source Serif 4",
+            "small_caps": True,
+            "font_weight": 600,
+            "italic": True,
+        },
+        interior="mono",
+        smcp_families=smcp,
+    )
     assert "#rq-synth-smallcaps[" in crimson
     assert "#smallcaps[" in serif
+    assert "#rq-synth-smallcaps[" in serif_italic
+
+
+def test_eb_garamond_and_source_sans_keep_smcp(tmp_path: Path) -> None:
+    files = prepare_print_fonts(
+        project_root=tmp_path,
+        dest_dir=tmp_path / "fonts",
+        custom_styles={
+            "paragraph": {
+                "normal": {"attrs": {"font_family": "EB Garamond"}},
+                "heading_2": {"attrs": {"font_family": "Source Sans 3"}},
+            }
+        },
+    )
+    smcp = faces_with_smcp(files)
+    assert ("EB Garamond", "normal") in smcp
+    assert ("EB Garamond", "italic") in smcp
+    assert ("Source Sans 3", "normal") in smcp
+    sans = next(
+        path
+        for path in files
+        if path.parent.name == "Source_Sans_3" and path.name == "400-normal.ttf"
+    )
+    assert "Source Sans 3" in prepared_font_families([sans])
+    garamond = next(
+        path
+        for path in files
+        if path.parent.name == "EB_Garamond" and path.name == "400-normal.ttf"
+    )
+    assert font_has_layout_feature(garamond, "smcp")
 
 
 def test_color_interior_subsets_noto_color_emoji(tmp_path: Path) -> None:
@@ -425,3 +467,88 @@ def test_color_interior_without_emoji_skips_color_face(tmp_path: Path) -> None:
         interior="color",
     )
     assert not any("Color" in path.as_posix() for path in files)
+
+
+def test_legacy_project_font_slices_still_prepare(tmp_path: Path) -> None:
+    core = resolve_core_fonts_root()
+    assert core is not None
+    family_dir = tmp_path / "assets" / "fonts" / "Literata"
+    family_dir.mkdir(parents=True)
+    src = core / "IBMPlexMono" / "400-normal.woff2"
+    (family_dir / "400.woff2").write_bytes(src.read_bytes())
+    entry = {
+        "family": "Literata",
+        "weights": [400],
+        "files": ["assets/fonts/Literata/400.woff2"],
+    }
+    files = prepare_print_fonts(
+        project_root=tmp_path,
+        dest_dir=tmp_path / "print-fonts",
+        custom_styles={
+            "paragraph": {"normal": {"attrs": {"font_family": "Literata"}}}
+        },
+        project_fonts=[entry],
+    )
+    literata = [path for path in files if path.parent.name == "Literata"]
+    assert literata
+    assert any(path.name.endswith(".ttf") for path in literata)
+
+    css = copy_fonts_for_export(
+        project_root=tmp_path,
+        custom_styles={
+            "paragraph": {"normal": {"attrs": {"font_family": "Literata"}}}
+        },
+        project_fonts=[entry],
+        dest_fonts_dir=tmp_path / "export-fonts",
+    )
+    assert "Literata/400.woff2" in css
+    assert "font-weight: 400;" in css
+    assert (tmp_path / "export-fonts" / "Literata" / "400.woff2").is_file()
+
+
+def test_project_master_fonts_export_italic_and_weight_range(tmp_path: Path) -> None:
+    core = resolve_core_fonts_root()
+    assert core is not None
+    family_dir = tmp_path / "assets" / "fonts" / "Literata"
+    family_dir.mkdir(parents=True)
+    (family_dir / "roman.woff2").write_bytes(
+        (core / "SourceSerif4" / "roman.woff2").read_bytes()
+    )
+    (family_dir / "italic.woff2").write_bytes(
+        (core / "SourceSerif4" / "italic.woff2").read_bytes()
+    )
+    entry = {
+        "family": "Literata",
+        "weights": [400, 700],
+        "variable": True,
+        "files": [
+            "assets/fonts/Literata/roman.woff2",
+            "assets/fonts/Literata/italic.woff2",
+        ],
+        "faces": [
+            {
+                "file": "assets/fonts/Literata/roman.woff2",
+                "style": "normal",
+                "weight": "200 900",
+                "variable": True,
+            },
+            {
+                "file": "assets/fonts/Literata/italic.woff2",
+                "style": "italic",
+                "weight": "200 900",
+                "variable": True,
+            },
+        ],
+    }
+    css = copy_fonts_for_export(
+        project_root=tmp_path,
+        custom_styles={
+            "paragraph": {"normal": {"attrs": {"font_family": "Literata"}}}
+        },
+        project_fonts=[entry],
+        dest_fonts_dir=tmp_path / "export-fonts",
+    )
+    assert "Literata/roman.woff2" in css
+    assert "Literata/italic.woff2" in css
+    assert "font-style: italic;" in css
+    assert "font-weight: 200 900;" in css

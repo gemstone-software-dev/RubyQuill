@@ -1,9 +1,9 @@
 RubyQuill core fonts
 ====================
 
-These WOFF2 files are SIL Open Font License 1.1 (OFL-1.1) faces obtained via
-Google Fonts / upstream foundries. Full license text: OFL-1.1.txt in this
-directory.
+These WOFF2 files are SIL Open Font License 1.1 (OFL-1.1) faces obtained from
+the upstream google/fonts masters (full roman/italic files, not CSS slices).
+Full license text: OFL-1.1.txt in this directory.
 
 Bundled families (and primary copyright holders / reserved names as declared
 upstream; see each project for the authoritative notice):

@@ -184,13 +184,14 @@ Fonts
 -----
 
 Style faces are limited to **bundled core fonts** plus any **project fonts**
-you add under Fonts settings. Core families ship roman and italic files, so
+you add under Fonts settings. Core families ship roman and italic masters, so
 a style with **Italic** checked uses a true italic face in the editor and
-in print. Operating-system fonts are not listed in the
-style picker: many system faces have restricted licenses that make them a
-poor fit for published manuscripts. Project fonts come from Google Fonts,
-which curates families with very generous licensing suitable for
-distribution. Default Normal style uses Source Serif 4.
+in print. Variable families expose the family's weight axis.
+Operating-system fonts are not listed in the style picker: many system faces
+have restricted licenses that make them a poor fit for published
+manuscripts. Project fonts come from Google Fonts, which curates families
+with very generous licensing suitable for distribution. Default Normal style
+uses Source Serif 4.
 
 Emoji rendering (mono vs color, export preference) is configured under
 :ref:`help_settings_emoji`. HTML compile can subset color emoji; EPUB

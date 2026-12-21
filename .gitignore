@@ -235,6 +235,9 @@ frontend/.vite/
 frontend/public/fonts/core/NotoColorEmoji/Noto-COLRv1.ttf
 frontend/public/fonts/core/NotoColorEmoji/.cache/
 
+# Core font vendor cache (WOFF2 masters are committed; raw TTF is not)
+frontend/.cache/
+
 # Editor / OS
 .DS_Store
 .idea/

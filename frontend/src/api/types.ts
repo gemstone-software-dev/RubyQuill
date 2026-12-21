@@ -49,12 +49,21 @@ export type CustomStyles = {
   character: Record<string, NamedStyle>;
 };
 
+export type ProjectFontFace = {
+  file: string;
+  style: "normal" | "italic" | string;
+  weight: string | number;
+  variable?: boolean;
+};
+
 export type ProjectFont = {
   id: string;
   family: string;
   source: string;
   weights: number[];
   files: string[];
+  faces?: ProjectFontFace[];
+  variable?: boolean;
 };
 
 export type FootnoteMarkerStyle = "ordinal" | "symbol" | "id";

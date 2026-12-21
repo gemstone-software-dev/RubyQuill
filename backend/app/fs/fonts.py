@@ -6,8 +6,6 @@ import json
 import re
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
-
 import httpx
 
 from app.config import Settings, get_settings
@@ -40,10 +38,10 @@ EMOJI_EXPORT_MODES = frozenset({"auto", "color", "mono"})
 
 SYSTEM_COLOR_EMOJI_FALLBACKS = ("Apple Color Emoji", "Segoe UI Emoji")
 
-_CSS_URL_RE = re.compile(
-    r"url\((https://fonts\.gstatic\.com/[^)]+\.woff2)\)", re.I
-)
 _FAMILY_SAFE = re.compile(r"[^A-Za-z0-9._ -]+")
+_GOOGLE_FONTS_API = "https://api.github.com/repos/google/fonts/contents"
+_GOOGLE_FONTS_LICENSES = ("ofl", "apache", "ufl")
+_VARIABLE_TTF_RE = re.compile(r"\[.+\]\.ttf$", re.I)
 
 _fontsource_cache: list[dict[str, Any]] | None = None
 
@@ -128,68 +126,194 @@ async def search_google_fonts(query: str, limit: int = 25) -> list[dict[str, Any
     return hits
 
 
+def _google_dir_candidates(family: str, font_id: str | None) -> list[str]:
+    names: list[str] = []
+    if font_id:
+        names.append(font_id.replace("-", "").lower())
+        names.append(font_id.lower())
+    compact = re.sub(r"[^a-z0-9]+", "", family.lower())
+    if compact:
+        names.append(compact)
+    out: list[str] = []
+    for name in names:
+        if name and name not in out:
+            out.append(name)
+    return out
+
+
+async def _fontsource_id_for_family(family: str) -> str | None:
+    global _fontsource_cache
+    if _fontsource_cache is None:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            res = await client.get("https://api.fontsource.org/v1/fonts")
+            res.raise_for_status()
+            _fontsource_cache = res.json()
+    want = family.strip().lower()
+    for item in _fontsource_cache or []:
+        if str(item.get("family") or "").strip().lower() == want:
+            ident = str(item.get("id") or "").strip()
+            return ident or None
+    return None
+
+
+def _ttf_to_woff2_bytes(ttf_bytes: bytes) -> tuple[bytes, dict[str, Any]]:
+    from io import BytesIO
+
+    from fontTools.ttLib import TTFont
+    from fontTools.varLib.instancer import instantiateVariableFont
+
+    font = TTFont(BytesIO(ttf_bytes))
+    if "fvar" in font:
+        location: dict[str, float] = {}
+        for axis in font["fvar"].axes:
+            if axis.axisTag == "wdth":
+                location["wdth"] = min(
+                    max(100.0, float(axis.minValue)), float(axis.maxValue)
+                )
+        if location:
+            font = instantiateVariableFont(font, location, inplace=False)
+    meta: dict[str, Any] = {
+        "italic": bool(font["OS/2"].fsSelection & 1),
+        "weight": int(font["OS/2"].usWeightClass) or 400,
+        "variable": "fvar" in font,
+        "weight_css": str(int(font["OS/2"].usWeightClass) or 400),
+    }
+    if "fvar" in font:
+        for axis in font["fvar"].axes:
+            if axis.axisTag == "wght":
+                lo = int(axis.minValue)
+                hi = int(axis.maxValue)
+                meta["weight_css"] = f"{lo} {hi}" if lo != hi else str(lo)
+                meta["weight_min"] = lo
+                meta["weight_max"] = hi
+    out = BytesIO()
+    font.flavor = "woff2"
+    font.save(out)
+    font.close()
+    return out.getvalue(), meta
+
+
+async def _list_google_fonts_dir(
+    client: httpx.AsyncClient, dirname: str
+) -> list[dict[str, Any]] | None:
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "RubyQuill",
+    }
+    for license_dir in _GOOGLE_FONTS_LICENSES:
+        res = await client.get(
+            f"{_GOOGLE_FONTS_API}/{license_dir}/{dirname}",
+            headers=headers,
+        )
+        if res.status_code == 404:
+            continue
+        res.raise_for_status()
+        data = res.json()
+        if isinstance(data, list) and data:
+            return data
+    return None
+
+
+def _pick_master_ttfs(entries: list[dict[str, Any]]) -> list[dict[str, str]]:
+    ttf = [
+        item
+        for item in entries
+        if str(item.get("name") or "").lower().endswith(".ttf")
+        and item.get("download_url")
+    ]
+    variable = [item for item in ttf if _VARIABLE_TTF_RE.search(str(item["name"]))]
+    chosen = variable or ttf
+    picked: list[dict[str, str]] = []
+    for item in chosen:
+        name = str(item["name"])
+        italic = "italic" in name.lower()
+        picked.append(
+            {
+                "name": name,
+                "url": str(item["download_url"]),
+                "style": "italic" if italic else "normal",
+            }
+        )
+    picked.sort(key=lambda item: (item["style"] != "normal", item["name"]))
+    return picked
+
+
 async def download_google_font(
     slug: str,
     family: str,
     weights: list[int] | None = None,
     settings: Settings | None = None,
 ) -> dict[str, Any]:
-    """Download WOFF2 files via Google Fonts CSS2 API into assets/fonts/."""
+    """Download full google/fonts masters into assets/fonts/ as WOFF2."""
     settings = settings or get_settings()
-    weights = weights or [400, 700]
-    weights = sorted({int(w) for w in weights if int(w) > 0})
-    if not weights:
-        weights = [400]
+    family = family.strip()
+    font_id = await _fontsource_id_for_family(family)
+    headers = {"User-Agent": "RubyQuill"}
 
-    # CSS2 family param: spaces -> +
-    family_param = family.strip().replace(" ", "+")
-    weight_part = ";".join(str(w) for w in weights)
-    css_url = (
-        f"https://fonts.googleapis.com/css2?"
-        f"family={family_param}:wght@{weight_part}&display=swap"
-    )
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-            "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-        )
-    }
     async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
-        css_res = await client.get(css_url, headers=headers)
-        css_res.raise_for_status()
-        css_text = css_res.text
-        urls = _CSS_URL_RE.findall(css_text)
-        if not urls:
+        listing: list[dict[str, Any]] | None = None
+        for dirname in _google_dir_candidates(family, font_id):
+            listing = await _list_google_fonts_dir(client, dirname)
+            if listing:
+                break
+        if not listing:
             raise ValueError(
-                f"No WOFF2 files found for family '{family}'. "
-                "Check the family name and weights."
+                f"No google/fonts masters found for family '{family}'. "
+                "Check the family name."
             )
+        masters = _pick_master_ttfs(listing)
+        if not masters:
+            raise ValueError(f"No TTF masters found for family '{family}'.")
 
         dir_name = _family_dirname(family)
         target = fonts_dir(slug, settings) / dir_name
+        if target.exists():
+            for old in target.glob("*"):
+                if old.is_file():
+                    old.unlink()
         target.mkdir(parents=True, exist_ok=True)
 
         files: list[str] = []
-        # Pair urls with weights when possible by order in CSS
-        for idx, url in enumerate(urls):
-            weight = weights[min(idx, len(weights) - 1)]
-            filename = f"{weight}.woff2"
-            dest = target / filename
-            # If multiple faces same weight, disambiguate
-            if dest.exists() and idx > 0:
-                filename = f"{weight}_{idx}.woff2"
-                dest = target / filename
-            bin_res = await client.get(url, headers=headers)
+        faces: list[dict[str, Any]] = []
+        weight_values: set[int] = set()
+        variable = False
+        for item in masters:
+            bin_res = await client.get(item["url"], headers=headers)
             bin_res.raise_for_status()
-            dest.write_bytes(bin_res.content)
-            files.append(f"assets/fonts/{dir_name}/{filename}")
+            woff2, meta = _ttf_to_woff2_bytes(bin_res.content)
+            style = "italic" if meta["italic"] or item["style"] == "italic" else "normal"
+            if meta["variable"]:
+                filename = "italic.woff2" if style == "italic" else "roman.woff2"
+                variable = True
+            else:
+                filename = f"{int(meta['weight'])}-{style}.woff2"
+                weight_values.add(int(meta["weight"]))
+            dest = target / filename
+            dest.write_bytes(woff2)
+            rel = f"assets/fonts/{dir_name}/{filename}"
+            files.append(rel)
+            faces.append(
+                {
+                    "file": rel,
+                    "style": style,
+                    "weight": meta["weight_css"],
+                    "variable": bool(meta["variable"]),
+                }
+            )
+
+    if weights:
+        weight_values.update(int(w) for w in weights if int(w) > 0)
+    if not weight_values:
+        weight_values.update({400, 700})
 
     entry = {
         "id": uuid7_str(),
-        "family": family.strip(),
+        "family": family,
         "source": "google",
-        "weights": weights,
+        "weights": sorted(weight_values),
         "files": files,
+        "faces": faces,
+        "variable": variable,
     }
 
     cfg = _load_project_config(slug, settings)

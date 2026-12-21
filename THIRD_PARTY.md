@@ -75,10 +75,11 @@ No copyleft-strong npm packages were present in the lockfile.
 
 Core manuscript/UI fonts and emoji fallbacks under `frontend/public/fonts/core/`
 are **SIL Open Font License 1.1**. See that directory’s `NOTICE` and
-`OFL-1.1.txt`. Includes monochrome **Noto Emoji** and COLRv1 **Noto Color
+`OFL-1.1.txt`. Manuscript families are full roman/italic masters from
+google/fonts. Includes monochrome **Noto Emoji** and COLRv1 **Noto Color
 Emoji** (from googlefonts/noto-emoji). Project fonts downloaded at runtime from
-the Google Fonts / Fontsource ecosystem are expected to be OFL or similarly
-redistributable; keep upstream notices with any shipped font files.
+google/fonts are expected to be OFL or similarly redistributable; keep
+upstream notices with any shipped font files.
 
 EPUB emoji SVGs are rendered with **blackrenderer** (Apache-2.0), which is
 compatible with MPL-2.0.

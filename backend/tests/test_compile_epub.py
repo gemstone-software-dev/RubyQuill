@@ -271,6 +271,9 @@ def test_epub_package_contents(cinder_crown_project, settings, monkeypatch):
         assert "EPUB/xhtml/dedication.xhtml" in names
         assert "EPUB/xhtml/content-note.xhtml" in names
         assert "EPUB/css/book.css" in names
+        assert "EPUB/fonts/SourceSerif4/roman.woff2" in names
+        assert "EPUB/fonts/SourceSerif4/italic.woff2" in names
+        assert "EPUB/fonts/SourceSerif4/400-normal-0.woff2" not in names
         assert any(n.startswith("EPUB/xhtml/chapter-") for n in names)
         dedic = zf.read("EPUB/xhtml/dedication.xhtml").decode("utf-8")
         assert "trying the editor" in dedic

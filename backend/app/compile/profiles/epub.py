@@ -649,7 +649,7 @@ def render_epub(
         add_xhtml(file_id, fname, content)
 
     # CSS + fonts + remaining images to manifest
-    # IDs must include path dirs: core families share names like 400-normal-5.woff2.
+    # IDs must include path dirs: families can share names like roman.woff2.
     manifest.append(("css-book", "css/book.css", "text/css"))
     for font_path in sorted(fonts_dir.rglob("*")):
         if font_path.is_file():

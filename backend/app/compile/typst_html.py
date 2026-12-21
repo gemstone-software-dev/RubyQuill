@@ -157,16 +157,20 @@ def apply_text_style(
     attrs: dict[str, Any],
     *,
     interior: str,
-    smcp_families: set[str] | None = None,
+    smcp_families: set[str] | set[tuple[str, str]] | None = None,
     default_font_family: str | None = None,
 ) -> str:
     styled = body
     if attrs.get("small_caps") is True:
         family = attrs.get("font_family") or default_font_family
         family_name = family.strip() if isinstance(family, str) else ""
+        style = "italic" if attrs.get("italic") is True else "normal"
         # Typst `#smallcaps` only enables OpenType smcp/c2sc. Faces such as
         # Crimson Pro have no small-cap glyphs, so synthesize them instead.
-        if smcp_families is not None and family_name not in smcp_families:
+        has_smcp = False
+        if smcp_families is not None:
+            has_smcp = (family_name, style) in smcp_families or family_name in smcp_families
+        if smcp_families is not None and not has_smcp:
             styled = f"#rq-synth-smallcaps[{styled}]"
         else:
             styled = f"#smallcaps[{styled}]"
@@ -195,7 +199,7 @@ class TypstHtmlConverter:
         ornament_href: str = "images/rq-major-break.png",
         include_font_colors: bool = True,
         footnote_placement: str = "bottom-of-page",
-        smcp_families: set[str] | None = None,
+        smcp_families: set[str] | set[tuple[str, str]] | None = None,
         default_font_family: str | None = None,
         footnote_size_pt: float = 9.0,
     ) -> None:
@@ -551,7 +555,7 @@ def html_to_typst(
     ornament_href: str = "images/rq-major-break.png",
     include_font_colors: bool = True,
     footnote_placement: str = "bottom-of-page",
-    smcp_families: set[str] | None = None,
+    smcp_families: set[str] | set[tuple[str, str]] | None = None,
     default_font_family: str | None = None,
     footnote_size_pt: float = 9.0,
 ) -> str:

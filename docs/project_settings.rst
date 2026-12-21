@@ -112,10 +112,12 @@ Fonts
 -----
 
 * Review bundled **core** faces available to every project. Each
-  manuscript family includes roman and italic files so style **Italic**
-  and italic marks print with a real italic face.
-* Add **project fonts** from Google Fonts (stored as WOFF2 under the
-  project). New faces appear in the style picker alongside core fonts.
+  manuscript family includes roman and italic masters so style **Italic**
+  and italic marks print with a real italic face. Variable families
+  cover the family's weight axis.
+* Add **project fonts** from Google Fonts (stored as full WOFF2 masters
+  under the project, including italic when the family has it). New faces
+  appear in the style picker alongside core fonts.
 
 App chrome uses bundled Plex Sans and Source Serif; those are separate from
 manuscript style faces.

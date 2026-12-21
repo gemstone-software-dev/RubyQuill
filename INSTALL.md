@@ -76,6 +76,19 @@ python ../scripts/vendor_noto_color_emoji.py
 
 The raw `Noto-COLRv1.ttf` download is gitignored; only the WOFF2 is committed.
 
+### Regenerating core manuscript fonts (optional)
+
+Core families are vendored as full WOFF2 masters under
+`frontend/public/fonts/core/`. To refresh from google/fonts:
+
+```bash
+cd backend && source .venv/bin/activate
+pip install -r requirements.txt   # includes fonttools[woff]
+python ../scripts/vendor_core_fonts.py
+```
+
+Raw TTF downloads are cached under `frontend/.cache/core-fonts/` and gitignored.
+
 ---
 
 ## 2. Frontend

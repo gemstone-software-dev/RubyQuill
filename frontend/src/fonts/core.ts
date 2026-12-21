@@ -62,14 +62,27 @@ export function manuscriptFontFamilyStack(
 
 export function projectFontFaceCss(
   slugPath: string,
-  fonts: { family: string; weights: number[]; files: string[] }[]
+  fonts: {
+    family: string;
+    weights: number[];
+    files: string[];
+    faces?: { file: string; style?: string; weight?: string | number }[];
+  }[]
 ): string {
   const rules: string[] = [];
   for (const font of fonts) {
     for (let i = 0; i < font.files.length; i++) {
       const rel = font.files[i]!;
-      const weight = font.weights[Math.min(i, font.weights.length - 1)] ?? 400;
+      const face = font.faces?.[i];
       const name = rel.split("/").pop() ?? "";
+      const italic =
+        face?.style === "italic" || name.toLowerCase().includes("italic");
+      let weight: string | number =
+        face?.weight ?? font.weights[Math.min(i, font.weights.length - 1)] ?? 400;
+      if (face?.weight == null && (name === "roman.woff2" || name === "italic.woff2")) {
+        const nums = font.weights.filter((n) => n > 0);
+        weight = nums.length >= 2 ? `${Math.min(...nums)} ${Math.max(...nums)}` : (nums[0] ?? 400);
+      }
       const url = `/api/projects/${slugPath}/assets/fonts/${rel
         .replace(/^assets\/fonts\//, "")
         .split("/")
@@ -79,7 +92,7 @@ export function projectFontFaceCss(
         [
           "@font-face {",
           `  font-family: '${font.family}';`,
-          "  font-style: normal;",
+          `  font-style: ${italic ? "italic" : "normal"};`,
           `  font-weight: ${weight};`,
           "  font-display: swap;",
           `  src: url('${url}') format('woff2');`,

@@ -322,6 +322,11 @@ def test_folder_meta_epigraph_subtitle_section_opener_and_default_header(
         assert "width: 90%;" in css
         assert "max-width: 100%;" in css
         assert "max-width: 180px;" not in css
+        assert "fonts/SourceSerif4/roman.woff2" in names
+        assert "fonts/SourceSerif4/italic.woff2" in names
+        assert "fonts/SourceSerif4/400-normal-0.woff2" not in names
+        assert "font-weight: 200 900;" in css
+        assert "SourceSerif4/roman.woff2" in css
         index = zf.read("index.html").decode("utf-8")
         assert f'href="{opener.filename}"' in index
 

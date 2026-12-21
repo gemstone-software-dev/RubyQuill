@@ -21,7 +21,7 @@ from app.compile.ir import (
     build_compile_ir,
 )
 from app.compile.placeholders import expand_placeholders, normalize_var_spans_to_tokens
-from app.compile.print_fonts import families_with_smcp, prepare_print_fonts
+from app.compile.print_fonts import faces_with_smcp, prepare_print_fonts
 from app.compile.print_images import prepare_print_image, prepare_stock_ornament
 from app.compile.print_links import (
     PrintUrlCollector,
@@ -398,7 +398,7 @@ def _styled_heading(
     *,
     interior: str,
     level: int = 1,
-    smcp_families: set[str] | None = None,
+    smcp_families: set[str] | set[tuple[str, str]] | None = None,
     default_font_family: str | None = None,
 ) -> str:
     heading = (
@@ -421,7 +421,7 @@ def _styled_para(
     attrs: dict[str, Any],
     *,
     interior: str,
-    smcp_families: set[str] | None = None,
+    smcp_families: set[str] | set[tuple[str, str]] | None = None,
     default_font_family: str | None = None,
 ) -> str:
     body = apply_text_style(
@@ -487,7 +487,7 @@ def _toc_typst(
     *,
     custom_styles: dict[str, Any] | None,
     interior: str,
-    smcp_families: set[str] | None = None,
+    smcp_families: set[str] | set[tuple[str, str]] | None = None,
     default_font_family: str | None = None,
     extra_entries: list[TocEntry] | None = None,
 ) -> str:
@@ -557,7 +557,7 @@ def _page_heading(
     *,
     custom_styles: dict[str, Any] | None,
     interior: str,
-    smcp_families: set[str] | None = None,
+    smcp_families: set[str] | set[tuple[str, str]] | None = None,
     default_font_family: str | None = None,
 ) -> str:
     parts = [
@@ -624,7 +624,7 @@ def _convert_body(
     image_hrefs: dict[str, str],
     ornament_href: str,
     footnote_placement: str = "bottom-of-page",
-    smcp_families: set[str] | None = None,
+    smcp_families: set[str] | set[tuple[str, str]] | None = None,
     default_font_family: str | None = None,
     footnote_size_pt: float = 9.0,
     url_mode: str = "notes",
@@ -667,7 +667,7 @@ def _build_typst_source(
     settings: Settings,
     footnote_placement: str = "bottom-of-page",
     footnote_marker_style: str = "ordinal",
-    smcp_families: set[str] | None = None,
+    smcp_families: set[str] | set[tuple[str, str]] | None = None,
     print_cfg: dict[str, Any] | None = None,
 ) -> str:
     body_font = "Source Serif 4"
@@ -940,7 +940,7 @@ def render_print_pdf(
         emoji_clusters=emoji_clusters,
     )
     _flatten_fonts(font_files, fonts_dir)
-    smcp_families = families_with_smcp(font_files)
+    smcp_families = faces_with_smcp(font_files)
 
     report(55, "Writing Typst source")
     geometry = page_geometry(print_cfg, page_count=0)
