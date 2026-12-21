@@ -23,6 +23,7 @@ _CORE_DIR_BY_FAMILY: dict[str, str] = {
     "Libre Baskerville": "LibreBaskerville",
     "EB Garamond": "EBGaramond",
     "Crimson Pro": "CrimsonPro",
+    "Literata": "Literata",
     "Source Sans 3": "SourceSans3",
     "IBM Plex Sans": "IBMPlexSans",
     "Open Sans": "OpenSans",

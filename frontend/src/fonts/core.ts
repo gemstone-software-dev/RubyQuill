@@ -4,6 +4,7 @@ export const CORE_FONTS = [
   { family: "Libre Baskerville", role: "serif" },
   { family: "EB Garamond", role: "serif" },
   { family: "Crimson Pro", role: "serif" },
+  { family: "Literata", role: "serif" },
   { family: "Source Sans 3", role: "sans" },
   { family: "IBM Plex Sans", role: "sans" },
   { family: "Open Sans", role: "sans" },

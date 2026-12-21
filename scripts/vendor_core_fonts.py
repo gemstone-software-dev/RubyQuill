@@ -50,6 +50,12 @@ VARIABLE_FAMILIES: list[dict[str, str]] = [
         "italic": f"{GOOGLE_FONTS}/crimsonpro/CrimsonPro-Italic%5Bwght%5D.ttf",
     },
     {
+        "family": "Literata",
+        "dir": "Literata",
+        "roman": f"{GOOGLE_FONTS}/literata/Literata%5Bopsz%2Cwght%5D.ttf",
+        "italic": f"{GOOGLE_FONTS}/literata/Literata-Italic%5Bopsz%2Cwght%5D.ttf",
+    },
+    {
         "family": "Source Sans 3",
         "dir": "SourceSans3",
         "roman": f"{GOOGLE_FONTS}/sourcesans3/SourceSans3%5Bwght%5D.ttf",

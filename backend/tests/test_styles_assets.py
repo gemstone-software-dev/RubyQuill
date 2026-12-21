@@ -179,6 +179,7 @@ def test_core_fonts_endpoint(settings: Settings, monkeypatch) -> None:
     assert res.status_code == 200
     families = {f["family"] for f in res.json()["fonts"]}
     assert "Source Serif 4" in families
+    assert "Literata" in families
     assert "Noto Emoji" not in families
     emoji = client.get("/api/fonts/emoji")
     assert emoji.status_code == 200

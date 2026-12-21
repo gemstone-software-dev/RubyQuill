@@ -27,6 +27,7 @@ const NATIVE_SMALL_CAPS_FONTS = new Set([
   "EB Garamond",
   "Libre Baskerville",
   "Crimson Pro",
+  "Literata",
 ]);
 
 function blankStyle(name: string, kind: StyleKind): NamedStyle {

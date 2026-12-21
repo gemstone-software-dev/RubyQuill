@@ -429,6 +429,34 @@ def test_eb_garamond_and_source_sans_keep_smcp(tmp_path: Path) -> None:
     assert font_has_layout_feature(garamond, "smcp")
 
 
+def test_literata_keeps_smcp_on_roman_and_italic(tmp_path: Path) -> None:
+    files = prepare_print_fonts(
+        project_root=tmp_path,
+        dest_dir=tmp_path / "fonts",
+        custom_styles={
+            "paragraph": {
+                "normal": {"attrs": {"font_family": "Literata"}},
+            }
+        },
+    )
+    smcp = faces_with_smcp(files)
+    assert ("Literata", "normal") in smcp
+    assert ("Literata", "italic") in smcp
+    roman = next(
+        path
+        for path in files
+        if path.parent.name == "Literata" and path.name == "400-normal.ttf"
+    )
+    italic = next(
+        path
+        for path in files
+        if path.parent.name == "Literata" and path.name == "400-italic.ttf"
+    )
+    assert "Literata" in prepared_font_families([roman, italic])
+    assert font_has_layout_feature(roman, "smcp")
+    assert font_has_layout_feature(italic, "smcp")
+
+
 def test_color_interior_subsets_noto_color_emoji(tmp_path: Path) -> None:
     files = prepare_print_fonts(
         project_root=tmp_path,
