@@ -113,7 +113,8 @@ def _core_face_groups(core_root: Path) -> dict[tuple[str, int, str], list[Path]]
             m = re.match(r"^(\d{3})", woff.name)
             if m:
                 weight = int(m.group(1))
-            groups[(family_dir.name, weight, "normal")].append(woff)
+            style = "italic" if "italic" in woff.name.lower() else "normal"
+            groups[(family_dir.name, weight, style)].append(woff)
     return groups
 
 
@@ -282,9 +283,14 @@ def prepare_print_fonts(
                 dir_name = _family_dir_name(family)
                 src_dir = core_root / dir_name
                 if src_dir.is_dir():
-                    groups = {
-                        (family, 400, "normal"): sorted(src_dir.glob("*.woff2"))
-                    }
+                    groups = defaultdict(list)
+                    for woff in sorted(src_dir.glob("*.woff2")):
+                        weight = 400
+                        m = re.match(r"^(\d{3})", woff.name)
+                        if m:
+                            weight = int(m.group(1))
+                        style = "italic" if "italic" in woff.name.lower() else "normal"
+                        groups[(family, weight, style)].append(woff)
         family_dir = dest_dir / _safe_family_dir(family)
         for (_face_family, weight, style), slices in sorted(groups.items()):
             if not slices:

@@ -184,7 +184,9 @@ Fonts
 -----
 
 Style faces are limited to **bundled core fonts** plus any **project fonts**
-you add under Fonts settings. Operating-system fonts are not listed in the
+you add under Fonts settings. Core families ship roman and italic files, so
+a style with **Italic** checked uses a true italic face in the editor and
+in print. Operating-system fonts are not listed in the
 style picker: many system faces have restricted licenses that make them a
 poor fit for published manuscripts. Project fonts come from Google Fonts,
 which curates families with very generous licensing suitable for

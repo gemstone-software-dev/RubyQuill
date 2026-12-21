@@ -274,11 +274,12 @@ def _copy_core_font(core_root: Path, family: str, dest_fonts_dir: Path) -> str:
         m = re.match(r"^(\d{3})", woff.name)
         if m:
             weight = int(m.group(1))
+        style = "italic" if "italic" in woff.name.lower() else "normal"
         url = f"../fonts/{dir_name}/{woff.name}"
         rules.append(
             "@font-face {\n"
             f"  font-family: '{family}';\n"
-            "  font-style: normal;\n"
+            f"  font-style: {style};\n"
             f"  font-weight: {weight};\n"
             "  font-display: swap;\n"
             f"  src: url('{url}') format('woff2');\n"

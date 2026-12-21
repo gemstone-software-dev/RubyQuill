@@ -292,7 +292,7 @@ def test_woff2_slices_merge_to_one_ttf(tmp_path: Path) -> None:
     )
     serif = [path for path in files if "Source" in path.parent.name]
     assert serif
-    regular = next(path for path in serif if path.name.startswith("400-"))
+    regular = next(path for path in serif if path.name == "400-normal.ttf")
     cmap = TTFont(str(regular)).getBestCmap() or {}
     assert ord("A") in cmap
     assert 0x2014 in cmap
@@ -301,10 +301,48 @@ def test_woff2_slices_merge_to_one_ttf(tmp_path: Path) -> None:
     from app.compile.print_fonts import font_has_layout_feature
 
     assert font_has_layout_feature(regular, "smcp")
-    semibold = next(path for path in serif if path.name.startswith("600-"))
+    semibold = next(path for path in serif if path.name == "600-normal.ttf")
     assert font_has_layout_feature(semibold, "smcp")
+    italic = next(path for path in serif if path.name == "400-italic.ttf")
+    italic_font = TTFont(str(italic))
+    try:
+        assert bool(italic_font["OS/2"].fsSelection & 1)
+        assert ord("A") in (italic_font.getBestCmap() or {})
+    finally:
+        italic_font.close()
     # Default / mono interiors do not ship the color emoji face.
     assert not any("Color" in path.as_posix() for path in files)
+
+
+def test_print_fonts_include_open_sans_italic(tmp_path: Path) -> None:
+    files = prepare_print_fonts(
+        project_root=tmp_path,
+        dest_dir=tmp_path / "fonts",
+        custom_styles={
+            "paragraph": {
+                "chapter_subtitle": {
+                    "attrs": {"font_family": "Open Sans", "italic": True}
+                }
+            }
+        },
+    )
+    italic = next(
+        path
+        for path in files
+        if path.parent.name == "Open_Sans" and path.name == "400-italic.ttf"
+    )
+    font = TTFont(str(italic))
+    try:
+        assert bool(font["OS/2"].fsSelection & 1)
+        assert ord("A") in (font.getBestCmap() or {})
+        names = {
+            rec.toUnicode()
+            for rec in font["name"].names
+            if rec.nameID == 1 and rec.platformID == 3
+        }
+        assert "Open Sans" in names
+    finally:
+        font.close()
 
 
 def test_small_caps_synthesis_when_font_lacks_smcp(tmp_path: Path) -> None:

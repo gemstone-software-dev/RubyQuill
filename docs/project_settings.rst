@@ -109,7 +109,9 @@ The editor Home tab picks from this library.
 Fonts
 -----
 
-* Review bundled **core** faces available to every project.
+* Review bundled **core** faces available to every project. Each
+  manuscript family includes roman and italic files so style **Italic**
+  and italic marks print with a real italic face.
 * Add **project fonts** from Google Fonts (stored as WOFF2 under the
   project). New faces appear in the style picker alongside core fonts.
 
