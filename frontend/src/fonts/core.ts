@@ -25,6 +25,20 @@ export const DEFAULT_EMOJI_FONT_MONO = "Noto Emoji";
 export const DEFAULT_EMOJI_FONT_COLOR = "Noto Color Emoji";
 export const DEFAULT_EMOJI_EXPORT: EmojiExportMode = "auto";
 
+/** Bundled emoji faces for a role, plus project fonts and the current value. */
+export function emojiFontOptions(
+  role: "emoji_color" | "emoji_mono",
+  projectFonts: { family: string }[],
+  current: string
+): string[] {
+  const set = new Set<string>(
+    EMOJI_FONTS.filter((f) => f.role === role).map((f) => f.family)
+  );
+  projectFonts.forEach((f) => set.add(f.family));
+  if (current) set.add(current);
+  return [...set].sort((a, b) => a.localeCompare(b));
+}
+
 /** System color emoji names before the mono fallback (Chrome/Firefox/Edge). */
 export const SYSTEM_COLOR_EMOJI_FALLBACKS = [
   "Apple Color Emoji",

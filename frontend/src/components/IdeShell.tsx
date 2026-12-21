@@ -2863,6 +2863,7 @@ export function IdeShell({
               }}
               projectSlug={projectSlug}
               projectConfig={projectConfig}
+              projectFonts={projectFonts}
               includeIds={
                 compileIncludeIds ? [...compileIncludeIds] : null
               }

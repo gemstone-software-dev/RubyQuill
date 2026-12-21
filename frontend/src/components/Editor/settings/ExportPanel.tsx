@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/api/client";
 import type { ProjectConfig } from "@/api/types";
 import { Button } from "@/components/ui/button";
+import { AssetPickField } from "../AssetPickField";
 import { AssetPicker } from "../AssetPicker";
 import {
   TRIM_GROUPS,
@@ -391,114 +392,37 @@ export function ExportPanel({
                 Leave blank to use the project title ({config.title}).
               </span>
             </label>
-            <div className="flex flex-col gap-1">
-              <span className="text-ink-700">Cover image</span>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setPickerKind("cover");
-                    setPickerOpen(true);
-                  }}
-                >
-                  Choose…
-                </Button>
-                {coverImage ? (
-                  <>
-                    <span className="truncate text-xs text-ink-600">
-                      {coverImage}
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setCoverImage(null)}
-                    >
-                      Clear
-                    </Button>
-                  </>
-                ) : (
-                  <span className="text-xs text-ink-500">None</span>
-                )}
-              </div>
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-ink-700">Default chapter header image</span>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setPickerKind("default_header");
-                    setPickerOpen(true);
-                  }}
-                >
-                  Choose…
-                </Button>
-                {defaultChapterHeader ? (
-                  <>
-                    <span className="truncate text-xs text-ink-600">
-                      {defaultChapterHeader}
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setDefaultChapterHeader(null)}
-                    >
-                      Clear
-                    </Button>
-                  </>
-                ) : (
-                  <span className="text-xs text-ink-500">None</span>
-                )}
-              </div>
-              <span className="text-xs text-ink-500">
-                Used when a chapter has no header image of its own.
-              </span>
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-ink-700">Major break ornament</span>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setPickerKind("ornament");
-                    setPickerOpen(true);
-                  }}
-                >
-                  Choose…
-                </Button>
-                {majorBreakOrnament ? (
-                  <>
-                    <span className="truncate text-xs text-ink-600">
-                      {majorBreakOrnament}
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setMajorBreakOrnament(null)}
-                    >
-                      Use default
-                    </Button>
-                  </>
-                ) : (
-                  <span className="text-xs text-ink-500">
-                    Default triple quill (~20px)
-                  </span>
-                )}
-              </div>
-              <span className="text-xs text-ink-500">
-                Shown at binder major breaks in HTML/EPUB compile. Clear to
-                restore the stock ornament.
-              </span>
-            </div>
+            <AssetPickField
+              label="Cover image"
+              value={coverImage}
+              onChoose={() => {
+                setPickerKind("cover");
+                setPickerOpen(true);
+              }}
+              onClear={() => setCoverImage(null)}
+            />
+            <AssetPickField
+              label="Default chapter header image"
+              value={defaultChapterHeader}
+              hint="Used when a chapter has no header image of its own."
+              onChoose={() => {
+                setPickerKind("default_header");
+                setPickerOpen(true);
+              }}
+              onClear={() => setDefaultChapterHeader(null)}
+            />
+            <AssetPickField
+              label="Major break ornament"
+              value={majorBreakOrnament}
+              emptyLabel="Default triple quill (~20px)"
+              clearLabel="Use default"
+              hint="Shown at binder major breaks in HTML/EPUB compile. Clear to restore the stock ornament."
+              onChoose={() => {
+                setPickerKind("ornament");
+                setPickerOpen(true);
+              }}
+              onClear={() => setMajorBreakOrnament(null)}
+            />
             <label className="flex flex-col gap-1">
               <span className="text-ink-700">Content note</span>
               <textarea
@@ -562,39 +486,15 @@ export function ExportPanel({
                 onChange={(e) => setPrinterLine(e.target.value)}
               />
             </label>
-            <div className="flex flex-col gap-1">
-              <span className="text-ink-700">Imprint logo</span>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setPickerKind("imprint");
-                    setPickerOpen(true);
-                  }}
-                >
-                  Choose…
-                </Button>
-                {imprintLogo ? (
-                  <>
-                    <span className="truncate text-xs text-ink-600">
-                      {imprintLogo}
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setImprintLogo(null)}
-                    >
-                      Clear
-                    </Button>
-                  </>
-                ) : (
-                  <span className="text-xs text-ink-500">None</span>
-                )}
-              </div>
-            </div>
+            <AssetPickField
+              label="Imprint logo"
+              value={imprintLogo}
+              onChoose={() => {
+                setPickerKind("imprint");
+                setPickerOpen(true);
+              }}
+              onClear={() => setImprintLogo(null)}
+            />
             <label className="flex flex-col gap-1">
               <span className="text-ink-700">HTML profile</span>
               <select

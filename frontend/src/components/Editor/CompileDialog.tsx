@@ -1,16 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api } from "@/api/client";
-import type { CompileJob, FootnoteMarkerStyle, ProjectConfig } from "@/api/types";
+import type {
+  CompileJob,
+  FootnoteMarkerStyle,
+  ProjectConfig,
+  ProjectFont,
+} from "@/api/types";
 import { HelpButton } from "@/components/HelpButton";
 import { Button } from "@/components/ui/button";
 import {
   DEFAULT_EMOJI_EXPORT,
   DEFAULT_EMOJI_FONT_COLOR,
   DEFAULT_EMOJI_FONT_MONO,
-  EMOJI_FONTS,
+  emojiFontOptions,
   type EmojiExportMode,
 } from "@/fonts/core";
+import { AssetPickField } from "./AssetPickField";
+import { AssetPicker } from "./AssetPicker";
 import {
   CHAPTER_HEADING_OPTIONS,
   chapterHeadingFromConfig,
@@ -68,11 +75,14 @@ type CompileOverrides = {
   chapter_heading_format: ChapterHeadingFormat;
 };
 
+type AssetPickerKind = "imprint" | "cover" | "ornament" | "default_header";
+
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   projectSlug: string;
   projectConfig?: ProjectConfig | null;
+  projectFonts?: ProjectFont[];
   includeIds: string[] | null;
   exportTemplatesPath?: string;
 };
@@ -142,6 +152,7 @@ export function CompileDialog({
   onOpenChange,
   projectSlug,
   projectConfig,
+  projectFonts = [],
   includeIds,
   exportTemplatesPath,
 }: Props) {
@@ -156,6 +167,8 @@ export function CompileDialog({
     overridesFromConfig(projectConfig)
   );
   const [resetting, setResetting] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerKind, setPickerKind] = useState<AssetPickerKind>("imprint");
   const pollRef = useRef<number | null>(null);
 
   const stopPoll = useCallback(() => {
@@ -172,6 +185,7 @@ export function CompileDialog({
       setError(null);
       setBusy(false);
       setTab("targets");
+      setPickerOpen(false);
       return;
     }
     const targets = projectConfig?.compile_targets?.length
@@ -285,6 +299,26 @@ export function CompileDialog({
 
   const fieldClass =
     "rounded border border-ink-200 bg-paper px-2 py-1.5";
+
+  const colorEmojiOptions = useMemo(
+    () =>
+      emojiFontOptions(
+        "emoji_color",
+        projectFonts,
+        overrides.emoji_font_color
+      ),
+    [projectFonts, overrides.emoji_font_color]
+  );
+  const monoEmojiOptions = useMemo(
+    () =>
+      emojiFontOptions("emoji_mono", projectFonts, overrides.emoji_font_mono),
+    [projectFonts, overrides.emoji_font_mono]
+  );
+
+  const openPicker = (kind: AssetPickerKind) => {
+    setPickerKind(kind);
+    setPickerOpen(true);
+  };
 
   return (
     <Dialog.Root
@@ -433,65 +467,48 @@ export function CompileDialog({
                       )}
                     </label>
                   ))}
-                  <label className="flex flex-col gap-1">
-                    <span className="text-ink-700">Cover image path</span>
-                    <input
-                      className={fieldClass}
-                      value={overrides.cover_image || ""}
-                      placeholder="assets/images/…"
-                      onChange={(e) =>
-                        setOverrides((prev) => ({
-                          ...prev,
-                          cover_image: e.target.value.trim() || null,
-                        }))
-                      }
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="text-ink-700">Imprint logo path</span>
-                    <input
-                      className={fieldClass}
-                      value={overrides.imprint_logo || ""}
-                      placeholder="assets/images/…"
-                      onChange={(e) =>
-                        setOverrides((prev) => ({
-                          ...prev,
-                          imprint_logo: e.target.value.trim() || null,
-                        }))
-                      }
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="text-ink-700">
-                      Default chapter header image path
-                    </span>
-                    <input
-                      className={fieldClass}
-                      value={overrides.default_chapter_header_image || ""}
-                      placeholder="assets/images/…"
-                      onChange={(e) =>
-                        setOverrides((prev) => ({
-                          ...prev,
-                          default_chapter_header_image:
-                            e.target.value.trim() || null,
-                        }))
-                      }
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="text-ink-700">Major break ornament path</span>
-                    <input
-                      className={fieldClass}
-                      value={overrides.major_break_ornament || ""}
-                      placeholder="assets/images/… or blank for stock"
-                      onChange={(e) =>
-                        setOverrides((prev) => ({
-                          ...prev,
-                          major_break_ornament: e.target.value.trim() || null,
-                        }))
-                      }
-                    />
-                  </label>
+                  <AssetPickField
+                    label="Cover image"
+                    value={overrides.cover_image}
+                    onChoose={() => openPicker("cover")}
+                    onClear={() =>
+                      setOverrides((prev) => ({ ...prev, cover_image: null }))
+                    }
+                  />
+                  <AssetPickField
+                    label="Imprint logo"
+                    value={overrides.imprint_logo}
+                    onChoose={() => openPicker("imprint")}
+                    onClear={() =>
+                      setOverrides((prev) => ({ ...prev, imprint_logo: null }))
+                    }
+                  />
+                  <AssetPickField
+                    label="Default chapter header image"
+                    value={overrides.default_chapter_header_image}
+                    hint="Used when a chapter has no header image of its own."
+                    onChoose={() => openPicker("default_header")}
+                    onClear={() =>
+                      setOverrides((prev) => ({
+                        ...prev,
+                        default_chapter_header_image: null,
+                      }))
+                    }
+                  />
+                  <AssetPickField
+                    label="Major break ornament"
+                    value={overrides.major_break_ornament}
+                    emptyLabel="Default triple quill (~20px)"
+                    clearLabel="Use default"
+                    hint="Shown at binder major breaks in HTML/EPUB compile. Clear to restore the stock ornament."
+                    onChoose={() => openPicker("ornament")}
+                    onClear={() =>
+                      setOverrides((prev) => ({
+                        ...prev,
+                        major_break_ornament: null,
+                      }))
+                    }
+                  />
                   <label className="flex flex-col gap-1">
                     <span className="text-ink-700">HTML profile</span>
                     <select
@@ -840,7 +857,7 @@ export function CompileDialog({
                 <div className="space-y-3">
                   <label className="flex flex-col gap-1">
                     <span className="text-ink-700">Color emoji font</span>
-                    <input
+                    <select
                       className={fieldClass}
                       value={overrides.emoji_font_color}
                       onChange={(e) =>
@@ -849,14 +866,20 @@ export function CompileDialog({
                           emoji_font_color: e.target.value,
                         }))
                       }
-                    />
+                    >
+                      {colorEmojiOptions.map((family) => (
+                        <option key={family} value={family}>
+                          {family}
+                        </option>
+                      ))}
+                    </select>
                     <span className="text-xs text-ink-500">
-                      Bundled default: {EMOJI_FONTS[1].family}
+                      Used while editing (and for color HTML export).
                     </span>
                   </label>
                   <label className="flex flex-col gap-1">
                     <span className="text-ink-700">Mono emoji font</span>
-                    <input
+                    <select
                       className={fieldClass}
                       value={overrides.emoji_font_mono}
                       onChange={(e) =>
@@ -865,9 +888,16 @@ export function CompileDialog({
                           emoji_font_mono: e.target.value,
                         }))
                       }
-                    />
+                    >
+                      {monoEmojiOptions.map((family) => (
+                        <option key={family} value={family}>
+                          {family}
+                        </option>
+                      ))}
+                    </select>
                     <span className="text-xs text-ink-500">
-                      Bundled default: {EMOJI_FONTS[0].family}
+                      Fallback for B&amp;W / print and when color glyphs are
+                      unavailable.
                     </span>
                   </label>
                   <label className="flex flex-col gap-1">
@@ -970,6 +1000,26 @@ export function CompileDialog({
           </div>
         </Dialog.Content>
       </Dialog.Portal>
+      <AssetPicker
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        projectSlug={projectSlug}
+        onSelect={(img) => {
+          setOverrides((prev) => {
+            if (pickerKind === "cover") {
+              return { ...prev, cover_image: img.path };
+            }
+            if (pickerKind === "ornament") {
+              return { ...prev, major_break_ornament: img.path };
+            }
+            if (pickerKind === "default_header") {
+              return { ...prev, default_chapter_header_image: img.path };
+            }
+            return { ...prev, imprint_logo: img.path };
+          });
+          setPickerOpen(false);
+        }}
+      />
     </Dialog.Root>
   );
 }

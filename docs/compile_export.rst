@@ -25,8 +25,12 @@ From the Project ribbon, choose **Compile**.
 * Each tab prefills from project settings. Edits apply to **this compile
   only** and are not written back unless you save them in Project
   settings. Overrides cover export metadata, print trim/bleed/interior
-  and layout, footnote placement and markers, emoji export, and chapter
-  heading format.
+  and layout, footnote placement and markers, emoji fonts and export,
+  and chapter heading format. On **Export**, choose cover, imprint logo,
+  default chapter header, and major-break ornament from the project
+  image library, the same **Choose…** controls as Project settings. On
+  **Emoji**, pick color and mono fonts from the bundled and project
+  faces.
 * **Reset EPUB front matter templates** on the Export tab restores the
   binder EPUB role scenes under Front Matter → EPUB (and the cover
   template) from stock (after confirm).

@@ -5,7 +5,7 @@ import {
   DEFAULT_EMOJI_EXPORT,
   DEFAULT_EMOJI_FONT_COLOR,
   DEFAULT_EMOJI_FONT_MONO,
-  EMOJI_FONTS,
+  emojiFontOptions,
   type EmojiExportMode,
 } from "@/fonts/core";
 import { Button } from "@/components/ui/button";
@@ -51,23 +51,15 @@ export function EmojiPanel({
     setError(null);
   }, [active, config]);
 
-  const colorOptions = useMemo(() => {
-    const set = new Set<string>(
-      EMOJI_FONTS.filter((f) => f.role === "emoji_color").map((f) => f.family)
-    );
-    projectFonts.forEach((f) => set.add(f.family));
-    set.add(emojiColor);
-    return [...set].sort((a, b) => a.localeCompare(b));
-  }, [projectFonts, emojiColor]);
+  const colorOptions = useMemo(
+    () => emojiFontOptions("emoji_color", projectFonts, emojiColor),
+    [projectFonts, emojiColor]
+  );
 
-  const monoOptions = useMemo(() => {
-    const set = new Set<string>(
-      EMOJI_FONTS.filter((f) => f.role === "emoji_mono").map((f) => f.family)
-    );
-    projectFonts.forEach((f) => set.add(f.family));
-    set.add(emojiMono);
-    return [...set].sort((a, b) => a.localeCompare(b));
-  }, [projectFonts, emojiMono]);
+  const monoOptions = useMemo(
+    () => emojiFontOptions("emoji_mono", projectFonts, emojiMono),
+    [projectFonts, emojiMono]
+  );
 
   const save = async () => {
     setSaving(true);
