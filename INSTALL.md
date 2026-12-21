@@ -264,6 +264,9 @@ projects_dir = "/home/you/.local/share/RubyQuill"
 # keep = 14
 # path_style = true
 # credentials_file = "…"  # advanced override; UI uses the default managed path
+
+# Keep Typst print workdirs after PDF compile (debugging)
+# keep_print_workdir = false
 ```
 
 Credentials are set in **App Config → Cloud backup settings… → Set credentials…**. The app writes `$XDG_CONFIG_HOME/RubyQuill/cloud_backup.credentials.toml` (`chmod 600`):

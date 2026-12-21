@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import shutil
 import threading
 import zipfile
 from datetime import datetime, timezone
@@ -22,11 +24,17 @@ from app.fs.paths import resolve_project
 from app.fs.project import ProjectService
 from app.uuid7 import uuid7_str
 
+logger = logging.getLogger(__name__)
+
 _active_lock = threading.Lock()
 _active_jobs: dict[str, str] = {}  # slug -> job_id
 _threads: dict[str, threading.Thread] = {}
 
 SUPPORTED_TARGETS = frozenset({"html", "epub", "pdf"})
+COMPILE_JOB_KEEP = 3
+_RESERVED_EXPORT_DIRS = frozenset({"jobs", "asset_optimize"})
+_LIVE_STATUSES = frozenset({"queued", "running"})
+_FINISHED_STATUSES = frozenset({"done", "error"})
 
 
 class CompileBusyError(RuntimeError):
@@ -75,6 +83,97 @@ def _update_job(root: Path, job: dict[str, Any], **patch: Any) -> dict[str, Any]
     job["updated_at"] = _now_iso()
     _write_job(root, job)
     return job
+
+
+def compile_job_is_live(project_slug: str, job_id: str) -> bool:
+    """True when this slug's worker thread still owns ``job_id``."""
+    with _active_lock:
+        return _active_jobs.get(project_slug) == job_id
+
+
+def _live_compile_job_id(project_slug: str) -> str | None:
+    with _active_lock:
+        return _active_jobs.get(project_slug)
+
+
+def _job_sort_key(job: dict[str, Any]) -> tuple[str, str]:
+    return (str(job.get("created_at") or ""), str(job.get("id") or ""))
+
+
+def _delete_compile_job(root: Path, job_id: str) -> None:
+    job_dir = root / "_exports" / job_id
+    if job_dir.is_dir():
+        shutil.rmtree(job_dir, ignore_errors=True)
+    (_jobs_dir(root) / f"{job_id}.json").unlink(missing_ok=True)
+
+
+def prune_compile_jobs(
+    project_slug: str,
+    *,
+    settings: Settings | None = None,
+    keep: int = COMPILE_JOB_KEEP,
+) -> int:
+    """Keep the newest finished compile jobs; drop leftovers. Returns delete count."""
+    settings = settings or get_settings()
+    root = resolve_project(project_slug, settings)
+    ensure_export_layout(root)
+    exports = root / "_exports"
+    live_id = _live_compile_job_id(project_slug)
+    keep_n = max(0, int(keep))
+
+    finished: list[dict[str, Any]] = []
+    jobs_dir = _jobs_dir(root)
+    for path in jobs_dir.glob("*.json"):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                job = json.load(fh)
+        except (OSError, json.JSONDecodeError):
+            logger.warning("skipping unreadable compile job %s", path)
+            continue
+        if not isinstance(job, dict):
+            continue
+        job_id = str(job.get("id") or path.stem)
+        job["id"] = job_id
+        status = str(job.get("status") or "")
+        if job_id == live_id:
+            continue
+        if status in _LIVE_STATUSES:
+            _update_job(
+                root,
+                job,
+                status="error",
+                message="Compile interrupted",
+                error="Compile interrupted",
+            )
+            status = "error"
+        if status in _FINISHED_STATUSES or status not in _LIVE_STATUSES:
+            finished.append(job)
+
+    finished.sort(key=_job_sort_key)
+    keep_ids = {str(job["id"]) for job in finished[-keep_n:]} if keep_n else set()
+    if live_id:
+        keep_ids.add(live_id)
+
+    removed = 0
+    for job in finished:
+        job_id = str(job["id"])
+        if job_id in keep_ids:
+            continue
+        _delete_compile_job(root, job_id)
+        removed += 1
+
+    if exports.is_dir():
+        for child in exports.iterdir():
+            if not child.is_dir() or child.name in _RESERVED_EXPORT_DIRS:
+                continue
+            if child.name in keep_ids or child.name == live_id:
+                continue
+            json_path = jobs_dir / f"{child.name}.json"
+            if json_path.is_file():
+                continue
+            shutil.rmtree(child, ignore_errors=True)
+            removed += 1
+    return removed
 
 
 def _normalize_targets(targets: list[str] | None) -> list[str]:
@@ -266,6 +365,10 @@ def run_compile_job(
             if _active_jobs.get(project_slug) == job_id:
                 _active_jobs.pop(project_slug, None)
             _threads.pop(job_id, None)
+        try:
+            prune_compile_jobs(project_slug, settings=settings)
+        except Exception:
+            logger.exception("compile job prune failed for %s", project_slug)
 
 
 # Back-compat alias

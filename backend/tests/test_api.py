@@ -24,6 +24,7 @@ def test_config_get_put(settings: Settings, monkeypatch):
     got = client.get("/api/config")
     assert got.status_code == 200
     assert got.json()["config"]["lock_stale_seconds"] == 1800
+    assert "keep_print_workdir" not in got.json()["config"]
 
     put = client.put(
         "/api/config",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any, Literal, Optional
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
@@ -37,6 +38,9 @@ from app.fs.tree import (
 )
 from app.fs import trash as trash_fs
 from app.fs.ops_wal import recover_ops
+from app.compile.jobs import prune_compile_jobs
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -391,6 +395,10 @@ def open_project(slug: str, body: OpenProjectBody) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     # Finish any structural ops interrupted by a crash before serving the tree.
     recover_ops(project_slug, user_id=user["id"])
+    try:
+        prune_compile_jobs(project_slug)
+    except Exception:
+        logger.exception("compile job prune failed for %s", project_slug)
     bundle_import = None
     git_conflict = None
     if is_project_shared(project_slug):

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from app.compile.profiles.pdf import pdf_page_count, render_print_pdf
+from app.compile.profiles.pdf import compile_pdf, pdf_page_count, render_print_pdf
 from app.compile.print_settings import page_geometry
 from app.config import Settings
 from app.fs.paths import resolve_project
@@ -422,3 +422,30 @@ def test_print_type_scale_can_disable_and_custom_width(
     custom = _print_source(slug, settings, "pdf-scale-custom")
     assert "size: 9.6pt" in custom
     assert "leading: 0.3em" in custom
+
+
+def test_compile_pdf_drops_print_workdir_by_default(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    result = compile_pdf(slug, "pdf-drop-print", settings=settings)
+    artifact = Path(result["artifact_path"])
+    assert artifact.is_file()
+    assert artifact.read_bytes().startswith(b"%PDF-1.4")
+    work = resolve_project(slug, settings) / "_exports" / "pdf-drop-print" / "print"
+    assert not work.exists()
+
+
+def test_compile_pdf_keeps_print_workdir_when_configured(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    settings.keep_print_workdir = True
+    slug = cinder_crown_project["slug"]
+    result = compile_pdf(slug, "pdf-keep-print", settings=settings)
+    artifact = Path(result["artifact_path"])
+    assert artifact.is_file()
+    work = resolve_project(slug, settings) / "_exports" / "pdf-keep-print" / "print"
+    assert (work / "book.typ").is_file()
+    assert (work / "book.pdf").is_file()

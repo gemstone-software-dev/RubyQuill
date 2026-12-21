@@ -114,6 +114,7 @@ def test_default_toml_comments_out_durations():
     assert '# lock_heartbeat_disk = "2m"' in text
     assert "# [cloud_backup]" in text
     assert '# frequency = "6h"' in text
+    assert "# keep_print_workdir = false" in text
     live = [
         line
         for line in text.splitlines()
@@ -155,3 +156,33 @@ def test_settings_include_session_ttls(settings: Settings):
     assert settings.session_store_ttl_seconds == 5 * 7 * 24 * 3600
     cfg = load_app_config(create_if_missing=False)
     assert cfg["lock_stale_seconds"] == 1800
+
+
+def test_keep_print_workdir_defaults_false_and_survives_save(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    xdg_config = tmp_path / "config"
+    xdg_data = tmp_path / "data"
+    xdg_config.mkdir()
+    xdg_data.mkdir()
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_config))
+    monkeypatch.setenv("XDG_DATA_HOME", str(xdg_data))
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    (tmp_path / "home").mkdir()
+
+    resolved = resolve_app_config({"projects_dir": str(xdg_data / "RubyQuill")})
+    assert resolved["keep_print_workdir"] is False
+
+    save_app_config(
+        {
+            "projects_dir": str(xdg_data / "RubyQuill"),
+            "keep_print_workdir": True,
+        }
+    )
+    on_disk = tomllib.loads(app_config_path().read_text(encoding="utf-8"))
+    assert on_disk["keep_print_workdir"] is True
+
+    updated = update_app_config({"wal_max_flush": "3m"})
+    assert updated["keep_print_workdir"] is True
+    on_disk = tomllib.loads(app_config_path().read_text(encoding="utf-8"))
+    assert on_disk["keep_print_workdir"] is True

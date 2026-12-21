@@ -43,6 +43,7 @@ DEFAULT_CLOUD_BACKUP_FREQUENCY_SECONDS = 6 * 60 * 60
 DEFAULT_CLOUD_BACKUP_KEEP = 14
 DEFAULT_CLOUD_BACKUP_PREFIX = "rubyquill/"
 DEFAULT_CLOUD_BACKUP_REGION = "us-east-1"
+DEFAULT_KEEP_PRINT_WORKDIR = False
 
 # Human TOML key → (legacy *_seconds key, default display, default seconds)
 _DURATION_SPECS: dict[str, tuple[str, str, int]] = {
@@ -237,6 +238,21 @@ def cloud_backup_toml_payload(resolved: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _as_bool(value: Any, *, key: str, default: bool) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    text = str(value).strip().lower()
+    if text in {"1", "true", "yes", "on"}:
+        return True
+    if text in {"0", "false", "no", "off", ""}:
+        return False
+    raise ValueError(f"{key} must be a boolean")
+
+
 def _display_for_seconds(seconds: int, preferred_default: str) -> str:
     """Prefer the known default string when seconds match; else compact format."""
     try:
@@ -293,6 +309,11 @@ def resolve_app_config(raw: dict[str, Any]) -> dict[str, Any]:
         out[legacy] = seconds
 
     out["cloud_backup"] = resolve_cloud_backup_config(raw.get("cloud_backup"))
+    out["keep_print_workdir"] = _as_bool(
+        raw.get("keep_print_workdir"),
+        key="keep_print_workdir",
+        default=DEFAULT_KEEP_PRINT_WORKDIR,
+    )
     return out
 
 
@@ -333,6 +354,9 @@ def default_config_toml_text(projects_dir: str | None = None) -> str:
         f"# keep = {DEFAULT_CLOUD_BACKUP_KEEP}\n"
         f'# credentials_file = "{default_cloud_backup_credentials_file()}"\n'
         "# path_style = true\n"
+        "\n"
+        "# Keep Typst print workdirs after PDF compile (debugging)\n"
+        f"# keep_print_workdir = {str(DEFAULT_KEEP_PRINT_WORKDIR).lower()}\n"
     )
 
 
@@ -404,6 +428,8 @@ def save_app_config(config: dict[str, Any]) -> Path:
     for human in _DURATION_SPECS:
         payload[human] = resolved[human]
     payload["cloud_backup"] = cloud_backup_toml_payload(resolved["cloud_backup"])
+    if resolved.get("keep_print_workdir"):
+        payload["keep_print_workdir"] = True
 
     # Validate before write
     resolve_app_config(payload)

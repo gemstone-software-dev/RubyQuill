@@ -911,6 +911,7 @@ def compile_pdf(
 ) -> dict[str, Any]:
     from app.fs.backup_restore import download_basename
 
+    settings = settings or get_settings()
     pdf_path = render_print_pdf(
         project_slug,
         job_id=job_id,
@@ -920,6 +921,10 @@ def compile_pdf(
         config_override=config_override,
         ir=ir,
     )
+    if not settings.keep_print_workdir:
+        work = pdf_path.parent / "print"
+        if work.exists():
+            shutil.rmtree(work, ignore_errors=True)
     try:
         cfg = ProjectService(settings).get(project_slug)
     except FileNotFoundError:

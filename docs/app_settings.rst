@@ -86,9 +86,16 @@ and **Save**. Prefer the suffixed duration keys:
    # lock_stale = "30m"
    # wal_max_flush = "3m"
    # lock_request_timeout = "45s"
+   # keep_print_workdir = false
 
 Legacy ``*_seconds`` integer keys are still read, then rewritten as human
 duration keys on the next save.
+
+``keep_print_workdir`` is a hidden debugging flag. Leave it commented or
+``false`` so print PDF compile deletes the Typst workdir after the
+downloadable PDF is written. Set it to ``true`` in ``config.toml`` to keep
+``_exports/{job_id}/print/`` for retained jobs. App Config does not show
+this key; **Save** preserves a hand-edited ``true``.
 
 Cloud backup
 ------------

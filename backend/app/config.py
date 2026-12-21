@@ -14,6 +14,7 @@ from app.app_config import (
     DEFAULT_CLOUD_BACKUP_PREFIX,
     DEFAULT_CLOUD_BACKUP_REGION,
     DEFAULT_GIT_AUTO_COMMIT_SECONDS,
+    DEFAULT_KEEP_PRINT_WORKDIR,
     DEFAULT_LOCK_HEARTBEAT_DISK_SECONDS,
     DEFAULT_LOCK_REQUEST_TIMEOUT_SECONDS,
     DEFAULT_LOCK_STALE_SECONDS,
@@ -65,6 +66,7 @@ class Settings(BaseModel):
     git_auto_commit_interval_seconds: int = DEFAULT_GIT_AUTO_COMMIT_SECONDS
     session_cookie_max_age_seconds: int = DEFAULT_SESSION_COOKIE_MAX_AGE_SECONDS
     session_store_ttl_seconds: int = DEFAULT_SESSION_STORE_TTL_SECONDS
+    keep_print_workdir: bool = DEFAULT_KEEP_PRINT_WORKDIR
     cloud_backup: CloudBackupSettings = Field(default_factory=CloudBackupSettings)
     cors_origins: list[str] = Field(
         default_factory=lambda: [
@@ -96,6 +98,7 @@ def settings_from_app_config(*, create_if_missing: bool = True) -> Settings:
         ),
         session_cookie_max_age_seconds=int(cfg["session_cookie_max_age_seconds"]),
         session_store_ttl_seconds=int(cfg["session_store_ttl_seconds"]),
+        keep_print_workdir=bool(cfg.get("keep_print_workdir", DEFAULT_KEEP_PRINT_WORKDIR)),
         cloud_backup=CloudBackupSettings(
             enabled=bool(cb.get("enabled", False)),
             endpoint=str(cb.get("endpoint") or ""),
