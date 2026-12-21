@@ -12,6 +12,9 @@ export type PrintInterior = "mono" | "color";
 export type PrintUnit = "in" | "mm";
 export type FrontMatterFolios = "none" | "roman";
 export type FolioPlacement = "bottom-center" | "upper-outer";
+export type PrintUrlMode = "notes" | "markdown" | "inline";
+export type PrintUrlMarkerStyle = "alpha" | "roman";
+export type PrintUrlPlacement = "end-of-chapter" | "back-matter";
 
 export type PrintSettings = {
   trim_id: TrimId;
@@ -26,6 +29,9 @@ export type PrintSettings = {
   chapter_recto: boolean;
   even_page_count: boolean;
   scale_type_for_trim: boolean;
+  url_mode: PrintUrlMode;
+  url_marker_style: PrintUrlMarkerStyle;
+  url_placement: PrintUrlPlacement;
 };
 
 export const DEFAULT_PRINT: PrintSettings = {
@@ -41,6 +47,9 @@ export const DEFAULT_PRINT: PrintSettings = {
   chapter_recto: true,
   even_page_count: true,
   scale_type_for_trim: true,
+  url_mode: "notes",
+  url_marker_style: "alpha",
+  url_placement: "end-of-chapter",
 };
 
 export const TRIM_GROUPS: {
@@ -174,6 +183,13 @@ export function printFromConfig(raw: unknown): PrintSettings {
   const folios = data.front_matter_folios === "roman" ? "roman" : "none";
   const placement =
     data.folio_placement === "upper-outer" ? "upper-outer" : "bottom-center";
+  const urlMode =
+    data.url_mode === "markdown" || data.url_mode === "inline"
+      ? data.url_mode
+      : "notes";
+  const urlMarker = data.url_marker_style === "roman" ? "roman" : "alpha";
+  const urlPlacement =
+    data.url_placement === "back-matter" ? "back-matter" : "end-of-chapter";
   return {
     trim_id: TRIM_IDS.has(trim) ? (trim as TrimId) : "trade",
     custom_width: Number.isFinite(width) && width > 0 ? width : DEFAULT_PRINT.custom_width,
@@ -190,5 +206,8 @@ export function printFromConfig(raw: unknown): PrintSettings {
     chapter_recto: data.chapter_recto !== false,
     even_page_count: data.even_page_count !== false,
     scale_type_for_trim: data.scale_type_for_trim !== false,
+    url_mode: urlMode,
+    url_marker_style: urlMarker,
+    url_placement: urlPlacement,
   };
 }

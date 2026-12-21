@@ -4,6 +4,7 @@ import type { ProjectConfig } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { AssetPickField } from "../AssetPickField";
 import { AssetPicker } from "../AssetPicker";
+import { PrintUrlFields } from "../PrintUrlFields";
 import {
   TRIM_GROUPS,
   TRIM_HELP,
@@ -380,6 +381,11 @@ export function ExportPanel({
                 )}
               </span>
             </label>
+            <PrintUrlFields
+              print={printSettings}
+              fieldClass="rounded border border-ink-200 bg-paper px-2 py-1.5"
+              onChange={setPrintSettings}
+            />
             <label className="flex flex-col gap-1">
               <span className="text-ink-700">Book title</span>
               <input

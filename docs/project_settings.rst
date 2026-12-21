@@ -71,12 +71,14 @@ Configure book export metadata used by HTML and EPUB compile:
   current type sizes and retargets screen-like body line height for the
   trim. Trade and Royal use 90% and line height 1.40. Pocket uses 80%
   and 1.30. HTML, EPUB, and the editor keep the project styles.
+* **Print URL display** — **URL notes** (default), **Link text only**,
+  or **Replace text with the URL**. URL notes use letter markers by
+  default, or lowercase roman, and collect at the end of the chapter or
+  in a back-matter **URLs** section.
 
-Trim, bleed, interior color, and print layout feed the print PDF compile. Real external
-links (web, mail, phone, SMS) print the destination in angle brackets
-after the link text, unless the text already is that destination.
-Footnotes and cross-references stay as labels. HTML and EPUB keep the
-original color images and clickable links.
+Trim, bleed, interior color, and print layout feed the print PDF compile.
+Print links stay plain text. Footnotes and cross-references stay as
+labels. HTML and EPUB keep the original color images and clickable links.
 
 These values feed the packages described in :ref:`help_compile`. Compile
 tabs can override these fields for a single job without saving here.

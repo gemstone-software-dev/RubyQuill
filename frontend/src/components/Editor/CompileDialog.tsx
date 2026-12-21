@@ -18,6 +18,7 @@ import {
 } from "@/fonts/core";
 import { AssetPickField } from "./AssetPickField";
 import { AssetPicker } from "./AssetPicker";
+import { PrintUrlFields } from "./PrintUrlFields";
 import {
   CHAPTER_HEADING_OPTIONS,
   chapterHeadingFromConfig,
@@ -807,6 +808,13 @@ export function CompileDialog({
                       )}
                     </span>
                   </label>
+                  <PrintUrlFields
+                    print={overrides.print}
+                    fieldClass={fieldClass}
+                    onChange={(print) =>
+                      setOverrides((prev) => ({ ...prev, print }))
+                    }
+                  />
                 </div>
               )}
 

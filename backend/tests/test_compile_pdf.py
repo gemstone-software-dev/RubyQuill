@@ -88,7 +88,9 @@ def test_print_pdf_compile_demo(cinder_crown_project, settings, monkeypatch) -> 
     source = (work / "book.typ").read_text(encoding="utf-8")
     assert "style guide" in source
     assert "https://example.com/guide" in source
-    assert r"\<https://example.com/guide\>" in source or "<https://example.com/guide>" in source
+    assert "#strong[URLs]" in source
+    assert r"\<https://example.com/guide\>" not in source
+    assert "#show link: set text" in source
     assert "#fn-" not in source
     assert 'link("#fn-' not in source
     assert "#footnote[" in source
@@ -230,6 +232,67 @@ def test_print_pdf_honors_footnote_placement(
     ).read_text(encoding="utf-8")
     assert "#footnote[" in override_src
     assert svc.get(slug)["footnote_placement"] == "end-of-chapter"
+
+
+def test_print_url_modes_and_back_matter(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    scene = _first_scene(slug)
+    scenes = SceneService(settings)
+    current = scenes.load("local_admin", slug, scene.id)
+    scenes.checkpoint(
+        "local_admin",
+        slug,
+        scene.id,
+        body_html=current.body_html
+        + '<p data-rq-style="normal">See the '
+        '<a href="https://example.com/guide">style guide</a>.</p>',
+        title=scene.title,
+    )
+
+    markdown = render_print_pdf(
+        slug,
+        job_id="pdf-url-markdown",
+        settings=settings,
+        config_override={"print": {"url_mode": "markdown"}},
+    )
+    assert markdown.read_bytes().startswith(b"%PDF-1.4")
+    markdown_src = _print_source(slug, settings, "pdf-url-markdown")
+    assert "style guide" in markdown_src
+    assert "#strong[URLs]" not in markdown_src
+    assert "https://example.com/guide" in markdown_src
+
+    inline = render_print_pdf(
+        slug,
+        job_id="pdf-url-inline",
+        settings=settings,
+        config_override={"print": {"url_mode": "inline"}},
+    )
+    assert inline.read_bytes().startswith(b"%PDF-1.4")
+    inline_src = _print_source(slug, settings, "pdf-url-inline")
+    assert "https://example.com/guide" in inline_src
+    assert "#strong[URLs]" not in inline_src
+
+    back = render_print_pdf(
+        slug,
+        job_id="pdf-url-back",
+        settings=settings,
+        config_override={
+            "print": {
+                "url_mode": "notes",
+                "url_marker_style": "roman",
+                "url_placement": "back-matter",
+            }
+        },
+    )
+    assert back.read_bytes().startswith(b"%PDF-1.4")
+    back_src = _print_source(slug, settings, "pdf-url-back")
+    assert "#[] <rq-urls>" in back_src
+    assert "https://example.com/guide" in back_src
+    assert "#super[i]" in back_src
+    assert ProjectService(settings).get(slug)["print"]["url_mode"] == "notes"
 
 
 def test_print_trim_override_does_not_mutate_project(

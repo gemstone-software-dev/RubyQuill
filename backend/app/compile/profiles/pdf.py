@@ -14,6 +14,7 @@ from app.compile.emoji_export import collect_emoji_clusters, resolve_emoji_fonts
 from app.compile.ir import (
     CompileIR,
     CompilePage,
+    TocEntry,
     _STOCK_MAJOR_ORNAMENT,
     _STOCK_MAJOR_ORNAMENT_KEY,
     base_placeholder_values,
@@ -22,7 +23,12 @@ from app.compile.ir import (
 from app.compile.placeholders import expand_placeholders, normalize_var_spans_to_tokens
 from app.compile.print_fonts import families_with_smcp, prepare_print_fonts
 from app.compile.print_images import prepare_print_image, prepare_stock_ornament
-from app.compile.print_links import rewrite_print_links
+from app.compile.print_links import (
+    PrintUrlCollector,
+    UrlNote,
+    html_has_url_notes,
+    rewrite_print_links,
+)
 from app.compile.print_settings import (
     format_pt,
     inside_margin_inches,
@@ -266,6 +272,7 @@ def _typst_preamble(
             "  },",
             ")",
             f'#set text(font: ({font_list}), size: {body_pt}pt, fill: {fill}, lang: "en", hyphenate: true)',
+            f"#show link: set text(fill: {fill})",
             f"#set par(justify: true, leading: {leading_em}em, first-line-indent: 1.5em)",
             "#show heading: set par(first-line-indent: 0em)",
             "#show heading: set block(sticky: true)",
@@ -456,6 +463,25 @@ def _heading_fonts(custom_styles: dict[str, Any] | None) -> list[str]:
     return fonts
 
 
+def _url_notes_typst(
+    notes: list[UrlNote],
+    *,
+    size_pt: float,
+    heading: bool = True,
+) -> str:
+    if not notes:
+        return ""
+    lines: list[str] = []
+    if heading:
+        lines.extend(["#v(1.2em)", "#strong[URLs]", "#v(0.55em)"])
+    for note in notes:
+        marker = escape_typst(note.marker)
+        dest = escape_typst(note.destination)
+        lines.append(f"#text(size: {size_pt:g}pt)[#super[{marker}] {dest}]")
+        lines.append("")
+    return "\n".join(lines).strip()
+
+
 def _toc_typst(
     ir: CompileIR,
     *,
@@ -463,8 +489,10 @@ def _toc_typst(
     interior: str,
     smcp_families: set[str] | None = None,
     default_font_family: str | None = None,
+    extra_entries: list[TocEntry] | None = None,
 ) -> str:
-    if not ir.toc_entries:
+    entries = [*ir.toc_entries, *(extra_entries or [])]
+    if not entries:
         return ""
     lines = [
         _styled_heading(
@@ -477,7 +505,7 @@ def _toc_typst(
         "",
     ]
     chapter_n = 0
-    for entry in ir.toc_entries:
+    for entry in entries:
         title = _plain(entry.title)
         if entry.kind == "section":
             lines.append(f"#v(0.6em)\n#strong[{title}]\n")
@@ -489,8 +517,12 @@ def _toc_typst(
             # href is chapter filename; labels were emitted on pages.
             fragment = ""
         label = None
+        if href == "urls.html":
+            label = "rq-urls"
         # Match page labels from filename via toc href stored as html filename.
         for page in [*ir.front_pages, *ir.pages]:
+            if label:
+                break
             if page.filename == href or page.title == entry.title:
                 if entry.kind == "back" and page.kind != "back":
                     continue
@@ -595,10 +627,15 @@ def _convert_body(
     smcp_families: set[str] | None = None,
     default_font_family: str | None = None,
     footnote_size_pt: float = 9.0,
+    url_mode: str = "notes",
+    url_collector: PrintUrlCollector | None = None,
+    append_url_notes: bool = False,
 ) -> str:
     rewritten = _rewrite_prepared_images(html_text, image_hrefs)
-    rewritten = rewrite_print_links(rewritten)
-    return html_to_typst(
+    rewritten = rewrite_print_links(
+        rewritten, mode=url_mode, collector=url_collector
+    )
+    converted = html_to_typst(
         rewritten,
         custom_styles=custom_styles,
         interior=interior,
@@ -610,6 +647,11 @@ def _convert_body(
         default_font_family=default_font_family,
         footnote_size_pt=footnote_size_pt,
     )
+    if append_url_notes and url_collector is not None:
+        notes = _url_notes_typst(url_collector.notes, size_pt=footnote_size_pt)
+        if notes:
+            converted = f"{converted}\n\n{notes}".strip()
+    return converted
 
 
 def _build_typst_source(
@@ -638,6 +680,20 @@ def _build_typst_source(
     even_page_count = bool(cfg.get("even_page_count", True))
     metrics = print_type_metrics(custom_styles, cfg)
     footnote_size_pt = float(metrics["chrome_pt"])
+    url_mode = str(cfg.get("url_mode") or "notes")
+    url_marker_style = str(cfg.get("url_marker_style") or "alpha")
+    url_placement = str(cfg.get("url_placement") or "end-of-chapter")
+    book_url_notes = url_mode == "notes" and url_placement == "back-matter"
+    chapter_url_notes = url_mode == "notes" and url_placement != "back-matter"
+    book_collector = (
+        PrintUrlCollector(marker_style=url_marker_style) if book_url_notes else None
+    )
+    extra_toc: list[TocEntry] = []
+    if book_url_notes and any(
+        html_has_url_notes(page.body_html)
+        for page in [*ir.front_pages, *ir.pages]
+    ):
+        extra_toc.append(TocEntry(kind="back", title="URLs", href="urls.html"))
 
     chunks = [
         _typst_preamble(
@@ -666,6 +722,11 @@ def _build_typst_source(
         body = rewrite_xrefs(page.body_html, ir, mode="print", settings=settings)
         chunks.append("#rq-open-page()")
         chunks.append(f"#[] <{_chapter_label(page)}>")
+        page_collector = (
+            book_collector
+            if book_url_notes
+            else PrintUrlCollector(marker_style=url_marker_style)
+        )
         chunks.append(
             _convert_body(
                 body,
@@ -677,6 +738,9 @@ def _build_typst_source(
                 smcp_families=smcp_families,
                 default_font_family=body_font,
                 footnote_size_pt=footnote_size_pt,
+                url_mode=url_mode,
+                url_collector=page_collector,
+                append_url_notes=chapter_url_notes,
             )
         )
 
@@ -686,6 +750,7 @@ def _build_typst_source(
         interior=interior,
         smcp_families=smcp_families,
         default_font_family=body_font,
+        extra_entries=extra_toc,
     )
     if toc:
         chunks.append(_open_recto(chapter_recto))
@@ -713,6 +778,11 @@ def _build_typst_source(
             )
         )
         body = rewrite_xrefs(page.body_html, ir, mode="print", settings=settings)
+        page_collector = (
+            book_collector
+            if book_url_notes
+            else PrintUrlCollector(marker_style=url_marker_style)
+        )
         converted = _convert_body(
             body,
             custom_styles=custom_styles,
@@ -723,8 +793,30 @@ def _build_typst_source(
             smcp_families=smcp_families,
             default_font_family=body_font,
             footnote_size_pt=footnote_size_pt,
+            url_mode=url_mode,
+            url_collector=page_collector,
+            append_url_notes=chapter_url_notes,
         )
         chunks.append(_suppress_first_body_indent(converted))
+    if extra_toc and book_collector is not None and book_collector.notes:
+        chunks.append("#rq-open-page()")
+        chunks.append("#[] <rq-urls>")
+        chunks.append(
+            _styled_heading(
+                "URLs",
+                _style_attrs(custom_styles, "heading_1"),
+                interior=interior,
+                smcp_families=smcp_families,
+                default_font_family=body_font,
+            )
+        )
+        chunks.append(
+            _url_notes_typst(
+                book_collector.notes,
+                size_pt=footnote_size_pt,
+                heading=False,
+            )
+        )
     if even_page_count:
         chunks.append("#context {")
         chunks.append("  if calc.odd(here().page()) {")

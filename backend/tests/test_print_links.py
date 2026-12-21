@@ -1,51 +1,94 @@
-"""Print-path hyperlink destination spelling."""
+"""Print-path hyperlink destination display."""
 
 from __future__ import annotations
 
-from app.compile.print_links import rewrite_print_links
+from app.compile.print_links import (
+    PrintUrlCollector,
+    alpha_marker,
+    rewrite_print_links,
+    roman_marker,
+)
 
 
-def test_labeled_https_appends_url() -> None:
+def test_notes_mode_adds_alpha_marker() -> None:
     src = '<p>See the <a href="https://example.com/guide">style guide</a>.</p>'
-    out = rewrite_print_links(src)
+    collector = PrintUrlCollector()
+    out = rewrite_print_links(src, mode="notes", collector=collector)
     assert (
-        '<a href="https://example.com/guide">style guide</a> '
-        "&lt;https://example.com/guide&gt;"
+        '<a href="https://example.com/guide">style guide</a>'
+        '<sup class="rq-url-marker">a</sup>'
     ) in out
+    assert collector.notes[0].destination == "https://example.com/guide"
+    assert "&lt;https://example.com/guide&gt;" not in out
 
 
-def test_url_text_is_not_repeated() -> None:
+def test_notes_reuse_marker_for_same_destination() -> None:
+    src = (
+        '<p><a href="https://example.com/guide">guide</a> and '
+        '<a href="https://example.com/guide">again</a>.</p>'
+    )
+    collector = PrintUrlCollector()
+    out = rewrite_print_links(src, mode="notes", collector=collector)
+    assert out.count('<sup class="rq-url-marker">a</sup>') == 2
+    assert len(collector.notes) == 1
+
+
+def test_roman_markers() -> None:
+    src = (
+        '<p><a href="https://example.com/a">one</a> '
+        '<a href="https://example.com/b">two</a></p>'
+    )
+    collector = PrintUrlCollector(marker_style="roman")
+    out = rewrite_print_links(src, mode="notes", collector=collector)
+    assert '<sup class="rq-url-marker">i</sup>' in out
+    assert '<sup class="rq-url-marker">ii</sup>' in out
+    assert roman_marker(4) == "iv"
+    assert alpha_marker(27) == "aa"
+
+
+def test_markdown_keeps_link_text_only() -> None:
+    src = '<p>See the <a href="https://example.com/guide">style guide</a>.</p>'
+    assert rewrite_print_links(src, mode="markdown") == src
+
+
+def test_inline_replaces_text_with_destination() -> None:
+    src = '<p>See the <a href="https://example.com/guide">style guide</a>.</p>'
+    out = rewrite_print_links(src, mode="inline")
+    assert '<a href="https://example.com/guide">https://example.com/guide</a>' in out
+    mailto = '<p>Write <a href="mailto:editor@example.com">the editor</a>.</p>'
+    assert "editor@example.com" in rewrite_print_links(mailto, mode="inline")
+
+
+def test_url_text_is_not_marked() -> None:
     src = '<p><a href="https://example.com/guide">https://example.com/guide</a></p>'
-    assert rewrite_print_links(src) == src
+    collector = PrintUrlCollector()
+    assert rewrite_print_links(src, mode="notes", collector=collector) == src
+    assert collector.notes == []
 
 
-def test_mailto_prints_address() -> None:
-    src = '<p>Write <a href="mailto:editor@example.com">the editor</a>.</p>'
-    out = rewrite_print_links(src)
-    assert "<a href=\"mailto:editor@example.com\">the editor</a> &lt;editor@example.com&gt;" in out
-    already = '<p><a href="mailto:editor@example.com">editor@example.com</a></p>'
-    assert rewrite_print_links(already) == already
+def test_mailto_and_tel_notes() -> None:
+    collector = PrintUrlCollector()
+    mail = '<p>Write <a href="mailto:editor@example.com">the editor</a>.</p>'
+    out = rewrite_print_links(mail, mode="notes", collector=collector)
+    assert '<sup class="rq-url-marker">a</sup>' in out
+    assert collector.notes[0].destination == "editor@example.com"
 
-
-def test_tel_separators_ext_and_phone_context() -> None:
     labeled = '<p><a href="tel:+1-555-123-4567">Call the office</a></p>'
-    assert "&lt;+1-555-123-4567&gt;" in rewrite_print_links(labeled)
+    collector = PrintUrlCollector()
+    rewrite_print_links(labeled, mode="notes", collector=collector)
+    assert collector.notes[0].destination == "+1-555-123-4567"
 
     ext = '<p><a href="tel:555-1234;ext=12">Front desk</a></p>'
-    assert "&lt;555-1234 ext. 12&gt;" in rewrite_print_links(ext)
+    collector = PrintUrlCollector()
+    rewrite_print_links(ext, mode="notes", collector=collector)
+    assert collector.notes[0].destination == "555-1234 ext. 12"
 
-    local = '<p><a href="tel:555-0100;phone-context=+1-914">Switchboard</a></p>'
-    assert "&lt;+1-914 555-0100&gt;" in rewrite_print_links(local)
 
-
-def test_digit_equivalent_phone_text_is_not_repeated() -> None:
+def test_digit_equivalent_phone_text_is_not_marked() -> None:
     src = '<p><a href="tel:+15551234567">+1 (555) 123-4567</a></p>'
-    assert rewrite_print_links(src) == src
-
-
-def test_sms_strips_scheme() -> None:
-    src = '<p><a href="sms:+15551234567">Text us</a></p>'
-    assert "&lt;+15551234567&gt;" in rewrite_print_links(src)
+    collector = PrintUrlCollector()
+    assert rewrite_print_links(src, mode="notes", collector=collector) == src
+    assert collector.notes == []
 
 
 def test_footnotes_and_xrefs_are_untouched() -> None:
@@ -69,14 +112,15 @@ def test_inline_markup_compares_visible_text() -> None:
     labeled = (
         '<p><a href="https://example.com/guide"><em>style guide</em></a></p>'
     )
-    out = rewrite_print_links(labeled)
-    assert "<em>style guide</em></a> &lt;https://example.com/guide&gt;" in out
+    collector = PrintUrlCollector()
+    out = rewrite_print_links(labeled, mode="notes", collector=collector)
+    assert "<em>style guide</em></a><sup class=\"rq-url-marker\">a</sup>" in out
 
     already = (
         '<p><a href="https://example.com/guide">'
         "<em>https://example.com/guide</em></a></p>"
     )
-    assert rewrite_print_links(already) == already
+    assert rewrite_print_links(already, mode="notes") == already
 
 
 def test_unsupported_and_relative_hrefs_are_skipped() -> None:

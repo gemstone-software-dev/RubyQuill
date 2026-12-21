@@ -6,8 +6,8 @@ Compile and export
 Compile builds a downloadable **HTML site zip**, **EPUB 3** book, and/or
 print interior **PDF** from the current manuscript using the **book**
 profile. DOCX is planned but not enabled yet. HTML and EPUB keep clickable
-links. Print PDF spells out external web, mail, phone, and SMS destinations
-after the link text so a paper reader can still see them.
+links. Print PDF keeps body text plain and can collect external web, mail,
+phone, and SMS destinations as URL notes.
 
 Open Compile
 ------------
@@ -108,8 +108,12 @@ or printer line.
 
 Images are prepared for print (greyscale PNG, or CMYK JPEG for color
 interiors). Fonts used in the book are embedded as TTF. External links
-print the destination in angle brackets after the link text unless the
-text already is that destination. Footnotes sit at the bottom of the
+print as plain text. **Print URL display** defaults to **URL notes**:
+letter markers after the link, with the destinations listed at the end
+of the chapter. Authors can switch to lowercase roman markers, collect
+the notes in a back-matter **URLs** section, keep the link text only, or
+replace the link text with the URL. If the visible text already is the
+destination, no marker is added. Footnotes sit at the bottom of the
 page when Footnotes placement is **Bottom of page**, or at the end of
 the chapter when placement is **End of chapter**. PDF/X and illustration
 plates are not in this compile yet.

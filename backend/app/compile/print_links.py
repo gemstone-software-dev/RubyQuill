@@ -1,9 +1,10 @@
-"""Spell out external hyperlink destinations for the print PDF path."""
+"""Print-path display of external hyperlink destinations."""
 
 from __future__ import annotations
 
 import html
 import re
+from dataclasses import dataclass, field
 from urllib.parse import unquote
 
 _ANCHOR_RE = re.compile(
@@ -18,6 +19,21 @@ _TAG_RE = re.compile(r"<[^>]+>")
 _TEL_PARAM_RE = re.compile(r";([^=;]+)(?:=([^;]*))?")
 _EXTERNAL_SCHEMES = frozenset({"http", "https", "mailto", "tel", "sms"})
 _SKIP_ROLES = frozenset({"doc-noteref", "doc-backlink"})
+_ROMAN = (
+    (1000, "m"),
+    (900, "cm"),
+    (500, "d"),
+    (400, "cd"),
+    (100, "c"),
+    (90, "xc"),
+    (50, "l"),
+    (40, "xl"),
+    (10, "x"),
+    (9, "ix"),
+    (5, "v"),
+    (4, "iv"),
+    (1, "i"),
+)
 
 
 def _attrs_map(attrs: str) -> dict[str, str]:
@@ -68,7 +84,7 @@ def format_tel_href(href: str) -> str | None:
 
 
 def format_print_destination(href: str) -> str | None:
-    """Return the destination text printed after a real hyperlink."""
+    """Return the destination text printed for a real hyperlink."""
     raw = unquote(html.unescape((href or "").strip()))
     scheme = _scheme(raw)
     if scheme not in _EXTERNAL_SCHEMES:
@@ -126,14 +142,97 @@ def _should_skip(attrs: dict[str, str]) -> bool:
     return _scheme(href) not in _EXTERNAL_SCHEMES
 
 
-def rewrite_print_links(html_text: str) -> str:
-    """Append ``<destination>`` after external links unless the text already shows it.
+def alpha_marker(index: int) -> str:
+    """1-based spreadsheet-style marker: a … z, aa, ab."""
+    n = max(int(index), 1)
+    chars: list[str] = []
+    while n:
+        n, rem = divmod(n - 1, 26)
+        chars.append(chr(ord("a") + rem))
+    return "".join(reversed(chars))
+
+
+def roman_marker(index: int) -> str:
+    """1-based lowercase roman marker."""
+    n = max(int(index), 1)
+    parts: list[str] = []
+    for value, glyph in _ROMAN:
+        while n >= value:
+            parts.append(glyph)
+            n -= value
+    return "".join(parts)
+
+
+def url_marker_label(style: str, index: int) -> str:
+    if str(style or "").strip().lower() == "roman":
+        return roman_marker(index)
+    return alpha_marker(index)
+
+
+@dataclass
+class UrlNote:
+    marker: str
+    destination: str
+    href: str
+
+
+@dataclass
+class PrintUrlCollector:
+    """Assign stable URL-note markers within one collection scope."""
+
+    marker_style: str = "alpha"
+    notes: list[UrlNote] = field(default_factory=list)
+    _by_destination: dict[str, UrlNote] = field(default_factory=dict)
+
+    def marker_for(self, destination: str, href: str) -> str:
+        key = (destination or "").strip()
+        existing = self._by_destination.get(key)
+        if existing is not None:
+            return existing.marker
+        marker = url_marker_label(self.marker_style, len(self.notes) + 1)
+        note = UrlNote(marker=marker, destination=key, href=href)
+        self.notes.append(note)
+        self._by_destination[key] = note
+        return marker
+
+
+def html_has_url_notes(html_text: str) -> bool:
+    """True when notes mode would emit at least one URL marker."""
+    if not html_text or "<a" not in html_text.lower():
+        return False
+    for match in _ANCHOR_RE.finditer(html_text):
+        attrs = _attrs_map(match.group("attrs"))
+        if _should_skip(attrs):
+            continue
+        href = attrs.get("href") or ""
+        display = format_print_destination(href)
+        if not display:
+            continue
+        visible = _visible_text(match.group("inner"))
+        if destination_already_shown(visible, href, display):
+            continue
+        return True
+    return False
+
+
+def rewrite_print_links(
+    html_text: str,
+    *,
+    mode: str = "notes",
+    collector: PrintUrlCollector | None = None,
+) -> str:
+    """Rewrite external links for print: notes, markdown text, or inline URL.
 
     Footnotes, cross-references, and internal hrefs are left unchanged.
     Call this on print-path copies after xref rewrite; do not mutate shared IR.
     """
     if not html_text or "<a" not in html_text.lower():
         return html_text or ""
+
+    cleaned_mode = str(mode or "notes").strip().lower()
+    if cleaned_mode not in {"notes", "markdown", "inline"}:
+        cleaned_mode = "notes"
+    notes = collector if collector is not None else PrintUrlCollector()
 
     def _repl(match: re.Match[str]) -> str:
         attrs = _attrs_map(match.group("attrs"))
@@ -144,9 +243,16 @@ def rewrite_print_links(html_text: str) -> str:
         if not display:
             return match.group(0)
         visible = _visible_text(match.group("inner"))
-        if destination_already_shown(visible, href, display):
+        already = destination_already_shown(visible, href, display)
+        if cleaned_mode == "markdown" or already:
             return match.group(0)
-        printed = html.escape(display, quote=False)
-        return f"{match.group(0)} &lt;{printed}&gt;"
+        if cleaned_mode == "inline":
+            printed = html.escape(display, quote=False)
+            return f"<a{match.group('attrs')}>{printed}</a>"
+        marker = notes.marker_for(display, href)
+        return (
+            f"{match.group(0)}"
+            f'<sup class="rq-url-marker">{html.escape(marker)}</sup>'
+        )
 
     return _ANCHOR_RE.sub(_repl, html_text)

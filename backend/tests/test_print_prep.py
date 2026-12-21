@@ -109,11 +109,17 @@ def test_print_layout_defaults_and_normalize() -> None:
     assert defaults["chapter_recto"] is True
     assert defaults["even_page_count"] is True
     assert defaults["scale_type_for_trim"] is True
+    assert defaults["url_mode"] == "notes"
+    assert defaults["url_marker_style"] == "alpha"
+    assert defaults["url_placement"] == "end-of-chapter"
 
     filled = normalize_print({"trim_id": "trade"})
     assert filled["front_matter_folios"] == "none"
     assert filled["running_headers"] is True
     assert filled["scale_type_for_trim"] is True
+    assert filled["url_mode"] == "notes"
+    assert filled["url_marker_style"] == "alpha"
+    assert filled["url_placement"] == "end-of-chapter"
 
     roman = normalize_print(
         {
@@ -150,6 +156,12 @@ def test_print_layout_defaults_and_normalize() -> None:
         raise AssertionError("expected ValueError")
     except ValueError as exc:
         assert "folio_placement" in str(exc)
+
+    try:
+        normalize_print({"url_mode": "footnote"}, strict=True)
+        raise AssertionError("expected ValueError")
+    except ValueError as exc:
+        assert "url_mode" in str(exc)
 
 
 def test_print_layout_override_does_not_mutate_project(

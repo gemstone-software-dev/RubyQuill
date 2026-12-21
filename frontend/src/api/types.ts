@@ -167,6 +167,9 @@ export type ProjectConfig = {
     chapter_recto?: boolean;
     even_page_count?: boolean;
     scale_type_for_trim?: boolean;
+    url_mode?: "notes" | "markdown" | "inline";
+    url_marker_style?: "alpha" | "roman";
+    url_placement?: "end-of-chapter" | "back-matter";
   };
   custom_styles?: CustomStyles;
   project_fonts?: ProjectFont[];

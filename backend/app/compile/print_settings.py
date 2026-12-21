@@ -19,6 +19,9 @@ INTERIOR_MODES = frozenset({"mono", "color"})
 CUSTOM_UNITS = frozenset({"in", "mm"})
 FRONT_MATTER_FOLIOS = frozenset({"none", "roman"})
 FOLIO_PLACEMENTS = frozenset({"bottom-center", "upper-outer"})
+URL_MODES = frozenset({"notes", "markdown", "inline"})
+URL_MARKER_STYLES = frozenset({"alpha", "roman"})
+URL_PLACEMENTS = frozenset({"end-of-chapter", "back-matter"})
 
 SCREEN_BODY_LINE_HEIGHT = 1.75
 DEFAULT_BODY_PT = 12.0
@@ -122,6 +125,9 @@ DEFAULT_PRINT: dict[str, Any] = {
     "chapter_recto": True,
     "even_page_count": True,
     "scale_type_for_trim": True,
+    "url_mode": "notes",
+    "url_marker_style": "alpha",
+    "url_placement": "end-of-chapter",
 }
 
 
@@ -256,6 +262,29 @@ def normalize_print(raw: Any, *, strict: bool = False) -> dict[str, Any]:
             if strict and not isinstance(raw_flag, bool):
                 raise ValueError(f"print.{key} must be a boolean")
             out[key] = _as_bool(raw_flag, bool(out[key]))
+
+    url_mode = str(data.get("url_mode") or out["url_mode"]).strip().lower()
+    if url_mode not in URL_MODES:
+        if strict:
+            raise ValueError("print.url_mode must be 'notes', 'markdown', or 'inline'")
+        url_mode = out["url_mode"]
+    out["url_mode"] = url_mode
+
+    marker = str(data.get("url_marker_style") or out["url_marker_style"]).strip().lower()
+    if marker not in URL_MARKER_STYLES:
+        if strict:
+            raise ValueError("print.url_marker_style must be 'alpha' or 'roman'")
+        marker = out["url_marker_style"]
+    out["url_marker_style"] = marker
+
+    url_placement = str(data.get("url_placement") or out["url_placement"]).strip().lower()
+    if url_placement not in URL_PLACEMENTS:
+        if strict:
+            raise ValueError(
+                "print.url_placement must be 'end-of-chapter' or 'back-matter'"
+            )
+        url_placement = out["url_placement"]
+    out["url_placement"] = url_placement
     return out
 
 
