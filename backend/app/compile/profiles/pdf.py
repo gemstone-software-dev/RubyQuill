@@ -198,6 +198,12 @@ def _typst_preamble(
             '#let rq-region = state("rq-region", "plain")',
             '#let rq-drop-indent = state("rq-drop-indent", false)',
             "#let rq-page-has(mark) = query(mark).any(it => it.location().page() == here().page())",
+            f"#let rq-page-top = {geometry['top']}in",
+            f"#let rq-page-bottom = {geometry['bottom']}in",
+            f"#let rq-page-height = {geometry['height']}in",
+            f"#let rq-text-width = {float(geometry['width']) - float(geometry['inside']) - float(geometry['outside'])}in",
+            "#let rq-at-page-top() = here().position().y <= rq-page-top + 3pt",
+            "#let rq-links-room(y) = rq-page-height - rq-page-bottom - y",
             "#let rq-plain-page() = [#metadata(\"plain\") <rq-plain>]",
             "#let rq-opener-page() = [#metadata(\"opener\") <rq-opener>]",
             "#let rq-blank-page() = [#metadata(\"blank\") <rq-blank>]",
@@ -510,6 +516,22 @@ def _links_heading(
     )
 
 
+def _url_note_grid(note: UrlNote) -> str:
+    marker = escape_typst(note.marker)
+    dest = _typst_string(note.destination)
+    return "\n".join(
+        [
+            "#grid(",
+            "  columns: (1.2em, 1fr),",
+            "  column-gutter: 0.35em,",
+            "  align: (right + top, left + top),",
+            f"  [#text(size: 0.9em)[#super[{marker}]]],",
+            f"  [#text(size: 0.9em)[#rq-url-text({dest})]],",
+            ")",
+        ]
+    )
+
+
 def _url_notes_typst(
     notes: list[UrlNote],
     *,
@@ -523,32 +545,51 @@ def _url_notes_typst(
         return ""
     lines: list[str] = []
     if heading:
+        heading_typst = _links_heading(
+            _style_attrs(custom_styles, "heading_3"),
+            interior=interior,
+            level=3,
+            size="0.9em",
+            smcp_families=smcp_families,
+            default_font_family=default_font_family,
+        )
+        first_dest = _typst_string(notes[0].destination)
         lines.extend(
             [
-                "#v(0.9em)",
-                "#line(length: 30%, stroke: 0.5pt)",
-                "#v(0.35em)",
-                _links_heading(
-                    _style_attrs(custom_styles, "heading_3"),
-                    interior=interior,
-                    level=3,
-                    size="0.9em",
-                    smcp_families=smcp_families,
-                    default_font_family=default_font_family,
-                ),
-                "#v(0.35em)",
+                '#block(sticky: false, above: 0pt, below: 0pt)[#metadata("rq-links-anchor")]',
+                "#context {",
+                '  let loc = query(metadata.where(value: "rq-links-anchor").before(here())).last().location()',
+                "  let y = loc.position().y",
+                "  let head = block(breakable: false, sticky: true)[",
+                "    #v(0.9em)",
+                "    #line(length: 30%, stroke: 0.5pt)",
+                "    #v(0.35em)",
+                f"    {heading_typst}",
+                "    #v(0.35em)",
+                "  ]",
+                f"  let dest = text(size: 0.9em)[#rq-url-text({first_dest})]",
+                "  let col = rq-text-width - measure(box(width: 1.55em)).width",
+                "  let need = measure(head).height + measure(dest, width: col).height + 16pt",
+                "  let room = rq-links-room(y)",
+                "  if y > rq-page-top + 3pt and room < need {",
+                "    pagebreak()",
+                "  }",
+                "}",
+                "#block(breakable: false, sticky: true)[",
+                "  #context {",
+                "    if not rq-at-page-top() {",
+                "      v(0.9em)",
+                "      line(length: 30%, stroke: 0.5pt)",
+                "      v(0.35em)",
+                "    }",
+                "  }",
+                "  " + heading_typst,
+                "  #v(0.35em)",
+                "]",
             ]
         )
     for note in notes:
-        marker = escape_typst(note.marker)
-        dest = _typst_string(note.destination)
-        lines.append("#grid(")
-        lines.append("  columns: (1.2em, 1fr),")
-        lines.append("  column-gutter: 0.35em,")
-        lines.append("  align: (right + top, left + top),")
-        lines.append(f"  [#text(size: 0.9em)[#super[{marker}]]],")
-        lines.append(f"  [#text(size: 0.9em)[#rq-url-text({dest})]],")
-        lines.append(")")
+        lines.append(_url_note_grid(note))
         lines.append("")
     return "\n".join(lines).strip()
 
