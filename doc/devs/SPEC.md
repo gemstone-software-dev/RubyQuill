@@ -342,8 +342,8 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `bleed` | `false` | When true, print PDF layout adds 0.125″ on top, bottom, and outside only. |
 | `interior` | `"mono"` | `"mono"` → 8-bit grey PNG and Noto Emoji. `"color"` → CMYK JPEG via vendored `CGATS21_CRPC1.icc` (240% TAC), plus a COLRv1 subset of Noto Color Emoji for used clusters. Masters stay untouched. |
 | `front_matter_folios` | `"none"` | `"none"` or `"roman"`. Arabic `1` starts on the first chapter. |
-| `folio_placement` | `"bottom-center"` | `"bottom-center"` or `"upper-outer"`. |
-| `running_headers` | `true` | Book title on verso, author on recto. |
+| `folio_placement` | `"bottom-center"` | `"bottom-center"` or `"upper-outer"`. Outer folios follow the displayed page: odd pages are recto, even pages are verso. |
+| `running_headers` | `true` | Book title on verso, author on recto. Side follows the displayed page counter. |
 | `chapter_recto` | `true` | Chapters, sections, and TOC start on a recto; blank verso inserted when needed. |
 | `even_page_count` | `true` | Append a blank verso when the last page is odd. |
 | `scale_type_for_trim` | `true` | Scale print type from current sizes and retarget Normal line height `1.75`. Pocket `0.80` / `1.30`; compact and B-format `0.85` / `1.35`; digest and A5 `0.88` / `1.38`; trade and Royal `0.90` / `1.40`. Custom uses the nearest named trim by width. |

@@ -24,6 +24,21 @@ def _preamble(*, interior: str, export_font_colors: bool) -> str:
     )
 
 
+def test_print_outer_folios_follow_displayed_page_side() -> None:
+    source = _typst_preamble(
+        geometry=page_geometry(None),
+        interior="mono",
+        emoji_mono="Noto Emoji",
+        emoji_color="Noto Color Emoji",
+        body_font="Source Serif 4",
+        print_cfg={"folio_placement": "upper-outer", "running_headers": True},
+    )
+    assert "#let rq-left-page() = calc.even(counter(page).get().first())" in source
+    assert "if outer-folio and rq-left-page() { folio }" in source
+    assert "if outer-folio and not rq-left-page() { folio }" in source
+    assert "if rq-left-page() { rq-book-title } else { rq-book-author }" in source
+
+
 def test_print_preamble_disables_heading_hyphenation() -> None:
     source = _preamble(interior="mono", export_font_colors=False)
     assert 'hyphenate: true' in source

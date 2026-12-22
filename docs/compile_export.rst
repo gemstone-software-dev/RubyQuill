@@ -93,8 +93,10 @@ matter. The cover wrap is a separate file.
 
 Front matter can omit page numbers or use lowercase roman numerals.
 Arabic **1** starts on the first chapter. Page numbers sit at the bottom
-center or in the upper outer corners. Running headers, when enabled, put
-the book title on left-hand pages and the author on right-hand pages.
+center or in the upper outer corners. Outer page numbers follow the
+printed page: odd pages are right-hand pages, even pages are left-hand
+pages. Running headers, when enabled, put the book title on left-hand
+pages and the author on right-hand pages.
 Title, copyright, dedication, content note, blank versos, and chapter or
 section openers omit headers and page numbers. Chapters, sections, and
 the table of contents can start on a right-hand page, which inserts a
