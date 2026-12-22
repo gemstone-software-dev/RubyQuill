@@ -74,7 +74,7 @@ Configure book export metadata used by HTML and EPUB compile:
 * **Print URL display** — **URL notes** (default), **Link text only**,
   or **Replace text with the URL**. URL notes use letter markers by
   default, or lowercase roman, and collect at the end of the chapter or
-  in a back-matter **URLs** section.
+  on a back-matter **Links** page.
 
 Trim, bleed, interior color, and print layout feed the print PDF compile.
 Print links stay plain text. Footnotes and cross-references stay as

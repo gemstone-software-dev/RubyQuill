@@ -273,6 +273,12 @@ def _typst_preamble(
             ")",
             f'#set text(font: ({font_list}), size: {body_pt}pt, fill: {fill}, lang: "en", hyphenate: true)',
             f"#show link: set text(fill: {fill})",
+            "#let rq-url-text(url) = {",
+            "  set text(hyphenate: false)",
+            "  url.clusters().map(c => {",
+            '    if "/#?&=_-".contains(c) { c + sym.zws } else { c }',
+            "  }).join()",
+            "}",
             f"#set par(justify: true, leading: {leading_em}em, first-line-indent: 1.5em)",
             "#show heading: set par(first-line-indent: 0em)",
             "#show heading: set block(sticky: true)",
@@ -463,21 +469,71 @@ def _heading_fonts(custom_styles: dict[str, Any] | None) -> list[str]:
     return fonts
 
 
+def _links_heading(
+    attrs: dict[str, Any],
+    *,
+    interior: str,
+    level: int,
+    size: str | None = None,
+    smcp_families: set[str] | set[tuple[str, str]] | None = None,
+    default_font_family: str | None = None,
+) -> str:
+    styled_attrs = dict(attrs)
+    if size is not None:
+        styled_attrs.pop("font_size_pt", None)
+    body = apply_text_style(
+        "Links",
+        styled_attrs,
+        interior=interior,
+        smcp_families=smcp_families,
+        default_font_family=default_font_family,
+    )
+    if size is not None:
+        body = f"#text(size: {size})[{body}]"
+    return (
+        f"#heading(level: {level}, outlined: false)[{body}]"
+    )
+
+
 def _url_notes_typst(
     notes: list[UrlNote],
     *,
-    size_pt: float,
+    custom_styles: dict[str, Any] | None = None,
+    interior: str = "mono",
+    smcp_families: set[str] | set[tuple[str, str]] | None = None,
+    default_font_family: str | None = None,
     heading: bool = True,
 ) -> str:
     if not notes:
         return ""
     lines: list[str] = []
     if heading:
-        lines.extend(["#v(1.2em)", "#strong[URLs]", "#v(0.55em)"])
+        lines.extend(
+            [
+                "#v(0.9em)",
+                "#line(length: 30%, stroke: 0.5pt)",
+                "#v(0.35em)",
+                _links_heading(
+                    _style_attrs(custom_styles, "heading_3"),
+                    interior=interior,
+                    level=3,
+                    size="0.9em",
+                    smcp_families=smcp_families,
+                    default_font_family=default_font_family,
+                ),
+                "#v(0.35em)",
+            ]
+        )
     for note in notes:
         marker = escape_typst(note.marker)
-        dest = escape_typst(note.destination)
-        lines.append(f"#text(size: {size_pt:g}pt)[#super[{marker}] {dest}]")
+        dest = _typst_string(note.destination)
+        lines.append("#grid(")
+        lines.append("  columns: (1.2em, 1fr),")
+        lines.append("  column-gutter: 0.35em,")
+        lines.append("  align: (right + top, left + top),")
+        lines.append(f"  [#text(size: 0.9em)[#super[{marker}]]],")
+        lines.append(f"  [#text(size: 0.9em)[#rq-url-text({dest})]],")
+        lines.append(")")
         lines.append("")
     return "\n".join(lines).strip()
 
@@ -531,11 +587,21 @@ def _toc_typst(
                 label = _chapter_label(page)
                 break
         prefix = f"{chapter_n}. " if ir.toc_ordered and entry.kind == "chapter" else ""
+        if href == "urls.html":
+            title_markup = apply_text_style(
+                title,
+                _style_attrs(custom_styles, "heading_2"),
+                interior=interior,
+                smcp_families=smcp_families,
+                default_font_family=default_font_family,
+            )
+        else:
+            title_markup = f"{prefix}{title}"
         if label:
             lines.append("#grid(")
             lines.append("  columns: (1fr, auto),")
             lines.append("  column-gutter: 0.6em,")
-            lines.append(f"  [#link(<{label}>)[{prefix}{title}]],")
+            lines.append(f"  [#link(<{label}>)[{title_markup}]],")
             lines.append("  context {")
             lines.append(f"    let found = query(<{label}>)")
             lines.append("    if found.len() > 0 {")
@@ -648,7 +714,13 @@ def _convert_body(
         footnote_size_pt=footnote_size_pt,
     )
     if append_url_notes and url_collector is not None:
-        notes = _url_notes_typst(url_collector.notes, size_pt=footnote_size_pt)
+        notes = _url_notes_typst(
+            url_collector.notes,
+            custom_styles=custom_styles,
+            interior=interior,
+            smcp_families=smcp_families,
+            default_font_family=default_font_family,
+        )
         if notes:
             converted = f"{converted}\n\n{notes}".strip()
     return converted
@@ -693,7 +765,7 @@ def _build_typst_source(
         html_has_url_notes(page.body_html)
         for page in [*ir.front_pages, *ir.pages]
     ):
-        extra_toc.append(TocEntry(kind="back", title="URLs", href="urls.html"))
+        extra_toc.append(TocEntry(kind="back", title="Links", href="urls.html"))
 
     chunks = [
         _typst_preamble(
@@ -799,21 +871,27 @@ def _build_typst_source(
         )
         chunks.append(_suppress_first_body_indent(converted))
     if extra_toc and book_collector is not None and book_collector.notes:
-        chunks.append("#rq-open-page()")
+        chunks.append("#rq-open-recto()")
         chunks.append("#[] <rq-urls>")
         chunks.append(
             _styled_heading(
-                "URLs",
-                _style_attrs(custom_styles, "heading_1"),
+                "Links",
+                _style_attrs(custom_styles, "heading_2"),
                 interior=interior,
+                level=2,
                 smcp_families=smcp_families,
                 default_font_family=body_font,
             )
         )
+        chunks.append("#align(center)[#line(length: 30%, stroke: 0.5pt)]")
+        chunks.append("#v(0.6em)")
         chunks.append(
             _url_notes_typst(
                 book_collector.notes,
-                size_pt=footnote_size_pt,
+                custom_styles=custom_styles,
+                interior=interior,
+                smcp_families=smcp_families,
+                default_font_family=body_font,
                 heading=False,
             )
         )

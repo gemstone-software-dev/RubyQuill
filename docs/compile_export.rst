@@ -109,10 +109,10 @@ or printer line.
 Images are prepared for print (greyscale PNG, or CMYK JPEG for color
 interiors). Fonts used in the book are embedded as TTF. External links
 print as plain text. **Print URL display** defaults to **URL notes**:
-letter markers after the link, with the destinations listed at the end
-of the chapter. Authors can switch to lowercase roman markers, collect
-the notes in a back-matter **URLs** section, keep the link text only, or
-replace the link text with the URL. If the visible text already is the
+letter markers after the link, with the destinations listed under a
+**Links** heading at the end of the chapter. Authors can switch to
+lowercase roman markers, collect the notes on a back-matter **Links**
+page, keep the link text only, or replace the link text with the URL. If the visible text already is the
 destination, no marker is added. Footnotes sit at the bottom of the
 page when Footnotes placement is **Bottom of page**, or at the end of
 the chapter when placement is **End of chapter**. PDF/X and illustration

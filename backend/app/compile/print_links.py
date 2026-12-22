@@ -215,6 +215,49 @@ def html_has_url_notes(html_text: str) -> bool:
     return False
 
 
+def _last_text_span(inner: str) -> tuple[int, int] | None:
+    """Return the last non-empty text node, ignoring tag names."""
+    index = 0
+    last: tuple[int, int] | None = None
+    while index < len(inner):
+        if inner[index] == "<":
+            end = inner.find(">", index)
+            if end < 0:
+                break
+            index = end + 1
+            continue
+        start = index
+        while index < len(inner) and inner[index] != "<":
+            index += 1
+        if inner[start:index].strip():
+            last = (start, index)
+    return last
+
+
+def _attach_url_marker(inner: str, marker: str) -> str:
+    """Wrap the last word so the note marker cannot break away from it."""
+    safe = html.escape(marker, quote=True)
+    span = _last_text_span(inner)
+    if span is None:
+        return (
+            f'{inner}<span class="rq-url-glue" data-rq-url-marker="{safe}"></span>'
+        )
+    start, end = span
+    text = inner[start:end]
+    core = text.rstrip()
+    trail = text[len(core) :]
+    split = re.search(r"\S+$", core)
+    if split is None:
+        prefix, word = "", core
+    else:
+        prefix, word = core[: split.start()], split.group()
+    glued = (
+        f'{prefix}<span class="rq-url-glue" data-rq-url-marker="{safe}">'
+        f"{word}</span>{trail}"
+    )
+    return inner[:start] + glued + inner[end:]
+
+
 def rewrite_print_links(
     html_text: str,
     *,
@@ -251,8 +294,8 @@ def rewrite_print_links(
             return f"<a{match.group('attrs')}>{printed}</a>"
         marker = notes.marker_for(display, href)
         return (
-            f"{match.group(0)}"
-            f'<sup class="rq-url-marker">{html.escape(marker)}</sup>'
+            f"<a{match.group('attrs')}>"
+            f"{_attach_url_marker(match.group('inner'), marker)}</a>"
         )
 
     return _ANCHOR_RE.sub(_repl, html_text)

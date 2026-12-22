@@ -66,7 +66,7 @@ export function PrintUrlFields({ print, fieldClass, onChange }: Props) {
               }}
             >
               <option value="end-of-chapter">End of chapter</option>
-              <option value="back-matter">Back-matter URLs section</option>
+              <option value="back-matter">Back-matter Links section</option>
             </select>
           </label>
         </>

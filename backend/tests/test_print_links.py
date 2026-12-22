@@ -15,8 +15,8 @@ def test_notes_mode_adds_alpha_marker() -> None:
     collector = PrintUrlCollector()
     out = rewrite_print_links(src, mode="notes", collector=collector)
     assert (
-        '<a href="https://example.com/guide">style guide</a>'
-        '<sup class="rq-url-marker">a</sup>'
+        '<a href="https://example.com/guide">style '
+        '<span class="rq-url-glue" data-rq-url-marker="a">guide</span></a>'
     ) in out
     assert collector.notes[0].destination == "https://example.com/guide"
     assert "&lt;https://example.com/guide&gt;" not in out
@@ -29,7 +29,7 @@ def test_notes_reuse_marker_for_same_destination() -> None:
     )
     collector = PrintUrlCollector()
     out = rewrite_print_links(src, mode="notes", collector=collector)
-    assert out.count('<sup class="rq-url-marker">a</sup>') == 2
+    assert out.count('data-rq-url-marker="a"') == 2
     assert len(collector.notes) == 1
 
 
@@ -40,8 +40,8 @@ def test_roman_markers() -> None:
     )
     collector = PrintUrlCollector(marker_style="roman")
     out = rewrite_print_links(src, mode="notes", collector=collector)
-    assert '<sup class="rq-url-marker">i</sup>' in out
-    assert '<sup class="rq-url-marker">ii</sup>' in out
+    assert 'data-rq-url-marker="i"' in out
+    assert 'data-rq-url-marker="ii"' in out
     assert roman_marker(4) == "iv"
     assert alpha_marker(27) == "aa"
 
@@ -70,7 +70,7 @@ def test_mailto_and_tel_notes() -> None:
     collector = PrintUrlCollector()
     mail = '<p>Write <a href="mailto:editor@example.com">the editor</a>.</p>'
     out = rewrite_print_links(mail, mode="notes", collector=collector)
-    assert '<sup class="rq-url-marker">a</sup>' in out
+    assert 'data-rq-url-marker="a"' in out
     assert collector.notes[0].destination == "editor@example.com"
 
     labeled = '<p><a href="tel:+1-555-123-4567">Call the office</a></p>'
@@ -114,7 +114,9 @@ def test_inline_markup_compares_visible_text() -> None:
     )
     collector = PrintUrlCollector()
     out = rewrite_print_links(labeled, mode="notes", collector=collector)
-    assert "<em>style guide</em></a><sup class=\"rq-url-marker\">a</sup>" in out
+    assert (
+        '<em>style <span class="rq-url-glue" data-rq-url-marker="a">guide</span></em>'
+    ) in out
 
     already = (
         '<p><a href="https://example.com/guide">'

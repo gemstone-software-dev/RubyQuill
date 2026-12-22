@@ -427,6 +427,9 @@ class TypstHtmlConverter:
                 default_font_family=self.default_font_family,
             )
         classes = (node.attrs.get("class") or "").split()
+        if "rq-url-glue" in classes:
+            marker = escape_typst(node.attrs.get("data-rq-url-marker") or "")
+            return f"#box[{inner}#super[{marker}]]"
         if self.include_font_colors and self.interior != "mono":
             for cls in classes:
                 if cls.startswith("theme_"):

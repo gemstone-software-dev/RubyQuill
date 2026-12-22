@@ -86,9 +86,12 @@ def test_print_pdf_compile_demo(cinder_crown_project, settings, monkeypatch) -> 
     assert any(path.suffix.lower() == ".png" for path in images)
 
     source = (work / "book.typ").read_text(encoding="utf-8")
-    assert "style guide" in source
+    assert "style #box[guide#super[a]]" in source
     assert "https://example.com/guide" in source
-    assert "#strong[URLs]" in source
+    assert "#box[guide#super[a]]" in source
+    assert "#line(length: 30%, stroke: 0.5pt)" in source
+    assert "Links" in source
+    assert "#strong[URLs]" not in source
     assert r"\<https://example.com/guide\>" not in source
     assert "#show link: set text" in source
     assert "#fn-" not in source
@@ -261,6 +264,7 @@ def test_print_url_modes_and_back_matter(
     assert markdown.read_bytes().startswith(b"%PDF-1.4")
     markdown_src = _print_source(slug, settings, "pdf-url-markdown")
     assert "style guide" in markdown_src
+    assert "Links" not in markdown_src
     assert "#strong[URLs]" not in markdown_src
     assert "https://example.com/guide" in markdown_src
 
@@ -273,6 +277,7 @@ def test_print_url_modes_and_back_matter(
     assert inline.read_bytes().startswith(b"%PDF-1.4")
     inline_src = _print_source(slug, settings, "pdf-url-inline")
     assert "https://example.com/guide" in inline_src
+    assert "Links" not in inline_src
     assert "#strong[URLs]" not in inline_src
 
     back = render_print_pdf(
@@ -290,6 +295,9 @@ def test_print_url_modes_and_back_matter(
     assert back.read_bytes().startswith(b"%PDF-1.4")
     back_src = _print_source(slug, settings, "pdf-url-back")
     assert "#[] <rq-urls>" in back_src
+    assert "#rq-open-recto()" in back_src
+    assert "#align(center)[#line(length: 30%, stroke: 0.5pt)]" in back_src
+    assert "#heading(level: 2" in back_src
     assert "https://example.com/guide" in back_src
     assert "#super[i]" in back_src
     assert ProjectService(settings).get(slug)["print"]["url_mode"] == "notes"
