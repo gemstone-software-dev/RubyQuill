@@ -224,9 +224,9 @@ def _typst_preamble(
             "  context {",
             "    if calc.even(here().page()) {",
             "      rq-blank-page()",
-            "      pagebreak()",
             "    }",
             "  }",
+            "  pagebreak(weak: true, to: \"odd\")",
             "}",
             "#let rq-open-page() = pagebreak(weak: true)",
             "#set page(",
@@ -401,6 +401,7 @@ def _centered_page(text: str) -> str:
     if not body:
         return ""
     return (
+        "#rq-open-recto()\n"
         '#rq-region.update("plain")\n'
         "#rq-plain-page()\n"
         f"#align(center + horizon)[{body}]\n"

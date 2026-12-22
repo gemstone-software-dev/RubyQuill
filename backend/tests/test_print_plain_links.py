@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.compile.print_settings import page_geometry
-from app.compile.profiles.pdf import _typst_preamble
+from app.compile.profiles.pdf import _centered_page, _typst_preamble
 from app.compile.typst_html import html_to_typst
 
 _LINK_HTML = (
@@ -22,6 +22,20 @@ def _preamble(*, interior: str, export_font_colors: bool) -> str:
         body_font="Source Serif 4",
         export_font_colors=export_font_colors,
     )
+
+
+def test_print_recto_open_breaks_to_an_odd_page() -> None:
+    source = _typst_preamble(
+        geometry=page_geometry(None),
+        interior="mono",
+        emoji_mono="Noto Emoji",
+        emoji_color="Noto Color Emoji",
+        body_font="Source Serif 4",
+    )
+    assert 'pagebreak(weak: true, to: "odd")' in source
+    assert "rq-blank-page()" in source
+    assert _centered_page("A dedication.").startswith("#rq-open-recto()")
+    assert _centered_page("") == ""
 
 
 def test_print_outer_folios_follow_displayed_page_side() -> None:

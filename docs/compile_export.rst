@@ -89,7 +89,9 @@ the project **trim size**, **interior bleed**, **interior color**, and
 print layout settings. Pages follow a print spine: title on a right-hand
 page, copyright/imprint when present, dedication and content note when
 present, binder front matter, table of contents, chapters, and back
-matter. The cover wrap is a separate file.
+matter. Dedication, content note, contents, chapters, and sections start
+on a right-hand page, with a blank left-hand page inserted when needed.
+The cover wrap is a separate file.
 
 Front matter can omit page numbers or use lowercase roman numerals.
 Arabic **1** starts on the first chapter. Page numbers sit at the bottom
@@ -98,9 +100,10 @@ printed page: odd pages are right-hand pages, even pages are left-hand
 pages. Running headers, when enabled, put the book title on left-hand
 pages and the author on right-hand pages.
 Title, copyright, dedication, content note, blank versos, and chapter or
-section openers omit headers and page numbers. Chapters, sections, and
-the table of contents can start on a right-hand page, which inserts a
-blank left-hand page when needed. The contents list shows each chapter’s
+section openers omit headers and page numbers. Dedication, content note,
+chapters, sections, and the table of contents can start on a right-hand
+page, which inserts a blank left-hand page when needed. The chapter
+setting controls chapters, sections, and contents. The contents list shows each chapter’s
 page number. Body text is justified with English hyphenation. Headings
 are not hyphenated. The PDF can pad to an even page count. **Scale type
 for trim size** is on by default and applies only to the print PDF:
