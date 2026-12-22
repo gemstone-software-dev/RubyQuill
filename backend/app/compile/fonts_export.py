@@ -15,6 +15,12 @@ from app.compile.emoji_export import (
     resolve_emoji_fonts,
     subset_colrv1_to_woff2,
 )
+from app.fs.font_licenses import (
+    KNOWN_LICENSES,
+    LICENSE_OFL,
+    canonical_license_path,
+    normalize_license_id,
+)
 from app.fs.fonts import CORE_FONTS
 
 # Directory names under frontend/public/fonts/core
@@ -105,10 +111,6 @@ def copy_fonts_for_export(
     # Always include default Normal face if none set
     if not families:
         families.add("Source Serif 4")
-    # Manuscript styles should not list emoji as primary; strip if present
-    for entry in CORE_FONTS:
-        if entry["family"] in families:
-            pass
 
     dest_fonts_dir.mkdir(parents=True, exist_ok=True)
     css_chunks: list[str] = []
@@ -118,16 +120,23 @@ def copy_fonts_for_export(
         for f in (project_fonts or [])
         if isinstance(f, dict)
     }
+    needed_licenses: set[str] = set()
+    used_core = False
 
     for family in sorted(families):
         key = family.lower()
         proj = project_font_by_family.get(key)
         if proj:
+            lic = normalize_license_id(proj.get("license"))
+            if lic in KNOWN_LICENSES:
+                needed_licenses.add(lic)
             css_chunks.append(
                 _copy_project_font(project_root, proj, dest_fonts_dir, family)
             )
             continue
         if core_root is not None:
+            used_core = True
+            needed_licenses.add(LICENSE_OFL)
             css_chunks.append(_copy_core_font(core_root, family, dest_fonts_dir))
 
     clusters = emoji_clusters or set()
@@ -136,6 +145,9 @@ def copy_fonts_for_export(
     if clusters and not skip_emoji_fonts:
         mono_family, color_family, export_mode = resolve_emoji_fonts(project_config)
         mode = resolve_emoji_export_mode(export_mode, target=compile_target)
+        if core_root is not None:
+            used_core = True
+            needed_licenses.add(LICENSE_OFL)
         css_chunks.append(
             _embed_mono_emoji_woff2(
                 core_root=core_root,
@@ -147,6 +159,9 @@ def copy_fonts_for_export(
             )
         )
         if compile_target != "epub" and mode == "color":
+            if core_root is not None:
+                used_core = True
+                needed_licenses.add(LICENSE_OFL)
             css_chunks.append(
                 _embed_color_emoji_subset(
                     core_root=core_root,
@@ -158,7 +173,38 @@ def copy_fonts_for_export(
                 )
             )
 
+    if core_root is not None:
+        _copy_license_package(
+            core_root=core_root,
+            dest_fonts_dir=dest_fonts_dir,
+            license_ids=needed_licenses,
+            include_core_notice=used_core,
+        )
+
     return "\n".join(c for c in css_chunks if c)
+
+
+def _copy_license_package(
+    *,
+    core_root: Path,
+    dest_fonts_dir: Path,
+    license_ids: set[str],
+    include_core_notice: bool,
+) -> None:
+    """Copy each needed canonical license once into the export fonts root."""
+    for lic in sorted(license_ids):
+        src = canonical_license_path(lic, core_root)
+        if src is None:
+            continue
+        dest = dest_fonts_dir / src.name
+        if not dest.exists():
+            shutil.copy2(src, dest)
+    if include_core_notice:
+        notice = core_root / "NOTICE"
+        if notice.is_file():
+            dest = dest_fonts_dir / "NOTICE"
+            if not dest.exists():
+                shutil.copy2(notice, dest)
 
 
 def _embed_mono_emoji_woff2(
@@ -221,6 +267,22 @@ def _embed_color_emoji_subset(
     return _emoji_face_css(color_family, dir_name, "subset.woff2")
 
 
+def _safe_project_font_path(project_root: Path, rel: str) -> Path | None:
+    """Resolve a project font path under assets/fonts/; reject traversal."""
+    text = str(rel or "").replace("\\", "/")
+    if not text or ".." in text.split("/"):
+        return None
+    if not text.startswith("assets/fonts/"):
+        return None
+    fonts_root = (project_root / "assets" / "fonts").resolve()
+    src = (project_root / text).resolve()
+    try:
+        src.relative_to(fonts_root)
+    except ValueError:
+        return None
+    return src if src.is_file() else None
+
+
 def _copy_project_font(
     project_root: Path,
     entry: dict[str, Any],
@@ -235,8 +297,8 @@ def _copy_project_font(
     weights = entry.get("weights") or []
     faces = entry.get("faces") if isinstance(entry.get("faces"), list) else None
     for i, rel in enumerate(files):
-        src = project_root / str(rel)
-        if not src.is_file():
+        src = _safe_project_font_path(project_root, str(rel))
+        if src is None:
             continue
         face = faces[i] if faces and i < len(faces) and isinstance(faces[i], dict) else {}
         style = str(face.get("style") or ("italic" if "italic" in src.name.lower() else "normal"))

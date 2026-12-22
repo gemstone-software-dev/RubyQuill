@@ -424,6 +424,7 @@ New character styles default `export.html_tag` to `span`; paragraph styles defau
     "id": "0195...",
     "family": "Literata",
     "source": "google",
+    "license": "OFL-1.1",
     "weights": [400, 700],
     "files": ["assets/fonts/Literata/roman.woff2", "assets/fonts/Literata/italic.woff2"],
     "variable": true,
@@ -434,6 +435,8 @@ New character styles default `export.html_tag` to `span`; paragraph styles defau
   }
 ]
 ```
+
+`license` is `OFL-1.1`, `Apache-2.0`, `UFL-1.0`, or `unknown`. Uploads also set `source: "upload"` and `license_ack: true`. Canonical license texts live once under the app `fonts/core/` tree; HTML/EPUB copy each needed file once into the export `fonts/` root.
 
 WOFF2 files live under `assets/fonts/<family>/`. New downloads store full masters (`roman.woff2` / `italic.woff2` for variable families). Older projects may still list discrete `{weight}.woff2` files.
 

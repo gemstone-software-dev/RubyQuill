@@ -56,6 +56,13 @@ export type ProjectFontFace = {
   variable?: boolean;
 };
 
+export type FontLicenseId =
+  | "OFL-1.1"
+  | "Apache-2.0"
+  | "UFL-1.0"
+  | "unknown"
+  | string;
+
 export type ProjectFont = {
   id: string;
   family: string;
@@ -64,6 +71,10 @@ export type ProjectFont = {
   files: string[];
   faces?: ProjectFontFace[];
   variable?: boolean;
+  /** OFL / Apache-2 / UFL when known; uploads may be unknown. */
+  license?: FontLicenseId;
+  /** True when the author acknowledged upload license responsibility. */
+  license_ack?: boolean;
 };
 
 export type FootnoteMarkerStyle = "ordinal" | "symbol" | "id";

@@ -120,7 +120,7 @@ def serve_font(slug: str, path: str) -> FileResponse:
 def list_fonts(slug: str) -> dict[str, Any]:
     project_slug = _slug_param(slug)
     try:
-        project_fonts = fonts_fs.list_project_fonts(project_slug)
+        project_fonts = fonts_fs.ensure_project_font_licenses(project_slug)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {
@@ -143,6 +143,40 @@ async def add_google_font(slug: str, body: GoogleFontBody) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:  # network / remote errors
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return {"font": entry, "project_fonts": fonts_fs.list_project_fonts(project_slug)}
+
+
+@router.post("/{slug}/fonts/upload")
+async def upload_font(
+    slug: str,
+    family: str = Form(...),
+    license_ack: str = Form(...),
+    files: list[UploadFile] = File(...),
+    license_file: UploadFile | None = File(default=None),
+) -> dict[str, Any]:
+    project_slug = _slug_param(slug)
+    ack = str(license_ack).strip().lower() in {"1", "true", "yes", "on"}
+    font_blobs: list[tuple[str, bytes]] = []
+    for upload in files:
+        raw = await upload.read()
+        font_blobs.append((upload.filename or "font.ttf", raw))
+    license_text: str | None = None
+    if license_file is not None:
+        lic_raw = await license_file.read()
+        if lic_raw:
+            license_text = lic_raw.decode("utf-8", errors="replace")
+    try:
+        entry = fonts_fs.upload_project_font(
+            project_slug,
+            family=family,
+            font_files=font_blobs,
+            license_ack=ack,
+            license_text=license_text,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"font": entry, "project_fonts": fonts_fs.list_project_fonts(project_slug)}
 
 

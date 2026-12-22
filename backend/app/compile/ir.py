@@ -847,8 +847,25 @@ def build_compile_ir(
         if page.header_image_zip and page.header_image_zip not in cleaned_map.values():
             page.header_image_zip = None
     from app.compile.xrefs import collect_xref_warnings
+    from app.fs.font_licenses import collect_font_license_warnings
 
     ir.warnings.extend(collect_xref_warnings(ir, settings=settings))
+    custom_styles = (
+        config.get("custom_styles")
+        if isinstance(config.get("custom_styles"), dict)
+        else None
+    )
+    project_fonts = (
+        config.get("project_fonts")
+        if isinstance(config.get("project_fonts"), list)
+        else None
+    )
+    ir.warnings.extend(
+        collect_font_license_warnings(
+            custom_styles=custom_styles,
+            project_fonts=project_fonts,
+        )
+    )
     return ir
 
 

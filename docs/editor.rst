@@ -189,9 +189,10 @@ a style with **Italic** checked uses a true italic face in the editor and
 in print. Variable families expose the family's weight axis.
 Operating-system fonts are not listed in the style picker: many system faces
 have restricted licenses that make them a poor fit for published
-manuscripts. Project fonts come from Google Fonts, which curates families
-with very generous licensing suitable for distribution. Default Normal style
-uses Source Serif 4.
+manuscripts. Project fonts usually come from Google Fonts (OFL, Apache-2.0,
+or UFL). You may also upload a face after acknowledging redistribution rights;
+compile warns when an uploaded or unknown-license family is used. Default
+Normal style uses Source Serif 4.
 
 Emoji rendering (mono vs color, export preference) is configured under
 :ref:`help_settings_emoji`. HTML compile can subset color emoji; EPUB

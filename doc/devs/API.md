@@ -159,7 +159,8 @@ Prefix: `/api/projects/{slug}/lore`
 | DELETE | `/api/projects/{slug}/assets/images/{name}` | Soft-delete image into `_trash/` (binary under `_trash/assets/images/` + `{id}.image.json`) |
 | GET | `/api/projects/{slug}/assets/fonts/{path}` | Serve project font file |
 | GET | `/api/projects/{slug}/fonts` | Core + project font catalog |
-| POST | `/api/projects/{slug}/fonts/google` | Download Google Font into `assets/fonts/` |
+| POST | `/api/projects/{slug}/fonts/google` | Download Google Font into `assets/fonts/` (records `license`) |
+| POST | `/api/projects/{slug}/fonts/upload` | Multipart BYO font upload (`family`, `license_ack`, `files`, optional `license_file`) |
 | DELETE | `/api/projects/{slug}/fonts/{font_id}` | Remove project font |
 | GET | `/api/fonts/core` | Bundled manuscript core font list (no emoji) |
 | GET | `/api/fonts/emoji` | Bundled emoji fallback fonts (mono + color) |

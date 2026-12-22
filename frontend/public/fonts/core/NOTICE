@@ -43,3 +43,7 @@ upstream; see each project for the authoritative notice):
 OFL fonts may be bundled and embedded with software. They must remain under
 the OFL; reserved font names must not be used for modified versions without
 permission. Documents created with the fonts are not subject to the OFL.
+
+Canonical license texts for project fonts (Google Fonts / BYO) also live in
+this directory: OFL-1.1.txt, Apache-2.0.txt, and UFL-1.0.txt. HTML and EPUB
+exports include each needed license file once.

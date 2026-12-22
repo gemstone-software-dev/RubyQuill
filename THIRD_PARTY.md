@@ -77,9 +77,12 @@ Core manuscript/UI fonts and emoji fallbacks under `frontend/public/fonts/core/`
 are **SIL Open Font License 1.1**. See that directory’s `NOTICE` and
 `OFL-1.1.txt`. Manuscript families are full roman/italic masters from
 google/fonts. Includes monochrome **Noto Emoji** and COLRv1 **Noto Color
-Emoji** (from googlefonts/noto-emoji). Project fonts downloaded at runtime from
-google/fonts are expected to be OFL or similarly redistributable; keep
-upstream notices with any shipped font files.
+Emoji** (from googlefonts/noto-emoji). Project fonts from Google Fonts or
+bring-your-own upload may be **OFL-1.1**, **Apache-2.0**, or **UFL-1.0**
+(recorded on each `project_fonts` entry). Canonical texts for those three
+licenses live once under `fonts/core/` (`OFL-1.1.txt`, `Apache-2.0.txt`,
+`UFL-1.0.txt`). HTML and EPUB exports include each needed license file once
+with the font package.
 
 EPUB emoji SVGs are rendered with **blackrenderer** (Apache-2.0), which is
 compatible with MPL-2.0.

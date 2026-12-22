@@ -1037,6 +1037,47 @@ export const api = {
       }
     ),
 
+  uploadProjectFont: async (
+    slug: string,
+    opts: {
+      family: string;
+      licenseAck: boolean;
+      fonts: File[];
+      licenseFile?: File | null;
+    }
+  ) => {
+    const form = new FormData();
+    form.append("family", opts.family);
+    form.append("license_ack", opts.licenseAck ? "true" : "false");
+    for (const file of opts.fonts) {
+      form.append("files", file);
+    }
+    if (opts.licenseFile) {
+      form.append("license_file", opts.licenseFile);
+    }
+    const res = await fetch(
+      `/api/projects/${encodeSlug(slug)}/fonts/upload`,
+      { method: "POST", body: form }
+    );
+    if (!res.ok) {
+      let detail = res.statusText;
+      try {
+        const body = await res.json();
+        detail =
+          typeof body.detail === "string"
+            ? body.detail
+            : JSON.stringify(body.detail ?? body);
+      } catch {
+        /* ignore */
+      }
+      throw new Error(detail || `HTTP ${res.status}`);
+    }
+    return (await res.json()) as {
+      font: ProjectFont;
+      project_fonts: ProjectFont[];
+    };
+  },
+
   deleteProjectFont: (slug: string, fontId: string) =>
     request<{ deleted: boolean; project_fonts: ProjectFont[] }>(
       `/api/projects/${encodeSlug(slug)}/fonts/${encodeURIComponent(fontId)}`,

@@ -35,7 +35,7 @@ from app.compile.placeholders import expand_placeholders, normalize_var_spans_to
 from app.compile.xrefs import rewrite_xrefs
 from app.compile.seed import ensure_export_layout, project_epub_templates_dir
 from app.config import Settings, get_settings
-from app.fs.fonts import manuscript_font_family_stack
+from app.fs.fonts import ensure_project_font_licenses, manuscript_font_family_stack
 from app.fs.paths import resolve_project
 from app.fs.project import ProjectService
 
@@ -65,6 +65,7 @@ _MEDIA_TYPES = {
     ".woff2": "font/woff2",
     ".ttf": "font/ttf",
     ".otf": "font/otf",
+    ".txt": "text/plain",
 }
 
 
@@ -135,6 +136,8 @@ def _header_image_html(zip_rel: str | None) -> str:
 
 
 def _media_type(path: Path) -> str:
+    if path.suffix == "" and path.name.upper() == "NOTICE":
+        return "text/plain"
     return _MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
 
 
@@ -335,6 +338,12 @@ def render_epub(
     ensure_export_layout(root)
     config = dict(ProjectService(settings).get(project_slug))
     apply_config_override(config, config_override)
+    try:
+        config["project_fonts"] = ensure_project_font_licenses(
+            project_slug, settings=settings
+        )
+    except Exception:
+        pass
 
     def report(pct: int, msg: str) -> None:
         if progress:
