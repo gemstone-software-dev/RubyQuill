@@ -1,0 +1,67 @@
+"""Print heading hyphenation and B&W link styling."""
+
+from __future__ import annotations
+
+from app.compile.print_settings import page_geometry
+from app.compile.profiles.pdf import _typst_preamble
+from app.compile.typst_html import html_to_typst
+
+_LINK_HTML = (
+    '<p>See <a href="https://example.com">'
+    '<span class="custom_color_0563c1"><u>Password Safe</u></span>'
+    "</a> and <u>keep this underline</u>.</p>"
+)
+
+
+def _preamble(*, interior: str, export_font_colors: bool) -> str:
+    return _typst_preamble(
+        geometry=page_geometry(None),
+        interior=interior,
+        emoji_mono="Noto Emoji",
+        emoji_color="Noto Color Emoji",
+        body_font="Source Serif 4",
+        export_font_colors=export_font_colors,
+    )
+
+
+def test_print_preamble_disables_heading_hyphenation() -> None:
+    source = _preamble(interior="mono", export_font_colors=False)
+    assert 'hyphenate: true' in source
+    assert "#show heading: set text(hyphenate: false)" in source
+
+
+def test_print_preamble_plain_links_when_font_colors_off() -> None:
+    source = _preamble(interior="color", export_font_colors=False)
+    assert "#show link: set text(fill: black)" in source
+    assert "show underline: u => u.body" in source
+
+
+def test_print_preamble_keeps_link_fill_when_font_colors_on() -> None:
+    source = _preamble(interior="color", export_font_colors=True)
+    assert "#show link: set text(fill: cmyk(0%, 0%, 0%, 100%))" in source
+    assert "show underline: u => u.body" not in source
+
+
+def test_plain_print_links_drop_color_and_underline() -> None:
+    source = html_to_typst(
+        _LINK_HTML,
+        interior="color",
+        include_font_colors=True,
+        plain_links=True,
+    )
+    assert '#link("https://example.com")[Password Safe]' in source
+    assert "#underline[Password Safe]" not in source
+    assert 'rgb("#0563c1")' not in source
+    assert "#underline[keep this underline]" in source
+
+
+def test_colored_print_links_keep_color_and_underline() -> None:
+    source = html_to_typst(
+        _LINK_HTML,
+        interior="color",
+        include_font_colors=True,
+        plain_links=False,
+    )
+    assert "#underline[Password Safe]" in source
+    assert 'rgb("#0563c1")' in source
+    assert "#underline[keep this underline]" in source

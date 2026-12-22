@@ -92,7 +92,9 @@ def _char_attrs(custom_styles: dict[str, Any] | None, style_id: str) -> dict[str
     return {}
 
 
-def _text_args(attrs: dict[str, Any], *, interior: str) -> list[str]:
+def _text_args(
+    attrs: dict[str, Any], *, interior: str, include_color: bool = True
+) -> list[str]:
     args: list[str] = []
     family = attrs.get("font_family")
     if isinstance(family, str) and family.strip():
@@ -105,10 +107,11 @@ def _text_args(attrs: dict[str, Any], *, interior: str) -> list[str]:
         args.append(f"weight: {weight}")
     if attrs.get("italic") is True:
         args.append('style: "italic"')
-    color = attrs.get("color")
-    fill = _color_fill(color, interior=interior)
-    if fill:
-        args.append(f"fill: {fill}")
+    if include_color:
+        color = attrs.get("color")
+        fill = _color_fill(color, interior=interior)
+        if fill:
+            args.append(f"fill: {fill}")
     return args
 
 
@@ -159,6 +162,7 @@ def apply_text_style(
     interior: str,
     smcp_families: set[str] | set[tuple[str, str]] | None = None,
     default_font_family: str | None = None,
+    plain: bool = False,
 ) -> str:
     styled = body
     if attrs.get("small_caps") is True:
@@ -174,9 +178,9 @@ def apply_text_style(
             styled = f"#rq-synth-smallcaps[{styled}]"
         else:
             styled = f"#smallcaps[{styled}]"
-    if attrs.get("underline") is True:
+    if attrs.get("underline") is True and not plain:
         styled = f"#underline[{styled}]"
-    text_args = _text_args(attrs, interior=interior)
+    text_args = _text_args(attrs, interior=interior, include_color=not plain)
     if text_args:
         styled = f"#text({', '.join(text_args)})[{styled}]"
     return styled
@@ -202,6 +206,7 @@ class TypstHtmlConverter:
         smcp_families: set[str] | set[tuple[str, str]] | None = None,
         default_font_family: str | None = None,
         footnote_size_pt: float = 9.0,
+        plain_links: bool = False,
     ) -> None:
         self.custom_styles = custom_styles or {}
         self.interior = interior
@@ -212,16 +217,23 @@ class TypstHtmlConverter:
         self.smcp_families = smcp_families
         self.default_font_family = default_font_family
         self.footnote_size_pt = float(footnote_size_pt or 9.0)
+        self.plain_links = plain_links
+        self._plain_link_depth = 0
         self.footnotes: dict[str, str] = {}
         self.footnote_order: list[str] = []
         self.footnote_labels: dict[str, str] = {}
         self._emitted_page_footnotes: set[str] = set()
+
+    @property
+    def _plain_link(self) -> bool:
+        return self.plain_links and self._plain_link_depth > 0
 
     def convert(self, html_text: str) -> str:
         self.footnotes = {}
         self.footnote_order = []
         self.footnote_labels = {}
         self._emitted_page_footnotes = set()
+        self._plain_link_depth = 0
         root = parse_html_fragment(html_text)
         self._collect_footnotes(root)
         body = self._emit_children(root).strip()
@@ -308,7 +320,10 @@ class TypstHtmlConverter:
         if tag in {"strong", "b"}:
             return f"#strong[{self._emit_children(node, in_note=in_note)}]"
         if tag == "u":
-            return f"#underline[{self._emit_children(node, in_note=in_note)}]"
+            inner = self._emit_children(node, in_note=in_note)
+            if self._plain_link:
+                return inner
+            return f"#underline[{inner}]"
         if tag in {"s", "strike", "del"}:
             return f"#strike[{self._emit_children(node, in_note=in_note)}]"
         if tag == "sup":
@@ -374,7 +389,7 @@ class TypstHtmlConverter:
             level = int(node.tag[1])
             heading = (
                 f"#heading(level: {level})"
-                f"[{apply_text_style(inner, attrs, interior=self.interior, smcp_families=self.smcp_families, default_font_family=self.default_font_family)}]"
+                f"[{apply_text_style(inner, attrs, interior=self.interior, smcp_families=self.smcp_families, default_font_family=self.default_font_family, plain=self._plain_link)}]"
             )
             chunks = ["\n"]
             before = attrs.get("space_before_em")
@@ -393,6 +408,7 @@ class TypstHtmlConverter:
             interior=self.interior,
             smcp_families=self.smcp_families,
             default_font_family=self.default_font_family,
+            plain=self._plain_link,
         )
         if par_args:
             body = f"#par({', '.join(par_args)})[{body}]"
@@ -425,12 +441,17 @@ class TypstHtmlConverter:
                 interior=self.interior,
                 smcp_families=self.smcp_families,
                 default_font_family=self.default_font_family,
+                plain=self._plain_link,
             )
         classes = (node.attrs.get("class") or "").split()
         if "rq-url-glue" in classes:
             marker = escape_typst(node.attrs.get("data-rq-url-marker") or "")
             return f"#box[{inner}#super[{marker}]]"
-        if self.include_font_colors and self.interior != "mono":
+        if (
+            self.include_font_colors
+            and self.interior != "mono"
+            and not self._plain_link
+        ):
             for cls in classes:
                 if cls.startswith("theme_"):
                     fill = _color_fill(cls[6:], interior=self.interior)
@@ -446,7 +467,13 @@ class TypstHtmlConverter:
 
     def _emit_link(self, node: HtmlNode, *, in_note: bool) -> str:
         href = html.unescape(node.attrs.get("href") or "").strip()
-        inner = self._emit_children(node, in_note=in_note)
+        if self.plain_links:
+            self._plain_link_depth += 1
+        try:
+            inner = self._emit_children(node, in_note=in_note)
+        finally:
+            if self.plain_links:
+                self._plain_link_depth -= 1
         if node.attrs.get("data-rq-xref") and not href:
             return inner
         if href.startswith("#"):
@@ -561,6 +588,7 @@ def html_to_typst(
     smcp_families: set[str] | set[tuple[str, str]] | None = None,
     default_font_family: str | None = None,
     footnote_size_pt: float = 9.0,
+    plain_links: bool = False,
 ) -> str:
     converter = TypstHtmlConverter(
         custom_styles=custom_styles,
@@ -572,5 +600,6 @@ def html_to_typst(
         smcp_families=smcp_families,
         default_font_family=default_font_family,
         footnote_size_pt=footnote_size_pt,
+        plain_links=plain_links,
     )
     return converter.convert(html_text)

@@ -53,7 +53,10 @@ def test_print_pdf_compile_demo(cinder_crown_project, settings, monkeypatch) -> 
     current = scenes.load("local_admin", slug, scene.id)
     extra = (
         '<p data-rq-style="normal">See the '
-        '<a href="https://example.com/guide">style guide</a>.</p>'
+        '<a href="https://example.com/guide">style guide</a> and '
+        '<a href="https://example.com/safe">'
+        '<span class="custom_color_0563c1"><u>Password Safe</u></span>'
+        "</a>.</p>"
         '<p data-rq-style="normal">Note'
         '<sup data-rq-fn-ref="pdf1"><a href="#fn-pdf1" role="doc-noteref">[pdf1]</a></sup>'
         ".</p>"
@@ -93,7 +96,12 @@ def test_print_pdf_compile_demo(cinder_crown_project, settings, monkeypatch) -> 
     assert "Links" in source
     assert "#strong[URLs]" not in source
     assert r"\<https://example.com/guide\>" not in source
-    assert "#show link: set text" in source
+    assert "#show link: set text(fill: black)" in source
+    assert "show underline: u => u.body" in source
+    assert "#show heading: set text(hyphenate: false)" in source
+    assert '#link("https://example.com/safe")[' in source
+    assert "#underline[Password" not in source
+    assert 'rgb("#0563c1")' not in source
     assert "#fn-" not in source
     assert 'link("#fn-' not in source
     assert "#footnote[" in source
@@ -350,6 +358,7 @@ def test_print_layout_default_source_and_even_pages(
     assert "<rq-chapter-" in after_arabic
     assert after_arabic.index("<rq-chapter-") < after_arabic.index("<rq-section-")
     assert 'hyphenate: true' in source
+    assert "#show heading: set text(hyphenate: false)" in source
     assert 'lang: "en"' in source
     assert "#rq-open-recto()" in source
     assert "counter(page).at" in source

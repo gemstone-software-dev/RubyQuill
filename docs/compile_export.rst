@@ -99,24 +99,26 @@ Title, copyright, dedication, content note, blank versos, and chapter or
 section openers omit headers and page numbers. Chapters, sections, and
 the table of contents can start on a right-hand page, which inserts a
 blank left-hand page when needed. The contents list shows each chapter’s
-page number. Body text is justified with English hyphenation. The PDF
-can pad to an even page count. **Scale type for trim size** is on by
-default and applies only to the print PDF: current type sizes scale with
-the trim, and Normal line height 1.75 becomes the trim target. The
-copyright page prints the holder, year, imprint, and any ISBN, edition,
-or printer line.
+page number. Body text is justified with English hyphenation. Headings
+are not hyphenated. The PDF can pad to an even page count. **Scale type
+for trim size** is on by default and applies only to the print PDF:
+current type sizes scale with the trim, and Normal line height 1.75
+becomes the trim target. The copyright page prints the holder, year,
+imprint, and any ISBN, edition, or printer line.
 
 Images are prepared for print (greyscale PNG, or CMYK JPEG for color
 interiors). Fonts used in the book are embedded as TTF. External links
-print as plain text. **Print URL display** defaults to **URL notes**:
-letter markers after the link, with the destinations listed under a
-**Links** heading at the end of the chapter. Authors can switch to
-lowercase roman markers, collect the notes on a back-matter **Links**
-page, keep the link text only, or replace the link text with the URL. If the visible text already is the
-destination, no marker is added. Footnotes sit at the bottom of the
-page when Footnotes placement is **Bottom of page**, or at the end of
-the chapter when placement is **End of chapter**. PDF/X and illustration
-plates are not in this compile yet.
+print as plain text. When **Include font colors in docx / epub** is off,
+print links are black with no underline. **Print URL display** defaults
+to **URL notes**: letter markers after the link, with the destinations
+listed under a **Links** heading at the end of the chapter. Authors can
+switch to lowercase roman markers, collect the notes on a back-matter
+**Links** page, keep the link text only, or replace the link text with
+the URL. If the visible text already is the destination, no marker is
+added. Footnotes sit at the bottom of the page when Footnotes placement
+is **Bottom of page**, or at the end of the chapter when placement is
+**End of chapter**. PDF/X and illustration plates are not in this
+compile yet.
 
 Comments and placeholders
 -------------------------

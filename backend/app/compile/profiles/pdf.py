@@ -164,8 +164,10 @@ def _typst_preamble(
     book_title: str = "",
     book_author: str = "",
     type_metrics: dict[str, float] | None = None,
+    export_font_colors: bool = False,
 ) -> str:
     fill = 'cmyk(0%, 0%, 0%, 100%)' if interior == "color" else "black"
+    link_fill = fill if export_font_colors else "black"
     fonts: list[str] = []
     for name in [body_font, *(extra_fonts or []), emoji_mono]:
         cleaned = str(name or "").strip()
@@ -272,7 +274,17 @@ def _typst_preamble(
             "  },",
             ")",
             f'#set text(font: ({font_list}), size: {body_pt}pt, fill: {fill}, lang: "en", hyphenate: true)',
-            f"#show link: set text(fill: {fill})",
+            f"#show link: set text(fill: {link_fill})",
+            *(
+                [
+                    "#show link: it => {",
+                    "  show underline: u => u.body",
+                    "  it",
+                    "}",
+                ]
+                if not export_font_colors
+                else []
+            ),
             "#let rq-url-text(url) = {",
             "  set text(hyphenate: false)",
             "  url.clusters().map(c => {",
@@ -282,6 +294,7 @@ def _typst_preamble(
             f"#set par(justify: true, leading: {leading_em}em, first-line-indent: 1.5em)",
             "#show heading: set par(first-line-indent: 0em)",
             "#show heading: set block(sticky: true)",
+            "#show heading: set text(hyphenate: false)",
             "#show par: it => context {",
             "  if rq-drop-indent.get() {",
             "    rq-drop-indent.update(false)",
@@ -696,6 +709,7 @@ def _convert_body(
     url_mode: str = "notes",
     url_collector: PrintUrlCollector | None = None,
     append_url_notes: bool = False,
+    export_font_colors: bool = False,
 ) -> str:
     rewritten = _rewrite_prepared_images(html_text, image_hrefs)
     rewritten = rewrite_print_links(
@@ -712,6 +726,7 @@ def _convert_body(
         smcp_families=smcp_families,
         default_font_family=default_font_family,
         footnote_size_pt=footnote_size_pt,
+        plain_links=not export_font_colors,
     )
     if append_url_notes and url_collector is not None:
         notes = _url_notes_typst(
@@ -741,6 +756,7 @@ def _build_typst_source(
     footnote_marker_style: str = "ordinal",
     smcp_families: set[str] | set[tuple[str, str]] | None = None,
     print_cfg: dict[str, Any] | None = None,
+    export_font_colors: bool = False,
 ) -> str:
     body_font = "Source Serif 4"
     normal = ((custom_styles or {}).get("paragraph") or {}).get("normal") or {}
@@ -780,6 +796,7 @@ def _build_typst_source(
             book_title=html.unescape(ir.meta.title or "").strip(),
             book_author=html.unescape(ir.meta.author or "").strip(),
             type_metrics=metrics,
+            export_font_colors=export_font_colors,
         ),
         _title_page(
             ir, title_pt=metrics["title_pt"], author_pt=metrics["author_pt"]
@@ -813,6 +830,7 @@ def _build_typst_source(
                 url_mode=url_mode,
                 url_collector=page_collector,
                 append_url_notes=chapter_url_notes,
+                export_font_colors=export_font_colors,
             )
         )
 
@@ -868,6 +886,7 @@ def _build_typst_source(
             url_mode=url_mode,
             url_collector=page_collector,
             append_url_notes=chapter_url_notes,
+            export_font_colors=export_font_colors,
         )
         chunks.append(_suppress_first_body_indent(converted))
     if extra_toc and book_collector is not None and book_collector.notes:
@@ -965,6 +984,7 @@ def render_print_pdf(
     footnote_placement = resolve_print_footnote_placement(
         stored_footnote_placement or "bottom-of-page"
     )
+    export_font_colors = bool(config.get("export_font_colors"))
 
     base = base_placeholder_values(ir)
     fm, _ = expand_placeholders(
@@ -1036,6 +1056,7 @@ def render_print_pdf(
         footnote_marker_style=footnote_marker_style,
         smcp_families=smcp_families,
         print_cfg=print_cfg,
+        export_font_colors=export_font_colors,
     )
     (work / "book.typ").write_text(source, encoding="utf-8")
 
@@ -1060,6 +1081,7 @@ def render_print_pdf(
             footnote_marker_style=footnote_marker_style,
             smcp_families=smcp_families,
             print_cfg=print_cfg,
+            export_font_colors=export_font_colors,
         )
         (work / "book.typ").write_text(source, encoding="utf-8")
         pdf_path = _compile_typst(work)

@@ -48,7 +48,8 @@ Configure book export metadata used by HTML and EPUB compile:
 * **Imprint name** and optional **imprint logo**
 * **ISBN**, **Edition**, and **Printer line** — optional copyright-page
   lines for HTML, EPUB, and print PDF
-* **Include font colors in docx / epub** — HTML always includes color CSS
+* **Include font colors in docx / epub** — HTML always includes color CSS.
+  When this is off, print PDF links are black with no underline
 * **Compile targets** — preferred defaults (HTML / DOCX / EPUB / PDF); the
   Compile dialog still lets you choose HTML, EPUB, and Print PDF per run
 * **Trim size** — print interior size. US Standard, UK / International, and
@@ -77,7 +78,7 @@ Configure book export metadata used by HTML and EPUB compile:
   on a back-matter **Links** page.
 
 Trim, bleed, interior color, and print layout feed the print PDF compile.
-Print links stay plain text. Footnotes and cross-references stay as
+Print links stay plain text. Headings are not hyphenated. Footnotes and cross-references stay as
 labels. HTML and EPUB keep the original color images and clickable links.
 
 These values feed the packages described in :ref:`help_compile`. Compile
