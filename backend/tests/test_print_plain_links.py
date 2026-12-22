@@ -55,6 +55,21 @@ def test_plain_print_links_drop_color_and_underline() -> None:
     assert "#underline[keep this underline]" in source
 
 
+def test_end_of_chapter_notes_are_flush_and_unbreakable() -> None:
+    source = html_to_typst(
+        '<p>Note<sup data-rq-fn-ref="1"><a href="#fn-1" role="doc-noteref">1</a></sup>.</p>'
+        '<div class="rq-footnotes" data-rq-footnotes="true">'
+        '<aside id="fn-1" data-rq-fn-id="1" role="doc-footnote">'
+        "<p>A chapter-end note.</p></aside></div>",
+        footnote_placement="end-of-chapter",
+        footnote_size_pt=9,
+    )
+    assert "#block(breakable: false)" in source
+    assert "#set par(first-line-indent: 0em)" in source
+    assert "#super[1] A chapter-end note." in source
+    assert "#footnote[" not in source
+
+
 def test_colored_print_links_keep_color_and_underline() -> None:
     source = html_to_typst(
         _LINK_HTML,

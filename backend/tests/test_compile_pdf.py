@@ -226,6 +226,8 @@ def test_print_pdf_honors_footnote_placement(
     assert "#footnote[" not in end_src
     assert "A print footnote." in end_src
     assert "#line(length: 30%" in end_src
+    assert "#block(breakable: false)" in end_src
+    assert "#set par(first-line-indent: 0em)" in end_src
 
     override = render_print_pdf(
         slug,

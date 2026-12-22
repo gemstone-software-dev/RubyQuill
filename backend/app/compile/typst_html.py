@@ -264,10 +264,13 @@ class TypstHtmlConverter:
             body = self.footnotes.get(fn_id) or ""
             marker = self.footnote_labels.get(fn_id) or str(i)
             label = typst_label(f"fn-{fn_id}")
-            lines.append(f"#[] <{label}>")
+            lines.append("#block(breakable: false)[")
+            lines.append(f"  #[] <{label}>")
+            lines.append("  #set par(first-line-indent: 0em)")
             lines.append(
-                f"#text(size: {self.footnote_size_pt:g}pt)[#super[{escape_typst(marker)}] {body}]"
+                f"  #text(size: {self.footnote_size_pt:g}pt)[#super[{escape_typst(marker)}] {body}]"
             )
+            lines.append("]")
             lines.append("")
         return "\n".join(lines).strip()
 

@@ -117,7 +117,8 @@ switch to lowercase roman markers, collect the notes on a back-matter
 the URL. If the visible text already is the destination, no marker is
 added. Footnotes sit at the bottom of the page when Footnotes placement
 is **Bottom of page**, or at the end of the chapter when placement is
-**End of chapter**. PDF/X and illustration plates are not in this
+**End of chapter**. Chapter-end notes are not indented, and each note
+stays on one page. PDF/X and illustration plates are not in this
 compile yet.
 
 Comments and placeholders

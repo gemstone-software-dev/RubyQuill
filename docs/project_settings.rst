@@ -148,6 +148,7 @@ Footnotes
   footnote’s id as the marker text).
 * **Placement** — **Bottom of page** or **End of chapter**. New projects
   default to the bottom of the page. Print PDF honors this setting.
+  Chapter-end notes are not indented, and each note stays on one page.
   HTML and EPUB still gather notes with the chapter. Editor storage
   keeps note bodies with the scene.
 
