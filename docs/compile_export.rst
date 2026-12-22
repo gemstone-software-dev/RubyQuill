@@ -118,7 +118,9 @@ used in the book are embedded as TTF. External links
 print as plain text. When **Include font colors in docx / epub** is off,
 print links are black with no underline. **Print URL display** defaults
 to **URL notes**: letter markers after the link, with the destinations
-listed under a **Links** heading at the end of the chapter. Authors can
+listed under a **Links** heading at the end of the chapter. The
+chapter-end **Links** rule appears only when **Links** is not at the
+top of the page. Authors can
 switch to lowercase roman markers, collect the notes on a back-matter
 **Links** page, keep the link text only, or replace the link text with
 the URL. If the visible text already is the destination, no marker is

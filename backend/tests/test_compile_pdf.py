@@ -92,7 +92,11 @@ def test_print_pdf_compile_demo(cinder_crown_project, settings, monkeypatch) -> 
     assert "style #box[guide#super[a]]" in source
     assert "https://example.com/guide" in source
     assert "#box[guide#super[a]]" in source
-    assert "#line(length: 30%, stroke: 0.5pt)" in source
+    assert "if not rq-at-page-top()" in source
+    assert "line(length: 30%, stroke: 0.5pt)" in source
+    assert '#metadata("rq-links-anchor")' in source
+    links_at = source.index('rq-links-anchor')
+    assert "#line(length: 30%, stroke: 0.5pt)\n#v(0.35em)\n#heading" not in source[links_at:]
     assert "Links" in source
     assert "#strong[URLs]" not in source
     assert r"\<https://example.com/guide\>" not in source

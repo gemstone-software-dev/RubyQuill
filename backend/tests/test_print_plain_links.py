@@ -6,8 +6,12 @@ from pathlib import Path
 
 import typst
 
+import re
+import zlib
+
+from app.compile.print_links import UrlNote
 from app.compile.print_settings import page_geometry
-from app.compile.profiles.pdf import _centered_page, _typst_preamble
+from app.compile.profiles.pdf import _centered_page, _typst_preamble, _url_notes_typst
 from app.compile.typst_html import html_to_typst
 
 _LINK_HTML = (
@@ -173,6 +177,38 @@ def test_print_figure_block_embeds_in_typst(tmp_path: Path) -> None:
         "block may not occur inside of a paragraph" in warning.message
         for warning in warnings
     )
+
+
+def _pdf_rule_count(pdf: bytes) -> int:
+    count = 0
+    for match in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", pdf, re.S):
+        try:
+            data = zlib.decompress(match.group(1))
+        except Exception:
+            continue
+        count += len(re.findall(rb"0\.5 w 4 M 0 0 m 105\.3 0 l", data))
+    return count
+
+
+def test_chapter_end_links_rule_only_when_links_is_mid_page() -> None:
+    preamble = _typst_preamble(
+        geometry=page_geometry(None),
+        interior="mono",
+        emoji_mono="Noto Emoji",
+        emoji_color="Noto Color Emoji",
+        body_font="Libertinus Serif",
+        print_cfg={"running_headers": False, "folio_placement": "bottom-center"},
+    )
+    notes = _url_notes_typst([UrlNote("a", "https://example.com", "https://example.com")])
+    assert "if not rq-at-page-top()" in notes
+    top_pdf, top_warnings = typst.compile_with_warnings((preamble + "\n" + notes).encode())
+    mid_pdf, mid_warnings = typst.compile_with_warnings(
+        (preamble + "\nChapter text here.\n\n" + notes).encode()
+    )
+    assert _pdf_rule_count(top_pdf) == 0
+    assert _pdf_rule_count(mid_pdf) == 1
+    assert not any("did not converge" in warning.message for warning in top_warnings)
+    assert not any("did not converge" in warning.message for warning in mid_warnings)
 
 
 def test_colored_print_links_keep_color_and_underline() -> None:
