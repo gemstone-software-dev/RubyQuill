@@ -12,6 +12,10 @@ from app.compile.css_export import PRINT_NAMED_FONT_COLORS
 
 _TYPST_ESCAPE_RE = re.compile(r"([\\#$*_`<>@\[\]])")
 _LABEL_SAFE_RE = re.compile(r"[^A-Za-z0-9_-]+")
+_STYLE_WIDTH_RE = re.compile(r"(?:^|;)\s*width\s*:\s*([^;]+)", re.I)
+_DEFAULT_FIGURE_WIDTH = "90%"
+_MIN_FIGURE_WIDTH_PCT = 10
+_MAX_FIGURE_WIDTH_PCT = 100
 _VOID = frozenset(
     {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 )
@@ -153,6 +157,42 @@ def _align_wrap(body: str, align: Any) -> str:
     if align == "right":
         return f"#align(right)[{body}]"
     return body
+
+
+def _figure_align(raw: Any) -> str:
+    value = str(raw or "").strip().lower()
+    if value in {"left", "center", "right"}:
+        return value
+    return "center"
+
+
+def _figure_width(raw: Any) -> str:
+    text = str(raw or "").strip()
+    if not text:
+        return _DEFAULT_FIGURE_WIDTH
+    numeric_text = text[:-1].strip() if text.endswith("%") else text
+    try:
+        numeric = float(numeric_text)
+    except ValueError:
+        return _DEFAULT_FIGURE_WIDTH
+    if numeric != numeric:  # NaN
+        return _DEFAULT_FIGURE_WIDTH
+    clamped = min(
+        _MAX_FIGURE_WIDTH_PCT,
+        max(_MIN_FIGURE_WIDTH_PCT, int(round(numeric))),
+    )
+    return f"{clamped}%"
+
+
+def _style_width(style: str) -> str:
+    match = _STYLE_WIDTH_RE.search(style or "")
+    return match.group(1).strip() if match else ""
+
+
+def _is_print_block(node: HtmlNode) -> bool:
+    if node.tag in {"img", "hr", "figure"}:
+        return True
+    return node.tag == "span" and "data-rq-figure" in node.attrs
 
 
 def apply_text_style(
@@ -387,6 +427,11 @@ class TypstHtmlConverter:
             return self._emit_children(node, in_note=True).strip()
         style_id = self._paragraph_style_id(node)
         attrs = _style_attrs(self.custom_styles, style_id)
+        if node.tag not in {"h1", "h2", "h3"} and any(
+            isinstance(child, HtmlNode) and _is_print_block(child)
+            for child in node.children
+        ):
+            return self._emit_split_paragraph(node, attrs)
         inner = self._emit_children(node).strip()
         if node.tag in {"h1", "h2", "h3"}:
             level = int(node.tag[1])
@@ -404,6 +449,9 @@ class TypstHtmlConverter:
             if isinstance(after, (int, float)) and after:
                 chunks.append(f"#v({after}em)\n")
             return "".join(chunks)
+        return self._emit_styled_paragraph(inner, attrs)
+
+    def _emit_styled_paragraph(self, inner: str, attrs: dict[str, Any]) -> str:
         par_args = _par_args(attrs)
         body = apply_text_style(
             inner,
@@ -427,6 +475,51 @@ class TypstHtmlConverter:
         chunks.append("\n")
         if isinstance(after, (int, float)) and after:
             chunks.append(f"#v({after}em)\n")
+        return "".join(chunks)
+
+    def _emit_split_paragraph(self, node: HtmlNode, attrs: dict[str, Any]) -> str:
+        """Keep figures, images, and breaks out of paragraph markup.
+
+        Typst drops a block that sits inside ``#par`` or ``#text``.
+        """
+        pieces: list[tuple[str, str]] = []
+        buffer: list[str] = []
+
+        def flush_text() -> None:
+            text = "".join(buffer).strip()
+            buffer.clear()
+            if text:
+                pieces.append(("text", text))
+
+        for child in node.children:
+            if isinstance(child, HtmlNode) and _is_print_block(child):
+                flush_text()
+                block = self._emit_node(child).strip()
+                if block:
+                    pieces.append(("block", block))
+            elif isinstance(child, str):
+                buffer.append(escape_typst(child))
+            else:
+                buffer.append(self._emit_node(child))
+        flush_text()
+        if not pieces:
+            return ""
+
+        before = attrs.get("space_before_em")
+        after = attrs.get("space_after_em")
+        chunks: list[str] = []
+        for index, (kind, content) in enumerate(pieces):
+            if kind == "text":
+                chunks.append(self._emit_styled_paragraph(content, attrs))
+                continue
+            block_chunks = ["\n"]
+            if index == 0 and isinstance(before, (int, float)) and before:
+                block_chunks.append(f"#v({before}em)\n")
+            block_chunks.append(content)
+            block_chunks.append("\n")
+            if index == len(pieces) - 1 and isinstance(after, (int, float)) and after:
+                block_chunks.append(f"#v({after}em)\n")
+            chunks.append("".join(block_chunks))
         return "".join(chunks)
 
     def _emit_span(self, node: HtmlNode, *, in_note: bool) -> str:
@@ -519,15 +612,21 @@ class TypstHtmlConverter:
                         )
                     stack.append(child)
         path = self._image_path(img.attrs.get("src") or "") if img else ""
-        image = f'image("{path}", width: 90%)' if path else "[]"
-        align = node.attrs.get("data-align") or "center"
+        width_raw = node.attrs.get("data-width") or ""
+        if not width_raw and img is not None:
+            width_raw = _style_width(img.attrs.get("style") or "")
+        width = _figure_width(width_raw)
+        image = f'image("{path}", width: {width})' if path else "[]"
+        align = _figure_align(node.attrs.get("data-align"))
         if caption.strip():
             block = f"#figure({image}, caption: [{escape_typst(caption.strip())}])"
         elif path:
             block = f"#{image}"
         else:
             block = ""
-        return f"\n{_align_wrap(block, align)}\n"
+        if not block:
+            return ""
+        return f"\n#align({align})[{block}]\n"
 
     def _emit_break(self, node: HtmlNode) -> str:
         kind = (node.attrs.get("data-rq-break") or "spacer").lower()

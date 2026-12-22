@@ -112,7 +112,9 @@ becomes the trim target. The copyright page prints the holder, year,
 imprint, and any ISBN, edition, or printer line.
 
 Images are prepared for print (greyscale PNG, or CMYK JPEG for color
-interiors). Fonts used in the book are embedded as TTF. External links
+interiors). Scene figures print as blocks at the size and alignment
+stored on the figure (default centered, 90% of the text width). Fonts
+used in the book are embedded as TTF. External links
 print as plain text. When **Include font colors in docx / epub** is off,
 print links are black with no underline. **Print URL display** defaults
 to **URL notes**: letter markers after the link, with the destinations

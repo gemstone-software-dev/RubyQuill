@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import typst
+
 from app.compile.print_settings import page_geometry
 from app.compile.profiles.pdf import _centered_page, _typst_preamble
 from app.compile.typst_html import html_to_typst
@@ -97,6 +101,78 @@ def test_end_of_chapter_notes_are_flush_and_unbreakable() -> None:
     assert "#set par(first-line-indent: 0em)" in source
     assert "#super[1] A chapter-end note." in source
     assert "#footnote[" not in source
+
+
+_NORMAL_FIGURE_STYLES = {
+    "paragraph": {
+        "normal": {
+            "attrs": {
+                "font_family": "Open Sans",
+                "font_size_pt": 10.8,
+                "line_height": 1.4,
+                "space_before_em": 0,
+                "space_after_em": 0.85,
+                "align": "left",
+                "indent_em": 0,
+                "first_line_indent_em": 1.5,
+            }
+        }
+    }
+}
+
+_FIGURE_HTML = (
+    '<p><span data-rq-figure="" data-align="left" data-width="70%" '
+    'data-caption="Corey using a password manager" '
+    'class="rq-figure rq-figure-left">'
+    '<img src="images/figure.png" alt="figure.png" style="width: 70%; height: auto;">'
+    '<span data-rq-caption="">Corey using a password manager</span>'
+    "</span></p>"
+)
+
+# 1x1 PNG
+_PNG = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+    b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\nIDATx\x9cc\x00\x01"
+    b"\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+)
+
+
+def test_print_figure_paragraph_is_a_block_with_stored_size_and_align() -> None:
+    source = html_to_typst(
+        _FIGURE_HTML,
+        custom_styles=_NORMAL_FIGURE_STYLES,
+        image_hrefs={"figure.png": "images/figure.png"},
+    )
+    assert '#align(left)[#figure(image("images/figure.png", width: 70%), caption: [Corey using a password manager])]' in source
+    assert "#par(" not in source
+    assert "#text(" not in source
+    assert "#v(0.85em)" in source
+    figure_at = source.index("#figure(")
+    assert "#par(" not in source[:figure_at]
+    assert source.index("#align(left)") < figure_at
+
+
+def test_print_figure_block_embeds_in_typst(tmp_path: Path) -> None:
+    images = tmp_path / "images"
+    images.mkdir()
+    (images / "figure.png").write_bytes(_PNG)
+    body = html_to_typst(
+        _FIGURE_HTML,
+        custom_styles=_NORMAL_FIGURE_STYLES,
+        image_hrefs={"figure.png": "images/figure.png"},
+    )
+    source = tmp_path / "book.typ"
+    source.write_text(body, encoding="utf-8")
+    pdf, warnings = typst.compile_with_warnings(
+        str(source),
+        root=str(tmp_path),
+    )
+    assert isinstance(pdf, (bytes, bytearray))
+    assert b"/Subtype/Image" in pdf or b"/Subtype /Image" in pdf
+    assert not any(
+        "block may not occur inside of a paragraph" in warning.message
+        for warning in warnings
+    )
 
 
 def test_colored_print_links_keep_color_and_underline() -> None:
