@@ -101,9 +101,12 @@ def test_print_pdf_compile_demo(cinder_crown_project, settings, monkeypatch) -> 
     assert "#strong[URLs]" not in source
     assert r"\<https://example.com/guide\>" not in source
     assert "#show link: set text(fill: black)" in source
-    assert "show underline: u => u.body" in source
+    assert "show underline: u => u.body" not in source
     assert "#show heading: set text(hyphenate: false)" in source
-    assert '#link("https://example.com/safe")[' in source
+    assert (
+        '#underline(stroke: (dash: "dotted"))[#link("https://example.com/safe")['
+        in source
+    )
     assert "#underline[Password" not in source
     assert 'rgb("#0563c1")' not in source
     assert "#fn-" not in source

@@ -115,8 +115,9 @@ Images are prepared for print (greyscale PNG, or CMYK JPEG for color
 interiors). Scene figures print as blocks at the size and alignment
 stored on the figure (default centered, 90% of the text width). Fonts
 used in the book are embedded as TTF. External links
-print as plain text. When **Include font colors in docx / epub** is off,
-print links are black with no underline. **Print URL display** defaults
+print in body text color with a dotted underline in both black-and-white
+and color interiors. Color interiors still print manuscript font colors
+outside links. **Print URL display** defaults
 to **URL notes**: letter markers after the link, with the destinations
 listed under a **Links** heading at the end of the chapter. The
 chapter-end **Links** rule appears only when **Links** is not at the

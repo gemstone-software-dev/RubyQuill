@@ -577,7 +577,10 @@ class TypstHtmlConverter:
             return f"#link(<{lab}>)[{inner}]"
         if href:
             safe = href.replace("\\", "\\\\").replace('"', '\\"')
-            return f'#link("{safe}")[{inner}]'
+            linked = f'#link("{safe}")[{inner}]'
+            if self.plain_links:
+                return f'#underline(stroke: (dash: "dotted"))[{linked}]'
+            return linked
         return inner
 
     def _image_path(self, src: str) -> str:

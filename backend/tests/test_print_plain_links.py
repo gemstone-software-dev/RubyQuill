@@ -21,14 +21,13 @@ _LINK_HTML = (
 )
 
 
-def _preamble(*, interior: str, export_font_colors: bool) -> str:
+def _preamble(*, interior: str) -> str:
     return _typst_preamble(
         geometry=page_geometry(None),
         interior=interior,
         emoji_mono="Noto Emoji",
         emoji_color="Noto Color Emoji",
         body_font="Source Serif 4",
-        export_font_colors=export_font_colors,
     )
 
 
@@ -62,21 +61,18 @@ def test_print_outer_folios_follow_displayed_page_side() -> None:
 
 
 def test_print_preamble_disables_heading_hyphenation() -> None:
-    source = _preamble(interior="mono", export_font_colors=False)
+    source = _preamble(interior="mono")
     assert 'hyphenate: true' in source
     assert "#show heading: set text(hyphenate: false)" in source
 
 
-def test_print_preamble_plain_links_when_font_colors_off() -> None:
-    source = _preamble(interior="color", export_font_colors=False)
-    assert "#show link: set text(fill: black)" in source
-    assert "show underline: u => u.body" in source
-
-
-def test_print_preamble_keeps_link_fill_when_font_colors_on() -> None:
-    source = _preamble(interior="color", export_font_colors=True)
-    assert "#show link: set text(fill: cmyk(0%, 0%, 0%, 100%))" in source
-    assert "show underline: u => u.body" not in source
+def test_print_preamble_body_colored_links() -> None:
+    mono = _preamble(interior="mono")
+    color = _preamble(interior="color")
+    assert "#show link: set text(fill: black)" in mono
+    assert "#show link: set text(fill: cmyk(0%, 0%, 0%, 100%))" in color
+    assert "show underline: u => u.body" not in mono
+    assert "show underline: u => u.body" not in color
 
 
 def test_plain_print_links_drop_color_and_underline() -> None:
@@ -86,7 +82,10 @@ def test_plain_print_links_drop_color_and_underline() -> None:
         include_font_colors=True,
         plain_links=True,
     )
-    assert '#link("https://example.com")[Password Safe]' in source
+    assert (
+        '#underline(stroke: (dash: "dotted"))[#link("https://example.com")[Password Safe]]'
+        in source
+    )
     assert "#underline[Password Safe]" not in source
     assert 'rgb("#0563c1")' not in source
     assert "#underline[keep this underline]" in source
@@ -211,13 +210,36 @@ def test_chapter_end_links_rule_only_when_links_is_mid_page() -> None:
     assert not any("did not converge" in warning.message for warning in mid_warnings)
 
 
-def test_colored_print_links_keep_color_and_underline() -> None:
+def test_color_print_links_keep_body_colors_outside_links() -> None:
     source = html_to_typst(
-        _LINK_HTML,
+        _LINK_HTML
+        + '<p><span class="theme_red">warning</span> and '
+        '<span class="custom_color_0563c1">tint</span>.</p>',
         interior="color",
         include_font_colors=True,
-        plain_links=False,
+        plain_links=True,
     )
-    assert "#underline[Password Safe]" in source
+    assert (
+        '#underline(stroke: (dash: "dotted"))[#link("https://example.com")[Password Safe]]'
+        in source
+    )
+    assert "#underline[Password Safe]" not in source
     assert 'rgb("#0563c1")' in source
+    assert 'rgb("#b42318")' in source
     assert "#underline[keep this underline]" in source
+    assert source.index('rgb("#0563c1")') > source.index("Password Safe")
+
+
+def test_internal_print_links_have_no_dotted_underline() -> None:
+    source = html_to_typst(
+        '<p>See <a href="#chapter-2">Chapter 2</a> and '
+        '<sup data-rq-fn-ref="1"><a href="#fn-1" role="doc-noteref">1</a></sup>.</p>'
+        '<div class="rq-footnotes" data-rq-footnotes="true">'
+        '<aside id="fn-1" data-rq-fn-id="1" role="doc-footnote">'
+        "<p>A note.</p></aside></div>",
+        footnote_placement="end-of-chapter",
+        plain_links=True,
+    )
+    assert "#link(<chapter-2>)[Chapter 2]" in source
+    assert "#super[#link(<fn-1>)[1]]" in source
+    assert 'dash: "dotted"' not in source
