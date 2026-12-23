@@ -48,8 +48,11 @@ Configure book export metadata used by HTML and EPUB compile:
 * **Dedication** — EPUB dedication page (HTML index does not use this)
 * **Copyright holder** — holder name only; templates add © and year
 * **Imprint name** and optional **imprint logo**
-* **ISBN**, **Edition**, and **Printer line** — optional copyright-page
-  lines for HTML, EPUB, and print PDF
+* **ISBNs** — optional copyright-page rows for HTML, EPUB, and print PDF.
+  Each row has a freeform description (Paperback, Hardcover, Ebook, Large
+  print, Library edition) and an ISBN. Every filled ISBN prints, so one
+  interior can list paperback and hardcover numbers together
+* **Edition** and **Printer line** — optional copyright-page lines
 * **Include font colors in docx / epub** — HTML always includes color CSS.
   Print PDF links use body text color and a dotted underline; color
   interiors still print manuscript font colors outside links

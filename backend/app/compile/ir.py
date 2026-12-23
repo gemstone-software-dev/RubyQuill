@@ -11,6 +11,11 @@ from urllib.parse import unquote
 
 from app.compile.chapter_heading import normalize_chapter_heading_format
 from app.compile.config_override import apply_config_override
+from app.compile.isbns import (
+    first_isbn,
+    isbn_display_lines,
+    resolve_isbn_rows,
+)
 from app.compile.footnotes import normalize_marker_style, rewrite_footnote_markers
 from app.compile.placeholders import (
     build_glossary_html,
@@ -49,14 +54,6 @@ _API_IMAGE_RE = re.compile(
     re.I,
 )
 
-
-def _isbn_display(raw: str | None) -> str:
-    text = str(raw or "").strip()
-    if not text:
-        return ""
-    if text.upper().startswith("ISBN"):
-        return text
-    return f"ISBN {text}"
 _GENERIC_CHAPTER_RE = re.compile(
     r"^chapter\s+\d+\s*$",
     re.I,
@@ -104,6 +101,7 @@ class BookMeta:
     copyright: str  # holder only
     imprint_name: str
     isbn: str
+    isbns: list[dict[str, str]]
     edition: str
     printer_line: str
     imprint_logo_src: str | None
@@ -509,6 +507,7 @@ def build_compile_ir(
     book_title = str(config.get("book_title") or "").strip() or project_title
     book_subtitle = str(config.get("book_subtitle") or "").strip()
     year = str(datetime.now(timezone.utc).year)
+    isbn_rows = resolve_isbn_rows(config)
     meta = BookMeta(
         title=book_title,
         subtitle=book_subtitle,
@@ -518,7 +517,8 @@ def build_compile_ir(
         dedication=str(config.get("dedication") or ""),
         copyright=str(config.get("copyright") or ""),
         imprint_name=str(config.get("imprint_name") or ""),
-        isbn=str(config.get("isbn") or ""),
+        isbn=first_isbn(isbn_rows),
+        isbns=isbn_rows,
         edition=str(config.get("edition") or ""),
         printer_line=str(config.get("printer_line") or ""),
         imprint_logo_src=imprint_zip,
@@ -892,7 +892,9 @@ def base_placeholder_values(ir: CompileIR) -> dict[str, str]:
         "copyright": escape_plain(meta.copyright),
         "year": escape_plain(meta.year),
         "imprint": escape_plain(meta.imprint_name),
-        "isbn": escape_plain(_isbn_display(meta.isbn)),
+        "isbn": "<br />".join(
+            escape_plain(line) for line in isbn_display_lines(meta.isbns)
+        ),
         "edition": escape_plain(meta.edition),
         "printer_line": escape_plain(meta.printer_line),
         "imprint_logo": imprint_logo_html(

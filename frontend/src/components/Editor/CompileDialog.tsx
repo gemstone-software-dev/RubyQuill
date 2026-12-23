@@ -18,7 +18,13 @@ import {
 } from "@/fonts/core";
 import { AssetPickField } from "./AssetPickField";
 import { AssetPicker } from "./AssetPicker";
+import { IsbnListFields } from "./IsbnListFields";
 import { PrintUrlFields } from "./PrintUrlFields";
+import {
+  cleanedIsbnRows,
+  isbnsFromConfig,
+  type IsbnEntry,
+} from "@/lib/isbns";
 import {
   CHAPTER_HEADING_OPTIONS,
   chapterHeadingFromConfig,
@@ -59,7 +65,7 @@ type CompileOverrides = {
   dedication: string;
   copyright: string;
   imprint_name: string;
-  isbn: string;
+  isbns: IsbnEntry[];
   edition: string;
   printer_line: string;
   imprint_logo: string | null;
@@ -120,7 +126,7 @@ function overridesFromConfig(
     dedication: String(config?.dedication || ""),
     copyright: String(config?.copyright || ""),
     imprint_name: String(config?.imprint_name || ""),
-    isbn: String(config?.isbn || ""),
+    isbns: isbnsFromConfig(config),
     edition: String(config?.edition || ""),
     printer_line: String(config?.printer_line || ""),
     imprint_logo: (config?.imprint_logo as string | null | undefined) ?? null,
@@ -248,7 +254,10 @@ export function CompileDialog({
         targets,
         profile: "book",
         include_ids: includeIds ?? undefined,
-        overrides,
+        overrides: {
+          ...overrides,
+          isbns: cleanedIsbnRows(overrides.isbns),
+        },
       });
       setJob(res.job);
       poll(res.job_id);
@@ -439,9 +448,6 @@ export function CompileDialog({
                       ["dedication", "Dedication"],
                       ["copyright", "Copyright holder"],
                       ["imprint_name", "Imprint name"],
-                      ["isbn", "ISBN"],
-                      ["edition", "Edition"],
-                      ["printer_line", "Printer line"],
                     ] as const
                   ).map(([key, label]) => (
                     <label key={key} className="flex flex-col gap-1">
@@ -469,6 +475,33 @@ export function CompileDialog({
                           }
                         />
                       )}
+                    </label>
+                  ))}
+                  <IsbnListFields
+                    rows={overrides.isbns}
+                    fieldClass={fieldClass}
+                    onChange={(isbns) =>
+                      setOverrides((prev) => ({ ...prev, isbns }))
+                    }
+                  />
+                  {(
+                    [
+                      ["edition", "Edition"],
+                      ["printer_line", "Printer line"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label key={key} className="flex flex-col gap-1">
+                      <span className="text-ink-700">{label}</span>
+                      <input
+                        className={fieldClass}
+                        value={overrides[key]}
+                        onChange={(e) =>
+                          setOverrides((prev) => ({
+                            ...prev,
+                            [key]: e.target.value,
+                          }))
+                        }
+                      />
                     </label>
                   ))}
                   <AssetPickField

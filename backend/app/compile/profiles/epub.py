@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from app.compile.config_override import apply_config_override
+from app.compile.isbns import isbns_present
 from app.compile.css_export import (
     build_book_style_rules,
     collect_custom_color_classes,
@@ -530,7 +531,7 @@ def render_epub(
         (ir.meta.copyright or "").strip()
         or (ir.meta.imprint_name or "").strip()
         or ir.meta.imprint_logo_src
-        or (ir.meta.isbn or "").strip()
+        or isbns_present(ir.meta.isbns, legacy_isbn=ir.meta.isbn)
         or (ir.meta.edition or "").strip()
         or (ir.meta.printer_line or "").strip()
     ):

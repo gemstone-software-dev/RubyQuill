@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.compile.chapter_heading import normalize_chapter_heading_format
+from app.compile.isbns import apply_isbn_patch, normalize_isbn_rows
 from app.compile.print_settings import normalize_print
 from app.fs.fonts import EMOJI_EXPORT_MODES
 
@@ -63,6 +64,10 @@ def validate_compile_overrides(overrides: dict[str, Any] | None) -> None:
     if "export_font_colors" in overrides and overrides["export_font_colors"] is not None:
         if not isinstance(overrides["export_font_colors"], bool):
             raise ValueError("export_font_colors must be a boolean")
+    if "isbns" in overrides and overrides["isbns"] is not None:
+        if not isinstance(overrides["isbns"], list):
+            raise ValueError("isbns override must be a list")
+        normalize_isbn_rows(overrides["isbns"])
 
 
 def apply_config_override(
@@ -73,10 +78,11 @@ def apply_config_override(
     if not overrides:
         return config
     for key, value in overrides.items():
-        if key == "print":
+        if key in {"print", "isbn", "isbns"}:
             continue
         if value is not None or key in NULLABLE_OVERRIDE_KEYS:
             config[key] = value
+    apply_isbn_patch(config, overrides)
     if "print" in overrides and overrides["print"] is not None:
         merged = dict(normalize_print(config.get("print")))
         if isinstance(overrides["print"], dict):

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from app.compile.config_override import apply_config_override
+from app.compile.isbns import isbn_display_lines, isbns_present
 from app.compile.emoji_export import collect_emoji_clusters, resolve_emoji_fonts
 from app.compile.ir import (
     CompileIR,
@@ -312,21 +313,12 @@ def _typst_preamble(
     )
 
 
-def _isbn_line(raw: str | None) -> str:
-    text = (raw or "").strip()
-    if not text:
-        return ""
-    if text.upper().startswith("ISBN"):
-        return text
-    return f"ISBN {text}"
-
-
 def _copyright_present(ir: CompileIR) -> bool:
     return bool(
         (ir.meta.copyright or "").strip()
         or (ir.meta.imprint_name or "").strip()
         or ir.meta.imprint_logo_src
-        or (ir.meta.isbn or "").strip()
+        or isbns_present(ir.meta.isbns, legacy_isbn=ir.meta.isbn)
         or (ir.meta.edition or "").strip()
         or (ir.meta.printer_line or "").strip()
     )
@@ -495,7 +487,7 @@ def _styled_title_line(
 def _copyright_page(ir: CompileIR, image_hrefs: dict[str, str]) -> str:
     holder = (ir.meta.copyright or "").strip()
     imprint = (ir.meta.imprint_name or "").strip()
-    isbn = _isbn_line(ir.meta.isbn)
+    isbn_lines = isbn_display_lines(ir.meta.isbns)
     edition = (ir.meta.edition or "").strip()
     printer_line = (ir.meta.printer_line or "").strip()
     logo = ir.meta.imprint_logo_src
@@ -509,9 +501,10 @@ def _copyright_page(ir: CompileIR, image_hrefs: dict[str, str]) -> str:
     if holder:
         parts.append(f"  © {_plain(ir.meta.year)} {_plain(holder)}")
         parts.append("  #v(0.8em)")
-    if isbn:
-        parts.append(f"  {_plain(isbn)}")
-        parts.append("  #v(0.4em)")
+    if isbn_lines:
+        for line in isbn_lines:
+            parts.append(f"  {_plain(line)}")
+            parts.append("  #v(0.4em)")
     if edition:
         parts.append(f"  {_plain(edition)}")
         parts.append("  #v(0.8em)")

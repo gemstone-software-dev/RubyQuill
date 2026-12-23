@@ -159,6 +159,7 @@ export type ProjectConfig = {
   copyright?: string;
   imprint_name?: string;
   isbn?: string;
+  isbns?: { description?: string; isbn?: string }[];
   edition?: string;
   printer_line?: string;
   imprint_logo?: string | null;

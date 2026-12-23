@@ -450,6 +450,23 @@ def test_print_copyright_furniture(
     cfg = ProjectService(settings).get(slug)
     assert not str(cfg.get("isbn") or "").strip()
 
+    render_print_pdf(
+        slug,
+        job_id="pdf-copyright-multi-isbn",
+        settings=settings,
+        config_override={
+            "isbns": [
+                {"description": "Paperback", "isbn": "978-1-234-56789-0"},
+                {"description": "Hardcover", "isbn": "978-1-234-56789-1"},
+            ]
+        },
+    )
+    multi = _print_source(slug, settings, "pdf-copyright-multi-isbn")
+    assert "ISBN 978-1-234-56789-0 (Paperback)" in multi
+    assert "ISBN 978-1-234-56789-1 (Hardcover)" in multi
+    cfg = ProjectService(settings).get(slug)
+    assert not str(cfg.get("isbn") or "").strip()
+
 
 def test_print_type_scale_default_trade_and_pocket(
     cinder_crown_project, settings, monkeypatch

@@ -38,6 +38,7 @@ from app.compile.chapter_heading import (
     DEFAULT_CHAPTER_HEADING_FORMAT,
     normalize_chapter_heading_format,
 )
+from app.compile.isbns import apply_isbn_patch, sync_isbn_fields
 from app.compile.print_settings import default_print, normalize_print
 from app.uuid7 import uuid7_str
 
@@ -64,6 +65,7 @@ DEFAULT_PROJECT = {
     "copyright": "",
     "imprint_name": "",
     "isbn": "",
+    "isbns": [],
     "edition": "",
     "printer_line": "",
     "imprint_logo": None,
@@ -484,6 +486,8 @@ class ProjectService:
             elif not isinstance(data[key], str):
                 data[key] = str(data[key])
                 dirty = True
+        if sync_isbn_fields(data):
+            dirty = True
         if "imprint_logo" not in data:
             data["imprint_logo"] = None
             dirty = True
@@ -587,6 +591,7 @@ class ProjectService:
             "copyright",
             "imprint_name",
             "isbn",
+            "isbns",
             "edition",
             "printer_line",
             "imprint_logo",
@@ -603,6 +608,11 @@ class ProjectService:
         for key, value in patch.items():
             if key in allowed:
                 data[key] = value
+        if "isbns" in patch and patch["isbns"] is not None:
+            if not isinstance(patch["isbns"], list):
+                raise ValueError("isbns must be a list")
+        if "isbns" in patch or "isbn" in patch:
+            apply_isbn_patch(data, patch)
         if "print" in patch:
             data["print"] = normalize_print(patch.get("print"), strict=True)
         if "footnote_placement" in patch:

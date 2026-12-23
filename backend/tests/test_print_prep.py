@@ -190,6 +190,9 @@ def test_print_layout_override_does_not_mutate_project(
         },
     )
     assert merged["isbn"] == "978-0-000-00000-0"
+    assert merged["isbns"] == [
+        {"description": "", "isbn": "978-0-000-00000-0"}
+    ]
     assert merged["print"]["front_matter_folios"] == "roman"
     assert merged["print"]["folio_placement"] == "upper-outer"
     assert merged["print"]["running_headers"] is False
@@ -197,6 +200,21 @@ def test_print_layout_override_does_not_mutate_project(
     assert merged["print"]["trim_id"] == before["print"]["trim_id"]
     after = svc.get(slug)
     assert after.get("isbn") in ("", None)
+    assert after.get("isbns") in ([], None)
+
+    multi = apply_config_override(
+        dict(before),
+        {
+            "isbns": [
+                {"description": "Paperback", "isbn": "978-0-000-00000-0"},
+                {"description": "Hardcover", "isbn": "978-0-000-00000-1"},
+            ]
+        },
+    )
+    assert multi["isbn"] == "978-0-000-00000-0"
+    assert multi["isbns"][1]["description"] == "Hardcover"
+    after_multi = svc.get(slug)
+    assert after_multi.get("isbn") in ("", None)
     assert after["print"]["front_matter_folios"] == "none"
     assert after["print"]["folio_placement"] == "bottom-center"
     assert after["print"]["running_headers"] is True

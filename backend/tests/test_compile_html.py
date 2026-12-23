@@ -596,6 +596,25 @@ def test_html_copyright_furniture(cinder_crown_project, settings, monkeypatch):
     assert "Printed in the United States of America" in index
     assert 'class="rq-isbn"' in index
 
+    svc.update(
+        slug,
+        {
+            "isbns": [
+                {"description": "Paperback", "isbn": "978-1-234-56789-0"},
+                {"description": "Hardcover", "isbn": "978-1-234-56789-1"},
+            ]
+        },
+    )
+    job_id = uuid7_str()
+    (root / "_exports" / job_id).mkdir(parents=True, exist_ok=True)
+    zip_path = render_html_book_zip(slug, job_id=job_id, settings=settings)
+    with zipfile.ZipFile(zip_path) as zf:
+        index = zf.read("index.html").decode("utf-8")
+    assert (
+        "ISBN 978-1-234-56789-0 (Paperback)<br />"
+        "ISBN 978-1-234-56789-1 (Hardcover)"
+    ) in index
+
 
 def test_html_title_page_subtitle_and_mono(project, settings, monkeypatch):
     _patch_settings(settings, monkeypatch)

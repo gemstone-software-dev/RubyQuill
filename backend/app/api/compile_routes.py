@@ -31,6 +31,7 @@ class CompileOverrides(BaseModel):
     copyright: Optional[str] = None
     imprint_name: Optional[str] = None
     isbn: Optional[str] = None
+    isbns: Optional[list[dict[str, Any]]] = None
     edition: Optional[str] = None
     printer_line: Optional[str] = None
     imprint_logo: Optional[str] = None

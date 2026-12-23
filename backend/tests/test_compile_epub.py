@@ -427,6 +427,23 @@ def test_epub_copyright_furniture(cinder_crown_project, settings, monkeypatch):
     assert "First edition" in copyright_page
     assert "Printed in the United States of America" in copyright_page
 
+    svc.update(
+        slug,
+        {
+            "isbns": [
+                {"description": "Paperback", "isbn": "978-1-234-56789-0"},
+                {"description": "Hardcover", "isbn": "978-1-234-56789-1"},
+            ]
+        },
+    )
+    job_id = uuid7_str()
+    (root / "_exports" / job_id).mkdir(parents=True, exist_ok=True)
+    epub_path = render_epub(slug, job_id=job_id, settings=settings)
+    with zipfile.ZipFile(epub_path) as zf:
+        copyright_page = zf.read("EPUB/xhtml/copyright.xhtml").decode("utf-8")
+    assert "ISBN 978-1-234-56789-0 (Paperback)" in copyright_page
+    assert "ISBN 978-1-234-56789-1 (Hardcover)" in copyright_page
+
 
 def test_epub_title_page_subtitle(cinder_crown_project, settings, monkeypatch):
     _patch_settings(settings, monkeypatch)

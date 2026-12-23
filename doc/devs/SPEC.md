@@ -278,6 +278,7 @@ Default seed on project create:
   "copyright": "",
   "imprint_name": "",
   "isbn": "",
+  "isbns": [],
   "edition": "",
   "printer_line": "",
   "imprint_logo": null,
@@ -324,7 +325,8 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `dedication` | Plain text for EPUB dedication page (HTML ignores). |
 | `copyright` | Copyright **holder** only; template adds `©` and year. |
 | `imprint_name` | Imprint / publisher label. |
-| `isbn` | Optional ISBN for HTML, EPUB, and print copyright pages. |
+| `isbn` | Compatibility alias: first ISBN number. Prefer `isbns`. |
+| `isbns` | Ordered copyright-page ISBN rows: `{ "description": "", "isbn": "" }`. Description is freeform (`Paperback`, `Large print`, …). Empty-ISBN rows are dropped. Compile prefixes `ISBN ` unless the value already starts with it, then appends ` (description)` when present. `<$isbn>` expands to every row, joined with `<br />`. Legacy `isbn` migrates to one blank-description row on open. |
 | `edition` | Optional edition line for copyright pages. |
 | `printer_line` | Optional printer / manufacturing line for copyright pages. |
 | `imprint_logo` | Project-relative image path (`assets/images/…`) or `null`. |

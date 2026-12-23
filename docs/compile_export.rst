@@ -24,9 +24,11 @@ From the Project ribbon, choose **Compile**.
   selected; uncheck items to omit them from this run.
 * Each tab prefills from project settings. Edits apply to **this compile
   only** and are not written back unless you save them in Project
-  settings. Overrides cover export metadata (including book subtitle),
-  print trim/bleed/interior and layout, footnote placement and markers,
-  emoji fonts and export, and chapter heading format. On **Export**, choose cover, imprint logo,
+  settings. Overrides cover export metadata (including book subtitle and
+  the ISBN list), print trim/bleed/interior and layout, footnote
+  placement and markers, emoji fonts and export, and chapter heading
+  format. Each ISBN row can carry a freeform description such as
+  Paperback or Hardcover; every filled row prints on the copyright page. On **Export**, choose cover, imprint logo,
   default chapter header, and major-break ornament from the project
   image library, the same **Choose…** controls as Project settings. On
   **Emoji**, pick color and mono fonts from the bundled and project
@@ -116,7 +118,8 @@ are not hyphenated. The PDF can pad to an even page count. **Scale type
 for trim size** is on by default and applies only to the print PDF:
 current type sizes scale with the trim, and Normal line height 1.75
 becomes the trim target. The copyright page prints the holder, year,
-imprint, and any ISBN, edition, or printer line.
+imprint, and any ISBNs, edition, or printer line. Each ISBN row can
+carry a freeform description such as Paperback or Hardcover.
 
 Images are prepared for print (greyscale PNG, or CMYK JPEG for color
 interiors). Scene figures print as blocks at the size and alignment

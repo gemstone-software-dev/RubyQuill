@@ -4,7 +4,13 @@ import type { ProjectConfig } from "@/api/types";
 import { Button } from "@/components/ui/button";
 import { AssetPickField } from "../AssetPickField";
 import { AssetPicker } from "../AssetPicker";
+import { IsbnListFields } from "../IsbnListFields";
 import { PrintUrlFields } from "../PrintUrlFields";
+import {
+  cleanedIsbnRows,
+  isbnsFromConfig,
+  type IsbnEntry,
+} from "@/lib/isbns";
 import {
   TRIM_GROUPS,
   TRIM_HELP,
@@ -43,7 +49,7 @@ export function ExportPanel({
   const [imprintName, setImprintName] = useState(
     String(config.imprint_name || "")
   );
-  const [isbn, setIsbn] = useState(String(config.isbn || ""));
+  const [isbns, setIsbns] = useState<IsbnEntry[]>(() => isbnsFromConfig(config));
   const [edition, setEdition] = useState(String(config.edition || ""));
   const [printerLine, setPrinterLine] = useState(
     String(config.printer_line || "")
@@ -91,7 +97,7 @@ export function ExportPanel({
     setDedication(String(config.dedication || ""));
     setCopyright(String(config.copyright || ""));
     setImprintName(String(config.imprint_name || ""));
-    setIsbn(String(config.isbn || ""));
+    setIsbns(isbnsFromConfig(config));
     setEdition(String(config.edition || ""));
     setPrinterLine(String(config.printer_line || ""));
     setImprintLogo((config.imprint_logo as string | null | undefined) ?? null);
@@ -134,7 +140,7 @@ export function ExportPanel({
         dedication,
         copyright,
         imprint_name: imprintName,
-        isbn,
+        isbns: cleanedIsbnRows(isbns),
         edition,
         printer_line: printerLine,
         imprint_logo: imprintLogo,
@@ -481,15 +487,11 @@ export function ExportPanel({
                 onChange={(e) => setImprintName(e.target.value)}
               />
             </label>
-            <label className="flex flex-col gap-1">
-              <span className="text-ink-700">ISBN</span>
-              <input
-                className="rounded border border-ink-200 bg-paper px-2 py-1.5"
-                value={isbn}
-                placeholder="978-…"
-                onChange={(e) => setIsbn(e.target.value)}
-              />
-            </label>
+            <IsbnListFields
+              rows={isbns}
+              fieldClass="rounded border border-ink-200 bg-paper px-2 py-1.5"
+              onChange={setIsbns}
+            />
             <label className="flex flex-col gap-1">
               <span className="text-ink-700">Edition</span>
               <input
