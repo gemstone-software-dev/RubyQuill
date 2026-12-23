@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -66,6 +67,7 @@ DEFAULT_PROJECT = {
     "imprint_name": "",
     "isbn": "",
     "isbns": [],
+    "epub_id": None,
     "edition": "",
     "printer_line": "",
     "imprint_logo": None,
@@ -85,6 +87,19 @@ DEFAULT_PROJECT = {
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def _canonical_uuid(raw: Any) -> str | None:
+    """Return a hyphenated UUID string, or None when ``raw`` is not a UUID."""
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    if text.lower().startswith("urn:uuid:"):
+        text = text[9:].strip()
+    try:
+        return str(uuid.UUID(text))
+    except ValueError:
+        return None
 
 
 def _seed_content_tree(content: Path, title: str) -> tuple[str, str, str]:
@@ -488,6 +503,9 @@ class ProjectService:
                 dirty = True
         if sync_isbn_fields(data):
             dirty = True
+        if "epub_id" not in data:
+            data["epub_id"] = None
+            dirty = True
         if "imprint_logo" not in data:
             data["imprint_logo"] = None
             dirty = True
@@ -642,6 +660,30 @@ class ProjectService:
         data.pop("custom_target_path", None)
         _write_json(content / PROJECT_CONFIG_NAME, data)
         return self.get(slug)
+
+    def ensure_epub_id(self, slug: str) -> str:
+        """Return the stored EPUB unique identifier, minting one on first use."""
+        data = self.get(slug)
+        current = _canonical_uuid(data.get("epub_id"))
+        if current:
+            if data.get("epub_id") != current:
+                self._write_epub_id(slug, data, current)
+            return current
+        minted = str(uuid.uuid4())
+        self._write_epub_id(slug, data, minted)
+        return minted
+
+    def _write_epub_id(
+        self, slug: str, data: dict[str, Any], epub_id: str
+    ) -> None:
+        data = dict(data)
+        data.pop("path", None)
+        data.pop("custom_path", None)
+        data.pop("custom_target_path", None)
+        data["epub_id"] = epub_id
+        data["updated_at"] = _now_iso()
+        content = resolve_project(slug, self.settings)
+        _write_json(content / PROJECT_CONFIG_NAME, data)
 
     def rename(
         self,

@@ -413,7 +413,7 @@ def test_epub_copyright_furniture(cinder_crown_project, settings, monkeypatch):
         slug,
         {
             "copyright": AUTHOR,
-            "isbn": "978-1-234-56789-0",
+            "isbn": "978-0-306-40615-7",
             "edition": "First edition",
             "printer_line": "Printed in the United States of America",
         },
@@ -423,7 +423,7 @@ def test_epub_copyright_furniture(cinder_crown_project, settings, monkeypatch):
     epub_path = render_epub(slug, job_id=job_id, settings=settings)
     with zipfile.ZipFile(epub_path) as zf:
         copyright_page = zf.read("EPUB/xhtml/copyright.xhtml").decode("utf-8")
-    assert "ISBN 978-1-234-56789-0" in copyright_page
+    assert "ISBN 978-0-306-40615-7" in copyright_page
     assert "First edition" in copyright_page
     assert "Printed in the United States of America" in copyright_page
 
@@ -431,8 +431,8 @@ def test_epub_copyright_furniture(cinder_crown_project, settings, monkeypatch):
         slug,
         {
             "isbns": [
-                {"description": "Paperback", "isbn": "978-1-234-56789-0"},
-                {"description": "Hardcover", "isbn": "978-1-234-56789-1"},
+                {"description": "Paperback", "isbn": "978-0-306-40615-7"},
+                {"description": "Hardcover", "isbn": "978-0-14-044913-6"},
             ]
         },
     )
@@ -441,8 +441,8 @@ def test_epub_copyright_furniture(cinder_crown_project, settings, monkeypatch):
     epub_path = render_epub(slug, job_id=job_id, settings=settings)
     with zipfile.ZipFile(epub_path) as zf:
         copyright_page = zf.read("EPUB/xhtml/copyright.xhtml").decode("utf-8")
-    assert "ISBN 978-1-234-56789-0 (Paperback)" in copyright_page
-    assert "ISBN 978-1-234-56789-1 (Hardcover)" in copyright_page
+    assert "ISBN 978-0-306-40615-7 (Paperback)" in copyright_page
+    assert "ISBN 978-0-14-044913-6 (Hardcover)" in copyright_page
 
 
 def test_epub_title_page_subtitle(cinder_crown_project, settings, monkeypatch):

@@ -279,6 +279,7 @@ Default seed on project create:
   "imprint_name": "",
   "isbn": "",
   "isbns": [],
+  "epub_id": null,
   "edition": "",
   "printer_line": "",
   "imprint_logo": null,
@@ -326,7 +327,8 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `copyright` | Copyright **holder** only; template adds `©` and year. |
 | `imprint_name` | Imprint / publisher label. |
 | `isbn` | Compatibility alias: first ISBN number. Prefer `isbns`. |
-| `isbns` | Ordered copyright-page ISBN rows: `{ "description": "", "isbn": "" }`. Description is freeform (`Paperback`, `Large print`, …). Empty-ISBN rows are dropped. Compile prefixes `ISBN ` unless the value already starts with it, then appends ` (description)` when present. `<$isbn>` expands to every row, joined with `<br />`. Legacy `isbn` migrates to one blank-description row on open. |
+| `isbns` | Ordered copyright-page ISBN rows: `{ "description": "", "isbn": "" }`. Description is freeform (`Paperback`, `Large print`, …). Empty-ISBN rows are dropped. Compile prefixes `ISBN ` unless the value already starts with it, then appends ` (description)` when present. `<$isbn>` expands to every row, joined with `<br />`. Legacy `isbn` migrates to one blank-description row on open. Filled ISBN-10 and ISBN-13 values must pass checksum validation on save and compile. |
+| `epub_id` | Internal EPUB unique identifier. `null` until the first EPUB compile, then a UUID reused as `urn:uuid:{epub_id}` in `dc:identifier`. PATCH ignores this field. |
 | `edition` | Optional edition line for copyright pages. |
 | `printer_line` | Optional printer / manufacturing line for copyright pages. |
 | `imprint_logo` | Project-relative image path (`assets/images/…`) or `null`. |

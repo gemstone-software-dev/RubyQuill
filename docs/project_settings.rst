@@ -51,7 +51,8 @@ Configure book export metadata used by HTML and EPUB compile:
 * **ISBNs** — optional copyright-page rows for HTML, EPUB, and print PDF.
   Each row has a freeform description (Paperback, Hardcover, Ebook, Large
   print, Library edition) and an ISBN. Every filled ISBN prints, so one
-  interior can list paperback and hardcover numbers together
+  interior can list paperback and hardcover numbers together. ISBN-10 and
+  ISBN-13 check digits are validated on save.
 * **Edition** and **Printer line** — optional copyright-page lines
 * **Include font colors in docx / epub** — HTML always includes color CSS.
   Print PDF links use body text color and a dotted underline; color

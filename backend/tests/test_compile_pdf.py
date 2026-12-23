@@ -438,13 +438,13 @@ def test_print_copyright_furniture(
         job_id="pdf-copyright-furniture",
         settings=settings,
         config_override={
-            "isbn": "978-1-234-56789-0",
+            "isbn": "978-0-306-40615-7",
             "edition": "First edition",
             "printer_line": "Printed in the United States of America",
         },
     )
     source = _print_source(slug, settings, "pdf-copyright-furniture")
-    assert "ISBN 978-1-234-56789-0" in source
+    assert "ISBN 978-0-306-40615-7" in source
     assert "First edition" in source
     assert "Printed in the United States of America" in source
     cfg = ProjectService(settings).get(slug)
@@ -456,14 +456,14 @@ def test_print_copyright_furniture(
         settings=settings,
         config_override={
             "isbns": [
-                {"description": "Paperback", "isbn": "978-1-234-56789-0"},
-                {"description": "Hardcover", "isbn": "978-1-234-56789-1"},
+                {"description": "Paperback", "isbn": "978-0-306-40615-7"},
+                {"description": "Hardcover", "isbn": "978-0-14-044913-6"},
             ]
         },
     )
     multi = _print_source(slug, settings, "pdf-copyright-multi-isbn")
-    assert "ISBN 978-1-234-56789-0 (Paperback)" in multi
-    assert "ISBN 978-1-234-56789-1 (Hardcover)" in multi
+    assert "ISBN 978-0-306-40615-7 (Paperback)" in multi
+    assert "ISBN 978-0-14-044913-6 (Hardcover)" in multi
     cfg = ProjectService(settings).get(slug)
     assert not str(cfg.get("isbn") or "").strip()
 

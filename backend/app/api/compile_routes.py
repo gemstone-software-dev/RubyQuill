@@ -8,7 +8,10 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from app.compile.config_override import validate_compile_overrides
+from app.compile.config_override import (
+    validate_compile_isbn_config,
+    validate_compile_overrides,
+)
 from app.compile.jobs import (
     CompileBusyError,
     SUPPORTED_TARGETS,
@@ -85,6 +88,7 @@ def start_compile_route(slug: str, body: CompileStartBody) -> JSONResponse:
     overrides = body.overrides.model_dump(exclude_unset=True) if body.overrides else None
     try:
         validate_compile_overrides(overrides)
+        validate_compile_isbn_config(ProjectService().get(project_slug), overrides)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

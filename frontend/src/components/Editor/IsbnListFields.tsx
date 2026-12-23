@@ -64,7 +64,8 @@ export function IsbnListFields({ rows, fieldClass, onChange }: Props) {
       </div>
       <span className="text-xs text-ink-500">
         Each filled ISBN prints on the copyright page. Description is optional
-        (Paperback, Hardcover, Ebook, Large print, Library edition).
+        (Paperback, Hardcover, Ebook, Large print, Library edition). Check
+        digits are validated on save and compile.
       </span>
     </div>
   );

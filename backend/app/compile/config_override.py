@@ -5,7 +5,13 @@ from __future__ import annotations
 from typing import Any
 
 from app.compile.chapter_heading import normalize_chapter_heading_format
-from app.compile.isbns import apply_isbn_patch, normalize_isbn_rows
+from app.compile.isbns import (
+    apply_isbn_patch,
+    normalize_isbn_rows,
+    resolve_isbn_rows,
+    validate_isbn_rows,
+    validate_isbn_value,
+)
 from app.compile.print_settings import normalize_print
 from app.fs.fonts import EMOJI_EXPORT_MODES
 
@@ -67,7 +73,19 @@ def validate_compile_overrides(overrides: dict[str, Any] | None) -> None:
     if "isbns" in overrides and overrides["isbns"] is not None:
         if not isinstance(overrides["isbns"], list):
             raise ValueError("isbns override must be a list")
-        normalize_isbn_rows(overrides["isbns"])
+        validate_isbn_rows(normalize_isbn_rows(overrides["isbns"]))
+    elif "isbn" in overrides and overrides["isbn"] is not None:
+        validate_isbn_value(overrides.get("isbn"))
+
+
+def validate_compile_isbn_config(
+    config: dict[str, Any],
+    overrides: dict[str, Any] | None = None,
+) -> None:
+    """Raise ValueError when stored or overridden ISBN rows fail checksums."""
+    merged = dict(config)
+    apply_config_override(merged, overrides)
+    validate_isbn_rows(resolve_isbn_rows(merged))
 
 
 def apply_config_override(

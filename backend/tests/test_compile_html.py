@@ -580,7 +580,7 @@ def test_html_copyright_furniture(cinder_crown_project, settings, monkeypatch):
     svc.update(
         slug,
         {
-            "isbn": "978-1-234-56789-0",
+            "isbn": "978-0-306-40615-7",
             "edition": "First edition",
             "printer_line": "Printed in the United States of America",
         },
@@ -591,7 +591,7 @@ def test_html_copyright_furniture(cinder_crown_project, settings, monkeypatch):
     zip_path = render_html_book_zip(slug, job_id=job_id, settings=settings)
     with zipfile.ZipFile(zip_path) as zf:
         index = zf.read("index.html").decode("utf-8")
-    assert "ISBN 978-1-234-56789-0" in index
+    assert "ISBN 978-0-306-40615-7" in index
     assert "First edition" in index
     assert "Printed in the United States of America" in index
     assert 'class="rq-isbn"' in index
@@ -600,8 +600,8 @@ def test_html_copyright_furniture(cinder_crown_project, settings, monkeypatch):
         slug,
         {
             "isbns": [
-                {"description": "Paperback", "isbn": "978-1-234-56789-0"},
-                {"description": "Hardcover", "isbn": "978-1-234-56789-1"},
+                {"description": "Paperback", "isbn": "978-0-306-40615-7"},
+                {"description": "Hardcover", "isbn": "978-0-14-044913-6"},
             ]
         },
     )
@@ -611,8 +611,8 @@ def test_html_copyright_furniture(cinder_crown_project, settings, monkeypatch):
     with zipfile.ZipFile(zip_path) as zf:
         index = zf.read("index.html").decode("utf-8")
     assert (
-        "ISBN 978-1-234-56789-0 (Paperback)<br />"
-        "ISBN 978-1-234-56789-1 (Hardcover)"
+        "ISBN 978-0-306-40615-7 (Paperback)<br />"
+        "ISBN 978-0-14-044913-6 (Hardcover)"
     ) in index
 
 

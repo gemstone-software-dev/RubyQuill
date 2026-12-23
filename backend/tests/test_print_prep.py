@@ -178,7 +178,7 @@ def test_print_layout_override_does_not_mutate_project(
     merged = apply_config_override(
         dict(before),
         {
-            "isbn": "978-0-000-00000-0",
+            "isbn": "978-0-306-40615-7",
             "edition": "First edition",
             "printer_line": "Printed in the United States of America",
             "print": {
@@ -189,9 +189,9 @@ def test_print_layout_override_does_not_mutate_project(
             },
         },
     )
-    assert merged["isbn"] == "978-0-000-00000-0"
+    assert merged["isbn"] == "978-0-306-40615-7"
     assert merged["isbns"] == [
-        {"description": "", "isbn": "978-0-000-00000-0"}
+        {"description": "", "isbn": "978-0-306-40615-7"}
     ]
     assert merged["print"]["front_matter_folios"] == "roman"
     assert merged["print"]["folio_placement"] == "upper-outer"
@@ -206,12 +206,12 @@ def test_print_layout_override_does_not_mutate_project(
         dict(before),
         {
             "isbns": [
-                {"description": "Paperback", "isbn": "978-0-000-00000-0"},
-                {"description": "Hardcover", "isbn": "978-0-000-00000-1"},
+                {"description": "Paperback", "isbn": "978-0-306-40615-7"},
+                {"description": "Hardcover", "isbn": "978-0-14-044913-6"},
             ]
         },
     )
-    assert multi["isbn"] == "978-0-000-00000-0"
+    assert multi["isbn"] == "978-0-306-40615-7"
     assert multi["isbns"][1]["description"] == "Hardcover"
     after_multi = svc.get(slug)
     assert after_multi.get("isbn") in ("", None)

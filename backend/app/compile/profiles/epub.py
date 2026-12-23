@@ -5,7 +5,6 @@ from __future__ import annotations
 import html
 import re
 import shutil
-import uuid
 import zipfile
 from pathlib import Path
 from typing import Any, Callable
@@ -683,7 +682,7 @@ def render_epub(
     # Dedupe spine (nav may have been added twice via broken logic) — rebuild cleanly
     # The add_xhtml for chapters already appended; nav was appended once. Good.
 
-    book_id = f"urn:uuid:{uuid.uuid4()}"
+    book_id = f"urn:uuid:{ProjectService(settings).ensure_epub_id(project_slug)}"
     # package.opf
     manifest_xml = []
     for mid, href, mt in manifest:

@@ -22,6 +22,7 @@ import { IsbnListFields } from "./IsbnListFields";
 import { PrintUrlFields } from "./PrintUrlFields";
 import {
   cleanedIsbnRows,
+  isbnRowsError,
   isbnsFromConfig,
   type IsbnEntry,
 } from "@/lib/isbns";
@@ -244,6 +245,11 @@ export function CompileDialog({
     if (targetPdf) targets.push("pdf");
     if (!targets.length) {
       setError("Select at least one compile target.");
+      return;
+    }
+    const isbnError = isbnRowsError(overrides.isbns);
+    if (isbnError) {
+      setError(isbnError);
       return;
     }
     setBusy(true);

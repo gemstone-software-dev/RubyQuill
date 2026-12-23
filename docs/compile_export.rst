@@ -28,7 +28,9 @@ From the Project ribbon, choose **Compile**.
   the ISBN list), print trim/bleed/interior and layout, footnote
   placement and markers, emoji fonts and export, and chapter heading
   format. Each ISBN row can carry a freeform description such as
-  Paperback or Hardcover; every filled row prints on the copyright page. On **Export**, choose cover, imprint logo,
+  Paperback or Hardcover; every filled row prints on the copyright page.
+  ISBN-10 and ISBN-13 check digits are validated before the job starts.
+  On **Export**, choose cover, imprint logo,
   default chapter header, and major-break ornament from the project
   image library, the same **Choose…** controls as Project settings. On
   **Emoji**, pick color and mono fonts from the bundled and project
@@ -119,7 +121,9 @@ for trim size** is on by default and applies only to the print PDF:
 current type sizes scale with the trim, and Normal line height 1.75
 becomes the trim target. The copyright page prints the holder, year,
 imprint, and any ISBNs, edition, or printer line. Each ISBN row can
-carry a freeform description such as Paperback or Hardcover.
+carry a freeform description such as Paperback or Hardcover. EPUB
+package metadata keeps a stable unique identifier minted on the first
+EPUB compile.
 
 Images are prepared for print (greyscale PNG, or CMYK JPEG for color
 interiors). Scene figures print as blocks at the size and alignment

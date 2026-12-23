@@ -8,6 +8,7 @@ import { IsbnListFields } from "../IsbnListFields";
 import { PrintUrlFields } from "../PrintUrlFields";
 import {
   cleanedIsbnRows,
+  isbnRowsError,
   isbnsFromConfig,
   type IsbnEntry,
 } from "@/lib/isbns";
@@ -130,6 +131,11 @@ export function ExportPanel({
   };
 
   const save = async () => {
+    const isbnError = isbnRowsError(isbns);
+    if (isbnError) {
+      setError(isbnError);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {

@@ -160,6 +160,8 @@ export type ProjectConfig = {
   imprint_name?: string;
   isbn?: string;
   isbns?: { description?: string; isbn?: string }[];
+  /** EPUB unique identifier minted on first EPUB compile. */
+  epub_id?: string | null;
   edition?: string;
   printer_line?: string;
   imprint_logo?: string | null;
