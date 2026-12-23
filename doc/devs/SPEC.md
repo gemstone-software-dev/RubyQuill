@@ -140,8 +140,11 @@ Default (content = local):
 │   └── lore/
 ├── front_matter/
 │   ├── default/                    # `_folder.json` + flat scene `.html`/`.json`
-│   ├── epub/                       # Fixed EPUB role scenes (`meta.epub_role`)
 │   └── variations/
+│       ├── default/                # Always-present role scenes (`meta.epub_role`)
+│       ├── html/                   # Optional HTML override (created on demand)
+│       ├── epub/                   # Optional EPUB override (created on demand)
+│       └── print/                  # Optional Print override (created on demand)
 ├── back_matter/
 │   ├── default/                    # `_folder.json` + flat scene `.html`/`.json`
 │   └── variations/

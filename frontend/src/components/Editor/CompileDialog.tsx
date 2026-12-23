@@ -274,7 +274,7 @@ export function CompileDialog({
   const resetFrontMatter = async () => {
     if (
       !window.confirm(
-        "Reset EPUB front matter templates to stock defaults? Binder scenes under Front Matter → EPUB (and the cover template) will be overwritten."
+        "Reset front matter templates to stock defaults? Binder scenes under Front Matter → Default (and any HTML / EPUB / Print overrides, plus the cover template) will be overwritten."
       )
     ) {
       return;
@@ -282,7 +282,7 @@ export function CompileDialog({
     setResetting(true);
     setError(null);
     try {
-      await api.resetEpubFrontMatter(projectSlug);
+      await api.resetFrontMatter(projectSlug);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -553,7 +553,7 @@ export function CompileDialog({
                     >
                       {resetting
                         ? "Resetting…"
-                        : "Reset EPUB front matter templates"}
+                        : "Reset front matter templates"}
                     </Button>
                   </div>
                   {exportTemplatesPath && (

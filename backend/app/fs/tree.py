@@ -31,6 +31,7 @@ FolderType = Literal[
     "front_matter",
     "back_matter",
     "front_matter_epub",
+    "front_matter_format",
 ]
 NodeKind = Literal["section", "chapter", "scene", "break"]
 MatterKind = Literal["front_matter", "back_matter"]
@@ -44,6 +45,7 @@ _DEFAULT_TITLES: dict[NodeKind, str] = {
 
 _SCENE_PARENT_TYPES = frozenset({"chapter", "front_matter", "back_matter"})
 _BREAK_PARENT_TYPES = _SCENE_PARENT_TYPES
+_FORMAT_PARENT_TYPES = frozenset({"front_matter_format", "front_matter_epub"})
 _MATTER_RELpaths = {
     "front_matter": "front_matter/default",
     "back_matter": "back_matter/default",
@@ -262,18 +264,18 @@ def _create_node_body(
                 f"Cannot create chapter under {parent_type!r}; expected 'section'"
             )
     elif kind == "break":
-        if parent_type == "front_matter_epub":
+        if parent_type in _FORMAT_PARENT_TYPES:
             raise ValueError(
-                "Cannot create breaks under EPUB front matter; role templates are fixed"
+                "Cannot create breaks under front matter format folders; role templates are fixed"
             )
         if parent_type not in _BREAK_PARENT_TYPES:
             raise ValueError(
                 f"Cannot create break under {parent_type!r}; "
                 "expected chapter, front_matter, or back_matter"
             )
-    elif parent_type == "front_matter_epub":
+    elif parent_type in _FORMAT_PARENT_TYPES:
         raise ValueError(
-            "Cannot create scenes under EPUB front matter; role templates are fixed"
+            "Cannot create scenes under front matter format folders; role templates are fixed"
         )
     elif parent_type not in _SCENE_PARENT_TYPES:
         raise ValueError(
@@ -533,13 +535,13 @@ def _move_node_body(
         if from_type != "section" or to_type != "section":
             raise ValueError("Chapters can only move under sections")
     elif kind == "scene":
-        if from_type == "front_matter_epub" or to_type == "front_matter_epub":
-            raise ValueError("EPUB front matter role scenes cannot be moved")
+        if from_type in _FORMAT_PARENT_TYPES or to_type in _FORMAT_PARENT_TYPES:
+            raise ValueError("Front matter role scenes cannot be moved")
         if from_type not in _SCENE_PARENT_TYPES or to_type not in _SCENE_PARENT_TYPES:
             raise ValueError("Scenes can only move under chapter or matter folders")
     elif kind == "break":
-        if from_type == "front_matter_epub" or to_type == "front_matter_epub":
-            raise ValueError("EPUB front matter cannot host breaks")
+        if from_type in _FORMAT_PARENT_TYPES or to_type in _FORMAT_PARENT_TYPES:
+            raise ValueError("Front matter format folders cannot host breaks")
         if from_type not in _BREAK_PARENT_TYPES or to_type not in _BREAK_PARENT_TYPES:
             raise ValueError("Breaks can only move under chapter or matter folders")
     else:
@@ -578,7 +580,7 @@ def _move_node_body(
             except json.JSONDecodeError:
                 scene_meta = {}
             if is_epub_role_scene_meta(scene_meta):
-                raise ValueError("EPUB front matter role scenes cannot be moved")
+                raise ValueError("Front matter role scenes cannot be moved")
         dest_html = to_parent / f"{node_id}.html"
         dest_meta = to_parent / f"{node_id}.json"
         src_ann = from_parent / f"{node_id}.annotations"
@@ -665,9 +667,9 @@ def ensure_matter_folders(project_slug: str) -> None:
             )
             meta = {**default_meta, "order": order}
             write_folder_meta(folder, meta)
-    from app.fs.epub_matter import ensure_epub_front_matter
+    from app.fs.epub_matter import ensure_front_matter_formats
 
-    ensure_epub_front_matter(project_slug)
+    ensure_front_matter_formats(project_slug)
 
 
 def load_matter_folder(project_slug: str, kind: MatterKind) -> FolderNode:
@@ -680,20 +682,29 @@ def load_matter_folder(project_slug: str, kind: MatterKind) -> FolderNode:
         _load_chapter_children(folder, meta.get("order", []))
     )
     if kind == "front_matter":
-        from app.fs.epub_matter import EPUB_FOLDER_ID, EPUB_FOLDER_TYPE, EPUB_MATTER_RELPATH
-
-        epub_dir = root / EPUB_MATTER_RELPATH
-        epub_meta = _read_folder(epub_dir / "_folder.json")
-        children.append(
-            FolderNode(
-                id=epub_meta.get("id", EPUB_FOLDER_ID),
-                type=EPUB_FOLDER_TYPE,  # type: ignore[arg-type]
-                title=epub_meta.get("title", "EPUB"),
-                path=str(epub_dir),
-                meta=epub_meta,
-                children=_load_chapter_children(epub_dir, epub_meta.get("order", [])),
-            )
+        from app.fs.epub_matter import (
+            FORMAT_FOLDER_TYPE,
+            FORMAT_TITLES,
+            format_folder_id,
+            format_relpath,
+            list_present_formats,
         )
+
+        for fmt in list_present_formats(project_slug):
+            fmt_dir = root / format_relpath(fmt)
+            fmt_meta = _read_folder(fmt_dir / "_folder.json")
+            children.append(
+                FolderNode(
+                    id=fmt_meta.get("id", format_folder_id(fmt)),
+                    type=FORMAT_FOLDER_TYPE,  # type: ignore[arg-type]
+                    title=fmt_meta.get("title", FORMAT_TITLES[fmt]),
+                    path=str(fmt_dir),
+                    meta=fmt_meta,
+                    children=_load_chapter_children(
+                        fmt_dir, fmt_meta.get("order", [])
+                    ),
+                )
+            )
     return FolderNode(
         id=meta.get("id", f"{kind}-default"),
         type=kind,  # type: ignore[arg-type]
@@ -946,11 +957,14 @@ def find_scene_location(project_slug: str, scene_id: str) -> Optional[dict[str, 
                 }
 
     ensure_matter_folders(project_slug)
+    from app.fs.epub_matter import FORMAT_TITLES, format_relpath, list_present_formats
+
     matter_dirs: list[tuple[str, str, str]] = [
         ("front_matter", "front_matter/default", "Front Matter"),
         ("back_matter", "back_matter/default", "Back Matter"),
-        ("front_matter", "front_matter/epub", "EPUB"),
     ]
+    for fmt in list_present_formats(project_slug):
+        matter_dirs.append(("front_matter", format_relpath(fmt), FORMAT_TITLES[fmt]))
     for region, rel, default_title in matter_dirs:
         folder = root / rel
         if not (folder / "_folder.json").is_file():
@@ -965,10 +979,10 @@ def find_scene_location(project_slug: str, scene_id: str) -> Optional[dict[str, 
             if not html_path.is_file():
                 continue
             ancestry: list[dict[str, Any]] = [{"kind": region, "title": title}]
-            if rel == "front_matter/epub":
+            if rel.startswith("front_matter/variations/"):
                 ancestry = [
                     {"kind": "front_matter", "title": "Front Matter"},
-                    {"kind": "front_matter_epub", "title": title},
+                    {"kind": "front_matter_format", "title": title},
                 ]
             return {
                 "html_path": html_path,

@@ -40,6 +40,35 @@ import { QuillIcon } from "./QuillIcon";
 
 type NodeKind = "section" | "chapter" | "scene" | "break";
 
+const OPTIONAL_FRONT_FORMATS = ["html", "epub", "print"] as const;
+type OptionalFrontFormat = (typeof OPTIONAL_FRONT_FORMATS)[number];
+
+function isFormatFolder(node: TreeNode): boolean {
+  return node.type === "front_matter_format" || node.type === "front_matter_epub";
+}
+
+function formatOfFolder(node: TreeNode): string | null {
+  const raw = node.meta?.format;
+  if (typeof raw === "string" && raw.trim()) return raw.trim();
+  if (node.type === "front_matter_epub") return "epub";
+  const title = (node.title || "").trim().toLowerCase();
+  if (title === "default" || title === "html" || title === "epub" || title === "print") {
+    return title;
+  }
+  return null;
+}
+
+function formatRelpath(fmt: string): string {
+  return `front_matter/variations/${fmt}`;
+}
+
+function isFormatRelpath(relpath: string | undefined): boolean {
+  if (!relpath) return false;
+  return (
+    relpath.startsWith("front_matter/variations/") || relpath === "front_matter/epub"
+  );
+}
+
 /** Tint binder icons; on selected rows inherit paper color instead. */
 function tintIcon(tint: string, selected?: boolean) {
   return cn("h-3.5 w-3.5 shrink-0", !selected && tint);
@@ -192,6 +221,12 @@ type Props = {
   /** Open a trashed scene read-only in the center pane. */
   onSelectTrashScene?: (item: TrashItem) => void;
   onCreateLore: (category: LoreCategory) => Promise<void>;
+  onCreateFrontMatterFormat?: (
+    format: "html" | "epub" | "print"
+  ) => Promise<void>;
+  onDeleteFrontMatterFormat?: (
+    format: "html" | "epub" | "print"
+  ) => Promise<void>;
   onSetChapterHeaderImage?: (
     folderRelpath: string,
     headerImage: string | null
@@ -623,6 +658,8 @@ export function Binder({
   onEmptyTrash,
   onSelectTrashScene,
   onCreateLore,
+  onCreateFrontMatterFormat,
+  onDeleteFrontMatterFormat,
   onSetChapterHeaderImage,
   onOpenSettings,
   compileIncludeIds = null,
@@ -719,18 +756,19 @@ export function Binder({
       });
       return;
     }
-    const epubFolder = (frontMatter.children ?? []).find(
-      (c) => c.type === "front_matter_epub"
+    const formatFolder = (frontMatter.children ?? []).find(
+      (c) =>
+        isFormatFolder(c) &&
+        (c.children ?? []).some((s) => s.id === selectedSceneId)
     );
-    if (
-      epubFolder &&
-      (epubFolder.children ?? []).some((s) => s.id === selectedSceneId)
-    ) {
+    if (formatFolder) {
+      const fmt = formatOfFolder(formatFolder) || "default";
+      const rel = formatRelpath(fmt);
       setSelection({
         kind: "scene",
         id: selectedSceneId,
-        parentRelpath: "front_matter/epub",
-        renameRelpath: "front_matter/epub",
+        parentRelpath: rel,
+        renameRelpath: rel,
       });
       return;
     }
@@ -891,7 +929,7 @@ export function Binder({
       return;
     }
     if (selection.kind === "scene" || selection.kind === "break") {
-      if (selection.parentRelpath === "front_matter/epub") return;
+      if (isFormatRelpath(selection.parentRelpath)) return;
       void createAndRename({
         kind: "scene",
         parentRelpath: selection.parentRelpath,
@@ -911,7 +949,7 @@ export function Binder({
   const handleDeleteSelection = useCallback(async () => {
     if (readOnly || editing || !selection) return;
     if (selection.kind === "scene") {
-      if (selection.parentRelpath === "front_matter/epub") return;
+      if (isFormatRelpath(selection.parentRelpath)) return;
       await onDeleteNode({ kind: "scene", id: selection.id });
     } else if (selection.kind === "break") {
       await onDeleteNode({ kind: "break", id: selection.id });
@@ -1131,14 +1169,15 @@ export function Binder({
     const relpath =
       region === "front_matter" ? "front_matter/default" : "back_matter/default";
     const scenes = (node.children ?? []).filter((s) => s.type === "scene");
-    const epubFolder =
+    const formatFolders =
       region === "front_matter"
-        ? (node.children ?? []).find((c) => c.type === "front_matter_epub")
-        : undefined;
-    const epubScenes = (epubFolder?.children ?? []).filter(
-      (s) => s.type === "scene"
+        ? (node.children ?? []).filter((c) => isFormatFolder(c))
+        : [];
+    const presentFormats = new Set(
+      formatFolders
+        .map((folder) => formatOfFolder(folder))
+        .filter((fmt): fmt is string => Boolean(fmt))
     );
-    const epubKey = "region:front_matter_epub";
     return (
       <div>
         <FolderHeader
@@ -1169,18 +1208,33 @@ export function Binder({
           }
           menu={
             !readOnly ? (
-              <ContextMenu.Item
-                className={menuItemClass()}
-                onSelect={() =>
-                  void createAndRename({
-                    kind: "scene",
-                    parentRelpath: relpath,
-                    afterId: null,
-                  })
-                }
-              >
-                Add Scene
-              </ContextMenu.Item>
+              <>
+                <ContextMenu.Item
+                  className={menuItemClass()}
+                  onSelect={() =>
+                    void createAndRename({
+                      kind: "scene",
+                      parentRelpath: relpath,
+                      afterId: null,
+                    })
+                  }
+                >
+                  Add Scene
+                </ContextMenu.Item>
+                {region === "front_matter" &&
+                  OPTIONAL_FRONT_FORMATS.filter(
+                    (fmt) => !presentFormats.has(fmt)
+                  ).map((fmt) => (
+                    <ContextMenu.Item
+                      key={fmt}
+                      className={menuItemClass()}
+                      onSelect={() => void onCreateFrontMatterFormat?.(fmt)}
+                    >
+                      Add {fmt === "html" ? "HTML" : fmt === "epub" ? "EPUB" : "Print"}{" "}
+                      front matter
+                    </ContextMenu.Item>
+                  ))}
+              </>
             ) : null
           }
         />
@@ -1276,100 +1330,131 @@ export function Binder({
                 ))}
               </SortableContext>
             </DndContext>
-            {epubFolder && (
-              <div>
-                <FolderHeader
-                  id={epubKey}
-                  depth={1}
-                  label={epubFolder.title || "EPUB"}
-                  icon={
-                    <Icon
-                      name="bookmark"
-                      className={tintIcon(
-                        "rq-tint-teal",
-                        selection?.kind === "scene" &&
-                          epubScenes.some((s) => s.id === selection.id)
-                      )}
-                    />
-                  }
-                  open={isOpen(epubKey, true)}
-                  onToggle={() => toggle(epubKey)}
-                />
-                {isOpen(epubKey, true) &&
-                  epubScenes.map((scene) => {
-                    const selected =
-                      selectedSceneId === scene.id ||
-                      isSelected("scene", scene.id);
-                    const renaming = isEditing("scene", scene.id);
-                    return (
-                      <div
-                        key={scene.id}
-                        role="button"
-                        tabIndex={0}
-                        style={{ paddingLeft: 8 + 2 * 14 }}
-                        className={cn(
-                          "flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm",
-                          selected
-                            ? "bg-ink-800 text-paper"
-                            : "text-ink-800 hover:bg-ink-100"
+            {formatFolders.map((formatFolder) => {
+              const fmt = formatOfFolder(formatFolder) || "default";
+              const fmtRel = formatRelpath(fmt);
+              const fmtScenes = (formatFolder.children ?? []).filter(
+                (s) => s.type === "scene"
+              );
+              const fmtKey = `region:front_matter_format:${fmt}`;
+              const optional = OPTIONAL_FRONT_FORMATS.includes(
+                fmt as OptionalFrontFormat
+              );
+              return (
+                <div key={formatFolder.id}>
+                  <FolderHeader
+                    id={fmtKey}
+                    depth={1}
+                    label={formatFolder.title || fmt}
+                    icon={
+                      <Icon
+                        name="bookmark"
+                        className={tintIcon(
+                          "rq-tint-teal",
+                          selection?.kind === "scene" &&
+                            fmtScenes.some((s) => s.id === selection.id)
                         )}
-                        onClick={() => {
-                          if (renaming) return;
-                          setSelection({
-                            kind: "scene",
-                            id: scene.id,
-                            parentRelpath: "front_matter/epub",
-                            renameRelpath: "front_matter/epub",
-                          });
-                          onSelectScene(scene.id);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
+                      />
+                    }
+                    open={isOpen(fmtKey, true)}
+                    onToggle={() => toggle(fmtKey)}
+                    menu={
+                      !readOnly && optional ? (
+                        <ContextMenu.Item
+                          className={menuItemClass()}
+                          onSelect={() => {
+                            if (
+                              window.confirm(
+                                `Remove ${formatFolder.title || fmt} front matter? Compile will fall back to Default.`
+                              )
+                            ) {
+                              void onDeleteFrontMatterFormat?.(
+                                fmt as OptionalFrontFormat
+                              );
+                            }
+                          }}
+                        >
+                          Remove {formatFolder.title || fmt} front matter
+                        </ContextMenu.Item>
+                      ) : null
+                    }
+                  />
+                  {isOpen(fmtKey, true) &&
+                    fmtScenes.map((scene) => {
+                      const selected =
+                        selectedSceneId === scene.id ||
+                        isSelected("scene", scene.id);
+                      const renaming = isEditing("scene", scene.id);
+                      return (
+                        <div
+                          key={scene.id}
+                          role="button"
+                          tabIndex={0}
+                          style={{ paddingLeft: 8 + 2 * 14 }}
+                          className={cn(
+                            "flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm",
+                            selected
+                              ? "bg-ink-800 text-paper"
+                              : "text-ink-800 hover:bg-ink-100"
+                          )}
+                          onClick={() => {
+                            if (renaming) return;
                             setSelection({
                               kind: "scene",
                               id: scene.id,
-                              parentRelpath: "front_matter/epub",
-                              renameRelpath: "front_matter/epub",
+                              parentRelpath: fmtRel,
+                              renameRelpath: fmtRel,
                             });
                             onSelectScene(scene.id);
-                          }
-                        }}
-                        onDoubleClick={(e) => {
-                          e.stopPropagation();
-                          e.preventDefault();
-                          if (!readOnly) {
-                            startRename(
-                              "scene",
-                              scene.id,
-                              "front_matter/epub",
-                              scene.title
-                            );
-                          }
-                        }}
-                      >
-                        <span className="shrink-0">
-                          <Icon name="description" className="h-3.5 w-3.5" />
-                        </span>
-                        {renaming && editing ? (
-                          <RenameInput
-                            value={editing.draft}
-                            onChange={(v) =>
-                              setEditing((prev) =>
-                                prev ? { ...prev, draft: v } : prev
-                              )
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelection({
+                                kind: "scene",
+                                id: scene.id,
+                                parentRelpath: fmtRel,
+                                renameRelpath: fmtRel,
+                              });
+                              onSelectScene(scene.id);
                             }
-                            onCommit={() => void commitRename()}
-                            onCancel={cancelRename}
-                          />
-                        ) : (
-                          <span className="truncate">{scene.title}</span>
-                        )}
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
+                          }}
+                          onDoubleClick={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            if (!readOnly) {
+                              startRename(
+                                "scene",
+                                scene.id,
+                                fmtRel,
+                                scene.title
+                              );
+                            }
+                          }}
+                        >
+                          <span className="shrink-0">
+                            <Icon name="description" className="h-3.5 w-3.5" />
+                          </span>
+                          {renaming && editing ? (
+                            <RenameInput
+                              value={editing.draft}
+                              onChange={(v) =>
+                                setEditing((prev) =>
+                                  prev ? { ...prev, draft: v } : prev
+                                )
+                              }
+                              onCommit={() => void commitRename()}
+                              onCancel={cancelRename}
+                            />
+                          ) : (
+                            <span className="truncate">{scene.title}</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              );
+            })}
           </>
         )}
       </div>

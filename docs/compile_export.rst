@@ -31,9 +31,10 @@ From the Project ribbon, choose **Compile**.
   image library, the same **Choose…** controls as Project settings. On
   **Emoji**, pick color and mono fonts from the bundled and project
   faces.
-* **Reset EPUB front matter templates** on the Export tab restores the
-  binder EPUB role scenes under Front Matter → EPUB (and the cover
-  template) from stock (after confirm).
+* **Reset front matter templates** on the Export tab restores the
+  binder role scenes under Front Matter → Default, recopies those
+  bodies into any HTML / EPUB / Print override folders, and restores
+  the cover template (after confirm).
 
 Start the job; progress updates until it finishes, then download the
 artifact. One target downloads that file (HTML zip, ``.epub``, or
@@ -45,7 +46,10 @@ What the HTML zip contains
 --------------------------
 
 * A generated ``index.html`` (title, optional subtitle, author, content
-  note, front matter, table of contents, copyright/imprint)
+  note, front matter, table of contents, copyright/imprint). Title,
+  content-note, and copyright chrome come from **Front Matter → HTML**
+  when that folder exists, otherwise **Default**. The landing page
+  keeps the site layout
 * One HTML file per chapter (scenes concatenated; scene titles omitted by
   default; minor breaks between scenes; binder major breaks use the Export
   ornament, default triple-quill ~20px; in-scene page breaks force a new
@@ -64,11 +68,12 @@ page. Typical spine (empty pages are omitted):
 
 * Cover (from the project **cover image**, when set)
 * Title, copyright, dedication, and content-note pages from the binder
-  **Front Matter → EPUB** role scenes (Export fields fill ``<$…>``
+  **Front Matter → EPUB** role scenes when that folder exists, otherwise
+  **Front Matter → Default** (Export fields fill ``<$…>``
   placeholders; empty subtitle, dedication, and content note omit those
   lines or pages)
 * Freeform binder front-matter scenes under Front Matter (one document each;
-  HTML compile uses these too, and ignores the EPUB folder)
+  HTML compile uses these too)
 * Table of contents (``nav.xhtml``)
 * Chapters, then back-matter scenes
 
@@ -90,7 +95,8 @@ the project **trim size**, **interior bleed**, **interior color**, and
 print layout settings. Pages follow a print spine: title on a right-hand
 page, copyright/imprint when present, dedication and content note when
 present, binder front matter, table of contents, chapters, and back
-matter. Dedication, content note, contents, chapters, and sections start
+matter. Title, copyright, dedication, and content-note bodies come from
+**Front Matter → Print** when that folder exists, otherwise **Default**. Dedication, content note, contents, chapters, and sections start
 on a right-hand page, with a blank left-hand page inserted when needed.
 The cover wrap is a separate file.
 
@@ -145,11 +151,13 @@ Templates
 * **HTML:** editable pack under ``export/templates/book/``
 * **EPUB:** chrome under ``export/templates/epub/`` (page shell, CSS, cover
   XHTML). Title / copyright / dedication / content note bodies are TipTap
-  scenes under binder **Front Matter → EPUB**.
+  scenes under binder **Front Matter → Default**, or **Front Matter → EPUB**
+  when that override folder exists.
 
 Advanced template editing is optional; stock defaults are enough for a
-first compile. Use Compile → Export → **Reset EPUB front matter templates**
-to restore the EPUB role scenes (and cover template) after experiments.
+first compile. Use Compile → Export → **Reset front matter templates**
+to restore the Default role scenes, recopy any format overrides, and
+restore the cover template after experiments.
 
 Chapter headings
 ----------------

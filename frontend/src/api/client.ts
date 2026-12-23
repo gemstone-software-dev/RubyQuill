@@ -912,10 +912,28 @@ export const api = {
       { method: "POST", body: JSON.stringify(body) }
     ),
 
+  resetFrontMatter: (slug: string) =>
+    request<{ ok: boolean; path: string }>(
+      `/api/projects/${encodeSlug(slug)}/compile/reset-front-matter`,
+      { method: "POST", body: "{}" }
+    ),
+
   resetEpubFrontMatter: (slug: string) =>
     request<{ ok: boolean; path: string }>(
       `/api/projects/${encodeSlug(slug)}/compile/reset-epub-front-matter`,
       { method: "POST", body: "{}" }
+    ),
+
+  createFrontMatterFormat: (slug: string, format: "html" | "epub" | "print") =>
+    request<{ format: string; path: string; title: string; tree: ManuscriptTree }>(
+      `/api/projects/${encodeSlug(slug)}/front-matter/formats/${format}`,
+      { method: "POST", body: "{}" }
+    ),
+
+  deleteFrontMatterFormat: (slug: string, format: "html" | "epub" | "print") =>
+    request<{ ok: boolean; tree: ManuscriptTree }>(
+      `/api/projects/${encodeSlug(slug)}/front-matter/formats/${format}`,
+      { method: "DELETE" }
     ),
 
   getCompileJob: (slug: string, jobId: string) =>

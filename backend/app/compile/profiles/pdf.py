@@ -332,6 +332,93 @@ def _copyright_present(ir: CompileIR) -> bool:
     )
 
 
+_EMPTY_SUBTITLE_RE = re.compile(r'\s*<p class="rq-book-subtitle">\s*</p>')
+_EMPTY_COPYRIGHT_LINE_RE = re.compile(
+    r'\s*<p class="rq-(?:isbn|edition|printer-line)">\s*</p>'
+)
+_BOOK_TITLE_H1_RE = re.compile(
+    r'<h1([^>]*class="[^"]*\brq-book-title\b[^"]*"[^>]*)>(.*?)</h1>',
+    re.I | re.S,
+)
+_BOOK_LINE_P_RE = re.compile(
+    r'<p([^>]*class="[^"]*\b(rq-book-subtitle|rq-book-author)\b[^"]*"[^>]*)>',
+    re.I,
+)
+_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _visible_html_text(html_text: str) -> str:
+    return html.unescape(_TAG_RE.sub("", html_text or "")).strip()
+
+
+def _chrome_style_html(html_text: str) -> str:
+    """Map title-page chrome tags onto Book Title / Subtitle / Author styles."""
+
+    def _h1(match: re.Match[str]) -> str:
+        attrs = match.group(1)
+        if "data-rq-style=" not in attrs:
+            attrs = f'{attrs} data-rq-style="book_title"'
+        return f"<p{attrs}>{match.group(2)}</p>"
+
+    def _line(match: re.Match[str]) -> str:
+        attrs = match.group(1)
+        cls = match.group(2)
+        style = "book_subtitle" if cls == "rq-book-subtitle" else "book_author"
+        if "data-rq-style=" not in attrs:
+            attrs = f'{attrs} data-rq-style="{style}"'
+        return f"<p{attrs}>"
+
+    rewritten = _BOOK_TITLE_H1_RE.sub(_h1, html_text or "")
+    return _BOOK_LINE_P_RE.sub(_line, rewritten)
+
+
+def _expand_print_role_html(ir: CompileIR, role: str) -> str:
+    body = (ir.print_front_templates or {}).get(role) or ""
+    if not body.strip():
+        return ""
+    values = base_placeholder_values(ir)
+    expanded, _ = expand_placeholders(
+        normalize_var_spans_to_tokens(body),
+        values,
+        unknown="keep",
+    )
+    if role == "title":
+        expanded = _EMPTY_SUBTITLE_RE.sub("", expanded)
+    if role == "copyright":
+        expanded = _EMPTY_COPYRIGHT_LINE_RE.sub("", expanded)
+    return ensure_semantic_mono_html(expanded)
+
+
+def _role_plain_page(
+    html_body: str,
+    *,
+    custom_styles: dict[str, Any] | None,
+    interior: str,
+    image_hrefs: dict[str, str],
+    ornament_href: str,
+    smcp_families: set[str] | set[tuple[str, str]] | None,
+    default_font_family: str | None,
+    recto: bool,
+) -> str:
+    converted = _convert_body(
+        _chrome_style_html(html_body),
+        custom_styles=custom_styles,
+        interior=interior,
+        image_hrefs=image_hrefs,
+        ornament_href=ornament_href,
+        smcp_families=smcp_families,
+        default_font_family=default_font_family,
+    )
+    opener = "#rq-open-recto()\n" if recto else ""
+    return (
+        f"{opener}"
+        '#rq-region.update("plain")\n'
+        "#rq-plain-page()\n"
+        f"#align(center + horizon)[\n{converted}\n]\n"
+        "#pagebreak()\n\n"
+    )
+
+
 def _title_page(
     ir: CompileIR,
     *,
@@ -442,6 +529,93 @@ def _copyright_page(ir: CompileIR, image_hrefs: dict[str, str]) -> str:
     parts.append("#pagebreak()")
     parts.append("")
     return "\n".join(parts)
+
+
+def _print_title_page(
+    ir: CompileIR,
+    *,
+    custom_styles: dict[str, Any] | None,
+    interior: str,
+    image_hrefs: dict[str, str],
+    ornament_href: str,
+    smcp_families: set[str] | set[tuple[str, str]] | None,
+    default_font_family: str | None,
+) -> str:
+    role_html = _expand_print_role_html(ir, "title")
+    if _visible_html_text(role_html):
+        return _role_plain_page(
+            role_html,
+            custom_styles=custom_styles,
+            interior=interior,
+            image_hrefs=image_hrefs,
+            ornament_href=ornament_href,
+            smcp_families=smcp_families,
+            default_font_family=default_font_family,
+            recto=False,
+        )
+    return _title_page(
+        ir,
+        custom_styles=custom_styles,
+        interior=interior,
+        smcp_families=smcp_families,
+        default_font_family=default_font_family,
+    )
+
+
+def _print_copyright_page(
+    ir: CompileIR,
+    image_hrefs: dict[str, str],
+    *,
+    custom_styles: dict[str, Any] | None,
+    interior: str,
+    ornament_href: str,
+    smcp_families: set[str] | set[tuple[str, str]] | None,
+    default_font_family: str | None,
+) -> str:
+    if not _copyright_present(ir):
+        return ""
+    role_html = _expand_print_role_html(ir, "copyright")
+    if _visible_html_text(role_html):
+        return _role_plain_page(
+            role_html,
+            custom_styles=custom_styles,
+            interior=interior,
+            image_hrefs=image_hrefs,
+            ornament_href=ornament_href,
+            smcp_families=smcp_families,
+            default_font_family=default_font_family,
+            recto=False,
+        )
+    return _copyright_page(ir, image_hrefs)
+
+
+def _print_centered_role_page(
+    ir: CompileIR,
+    role: str,
+    fallback_text: str | None,
+    *,
+    custom_styles: dict[str, Any] | None,
+    interior: str,
+    image_hrefs: dict[str, str],
+    ornament_href: str,
+    smcp_families: set[str] | set[tuple[str, str]] | None,
+    default_font_family: str | None,
+) -> str:
+    if not (fallback_text or "").strip():
+        return ""
+    role_html = _expand_print_role_html(ir, role)
+    if _visible_html_text(role_html):
+        return _role_plain_page(
+            role_html,
+            custom_styles=custom_styles,
+            interior=interior,
+            image_hrefs=image_hrefs,
+            ornament_href=ornament_href,
+            smcp_families=smcp_families,
+            default_font_family=default_font_family,
+            recto=True,
+        )
+    return _centered_page(fallback_text)
 
 
 def _centered_page(text: str) -> str:
@@ -889,16 +1063,46 @@ def _build_typst_source(
             book_author=html.unescape(ir.meta.author or "").strip(),
             type_metrics=metrics,
         ),
-        _title_page(
+        _print_title_page(
             ir,
             custom_styles=custom_styles,
             interior=interior,
+            image_hrefs=image_hrefs,
+            ornament_href=ornament_href,
             smcp_families=smcp_families,
             default_font_family=body_font,
         ),
-        _copyright_page(ir, image_hrefs),
-        _centered_page(ir.meta.dedication),
-        _centered_page(ir.meta.content_note),
+        _print_copyright_page(
+            ir,
+            image_hrefs,
+            custom_styles=custom_styles,
+            interior=interior,
+            ornament_href=ornament_href,
+            smcp_families=smcp_families,
+            default_font_family=body_font,
+        ),
+        _print_centered_role_page(
+            ir,
+            "dedication",
+            ir.meta.dedication,
+            custom_styles=custom_styles,
+            interior=interior,
+            image_hrefs=image_hrefs,
+            ornament_href=ornament_href,
+            smcp_families=smcp_families,
+            default_font_family=body_font,
+        ),
+        _print_centered_role_page(
+            ir,
+            "content_note",
+            ir.meta.content_note,
+            custom_styles=custom_styles,
+            interior=interior,
+            image_hrefs=image_hrefs,
+            ornament_href=ornament_href,
+            smcp_families=smcp_families,
+            default_font_family=body_font,
+        ),
         '#rq-region.update("front")',
     ]
 
@@ -1116,7 +1320,11 @@ def render_print_pdf(
     # prepare_stock_ornament uses stem rq-major-break
     ornament_href = image_hrefs.get("rq-major-break.svg") or f"images/{ornament_name}"
 
-    html_chunks = [p.body_html for p in ir.front_pages] + [p.body_html for p in ir.pages]
+    html_chunks = (
+        list((ir.print_front_templates or {}).values())
+        + [p.body_html for p in ir.front_pages]
+        + [p.body_html for p in ir.pages]
+    )
     emoji_clusters = collect_emoji_clusters(html_chunks)
     emoji_mono, emoji_color, _mode = resolve_emoji_fonts(config)
 

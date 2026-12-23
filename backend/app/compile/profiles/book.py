@@ -91,6 +91,25 @@ _EMPTY_COPYRIGHT_LINE_RE = re.compile(
 _EMPTY_SUBTITLE_RE = re.compile(r'\s*<p class="rq-book-subtitle">\s*</p>')
 
 
+_EMPTY_CONTENT_NOTE_SECTION_RE = re.compile(
+    r'\s*<section class="rq-content-note" data-rq-if="content_note">\s*'
+    r'(?:<p(?:\s[^>]*)?>\s*</p>)?\s*</section>',
+    re.I,
+)
+_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _visible_text(html_text: str) -> str:
+    return html.unescape(_TAG_RE.sub("", html_text or "")).strip()
+
+
+def _expand_role_html(body: str, values: dict[str, str]) -> str:
+    expanded = _apply(normalize_var_spans_to_tokens(body or ""), values)
+    expanded = _EMPTY_SUBTITLE_RE.sub("", expanded)
+    expanded = _EMPTY_COPYRIGHT_LINE_RE.sub("", expanded)
+    return ensure_semantic_mono_html(expanded)
+
+
 def _hide_empty_sections(html_text: str) -> str:
     """Drop content-note section when placeholder expanded to empty-ish."""
     # If content note paragraph is empty, remove the section wrapper content note
@@ -98,6 +117,7 @@ def _hide_empty_sections(html_text: str) -> str:
         '<section class="rq-content-note" data-rq-if="content_note">\n      <p></p>\n    </section>',
         "",
     )
+    text = _EMPTY_CONTENT_NOTE_SECTION_RE.sub("", text)
     text = _EMPTY_SUBTITLE_RE.sub("", text)
     return _EMPTY_COPYRIGHT_LINE_RE.sub("", text)
 
@@ -196,7 +216,11 @@ def render_html_book_zip(
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dest)
 
-    html_chunks = [ir.front_matter_html] + [p.body_html for p in ir.pages]
+    html_chunks = (
+        [ir.front_matter_html]
+        + list(ir.html_front_templates.values())
+        + [p.body_html for p in ir.pages]
+    )
     emoji_clusters = collect_emoji_clusters(html_chunks)
     emoji_mono, emoji_color, _emoji_mode = resolve_emoji_fonts(config)
 
@@ -245,6 +269,19 @@ def render_html_book_zip(
     )
 
     report(55, "Rendering index")
+    if "<$title_page>" in index_tpl:
+        title_html = _expand_role_html(ir.html_front_templates.get("title") or "", base)
+        note_html = _expand_role_html(
+            ir.html_front_templates.get("content_note") or "", base
+        )
+        copyright_html = _expand_role_html(
+            ir.html_front_templates.get("copyright") or "", base
+        )
+        if not _visible_text(note_html):
+            note_html = ""
+        base["title_page"] = title_html
+        base["content_note_page"] = note_html
+        base["copyright_page"] = copyright_html
     index_html = _apply(index_tpl, base)
     index_html = _hide_empty_sections(index_html)
     (work / "index.html").write_text(index_html, encoding="utf-8")

@@ -9,14 +9,10 @@
 </head>
 <body class="rq-book rq-index">
   <main class="rq-front">
-    <header class="rq-title-block">
-      <h1 class="rq-book-title"><$title></h1>
-      <p class="rq-book-subtitle"><$subtitle></p>
-      <p class="rq-book-author"><$author></p>
-    </header>
+    <$title_page>
 
     <section class="rq-content-note" data-rq-if="content_note">
-      <p><$content_note></p>
+      <$content_note_page>
     </section>
 
     <section class="rq-front-matter">
@@ -28,16 +24,7 @@
       <$toc>
     </nav>
 
-    <footer class="rq-colophon">
-      <p class="rq-copyright">© <$year> <$copyright></p>
-      <p class="rq-isbn"><$isbn></p>
-      <p class="rq-edition"><$edition></p>
-      <div class="rq-imprint">
-        <$imprint_logo>
-        <p class="rq-imprint-name"><$imprint></p>
-      </div>
-      <p class="rq-printer-line"><$printer_line></p>
-    </footer>
+    <$copyright_page>
   </main>
 </body>
 </html>

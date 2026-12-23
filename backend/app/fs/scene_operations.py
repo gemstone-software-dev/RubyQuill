@@ -226,6 +226,12 @@ def _combine_scenes_body(
 
     loc_a = find_scene_location(project_slug, scene_a_id)
     loc_b = find_scene_location(project_slug, scene_b_id)
+    from app.fs.epub_matter import is_format_relpath
+
+    if is_format_relpath((loc_a or {}).get("parent_relpath")) or is_format_relpath(
+        (loc_b or {}).get("parent_relpath")
+    ):
+        raise ValueError("Front matter role scenes cannot be combined")
     if not loc_a or not loc_b:
         # Idempotent: already combined?
         from app.fs.tree import find_scene_paths
@@ -439,6 +445,10 @@ def _split_scene_body(
         raise ValueError("cut_pos must be a positive ProseMirror position")
 
     loc = find_scene_location(project_slug, scene_id)
+    from app.fs.epub_matter import is_format_relpath
+
+    if loc and is_format_relpath(loc.get("parent_relpath")):
+        raise ValueError("Front matter role scenes cannot be split")
     if not loc:
         from app.fs.tree import find_scene_paths
 

@@ -126,11 +126,11 @@ def _soft_delete_scene_body(
         with open(meta_path, encoding="utf-8") as fh:
             meta = json.load(fh)
 
-    from app.fs.epub_matter import is_epub_role_scene_meta
+    from app.fs.epub_matter import is_epub_role_scene_meta, is_format_relpath
     from app.fs import annotations as ann_fs
 
-    if is_epub_role_scene_meta(meta) or loc.get("parent_relpath") == "front_matter/epub":
-        raise ValueError("Cannot delete EPUB front matter role templates")
+    if is_epub_role_scene_meta(meta) or is_format_relpath(loc.get("parent_relpath")):
+        raise ValueError("Cannot delete front matter role templates")
 
     ancestry = [
         {k: v for k, v in a.items() if k in ("kind", "title", "id")}

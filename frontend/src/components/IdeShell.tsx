@@ -2676,6 +2676,16 @@ export function IdeShell({
                 setInspectorCollapsed(false);
               }
             }}
+            onCreateFrontMatterFormat={async (format) => {
+              if (readOnly) return;
+              await api.createFrontMatterFormat(projectSlug, format);
+              await refreshBinder();
+            }}
+            onDeleteFrontMatterFormat={async (format) => {
+              if (readOnly) return;
+              await api.deleteFrontMatterFormat(projectSlug, format);
+              await refreshBinder();
+            }}
             onSetChapterHeaderImage={async (folderRelpath, headerImage) => {
               if (readOnly) return;
               await onSaveFolderMeta(folderRelpath, {

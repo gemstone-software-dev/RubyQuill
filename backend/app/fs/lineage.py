@@ -149,7 +149,7 @@ def _capture_scene(
     settings: Settings,
 ) -> dict[str, Any]:
     from app.fs import annotations as ann_fs
-    from app.fs.epub_matter import is_epub_role_scene_meta
+    from app.fs.epub_matter import is_epub_role_scene_meta, is_format_relpath
 
     loc = find_scene_location(project_slug, scene_id)
     if not loc:
@@ -160,8 +160,8 @@ def _capture_scene(
     meta: dict[str, Any] = {}
     if meta_path.is_file():
         meta = _read_json(meta_path)
-    if is_epub_role_scene_meta(meta) or loc.get("parent_relpath") == "front_matter/epub":
-        raise ValueError("Cannot park EPUB front matter role templates")
+    if is_epub_role_scene_meta(meta) or is_format_relpath(loc.get("parent_relpath")):
+        raise ValueError("Cannot park front matter role templates")
     return {
         "scene_id": scene_id,
         "parent_relpath": loc["parent_relpath"],

@@ -120,6 +120,8 @@ class CompileIR:
     front_matter_html: str = ""
     # EPUB role → TipTap/HTML body (placeholders expanded by the EPUB writer).
     epub_front_templates: dict[str, str] = field(default_factory=dict)
+    html_front_templates: dict[str, str] = field(default_factory=dict)
+    print_front_templates: dict[str, str] = field(default_factory=dict)
     toc_entries: list[TocEntry] = field(default_factory=list)
     # True → nested <ol> (name-only chapter labels). False → nested unmarked <ul>.
     toc_ordered: bool = False
@@ -533,7 +535,7 @@ def build_compile_ir(
     marker_style = normalize_marker_style(config.get("footnote_marker_style"))
 
     # Front matter: per-scene pages + concat fragment for HTML index.
-    # Only ``front_matter/default`` scenes; nested EPUB role folder is ignored for HTML.
+    # Only ``front_matter/default`` scenes; nested format role folders are loaded separately.
     front_parts: list[str] = []
     used_slugs: set[str] = set()
 
@@ -593,13 +595,19 @@ def build_compile_ir(
         )
     ir.front_matter_html = "\n".join(front_parts)
 
-    from app.fs.epub_matter import load_epub_role_bodies
+    from app.fs.epub_matter import resolve_role_bodies
 
-    role_bodies = load_epub_role_bodies(project_slug, settings=settings)
-    ir.epub_front_templates = {
-        role: _rewrite_images(body, image_map=image_map, used_names=used_images)
-        for role, body in role_bodies.items()
-    }
+    def _role_templates(fmt: str) -> dict[str, str]:
+        return {
+            role: _rewrite_images(body, image_map=image_map, used_names=used_images)
+            for role, body in resolve_role_bodies(
+                project_slug, fmt, settings=settings
+            ).items()
+        }
+
+    ir.html_front_templates = _role_templates("html")
+    ir.epub_front_templates = _role_templates("epub")
+    ir.print_front_templates = _role_templates("print")
 
     sections = [
         c for c in tree.root.children if isinstance(c, FolderNode) and c.type == "section"

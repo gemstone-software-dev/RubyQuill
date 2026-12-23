@@ -16,7 +16,7 @@ from app.compile.jobs import (
     get_job,
     start_compile,
 )
-from app.compile.seed import ensure_export_layout, reset_epub_front_matter_templates
+from app.compile.seed import ensure_export_layout, reset_front_matter_templates
 from app.fs.paths import normalize_api_slug, resolve_project
 from app.fs.project import ProjectService
 
@@ -111,8 +111,9 @@ def start_compile_route(slug: str, body: CompileStartBody) -> JSONResponse:
     )
 
 
+@router.post("/reset-front-matter")
 @router.post("/reset-epub-front-matter")
-def reset_epub_front_matter(slug: str) -> dict[str, Any]:
+def reset_front_matter(slug: str) -> dict[str, Any]:
     project_slug = _slug_param(slug)
     try:
         ProjectService().get(project_slug)
@@ -120,10 +121,10 @@ def reset_epub_front_matter(slug: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     root = resolve_project(project_slug)
     ensure_export_layout(root)
-    reset_epub_front_matter_templates(project_slug)
+    reset_front_matter_templates(project_slug)
     return {
         "ok": True,
-        "path": str(root / "front_matter" / "epub"),
+        "path": str(root / "front_matter" / "variations" / "default"),
     }
 
 

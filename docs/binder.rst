@@ -26,9 +26,13 @@ A typical manuscript tree contains:
   or with **Insert major break** at the caret (that also splits the scene).
 * **Front matter / back matter** — special scenes compiled around the
   main chapters (prefaces, afterwords, and similar binder material).
-  Front Matter also contains a fixed **EPUB** folder with Title,
-  Copyright, Dedication, and Content Note templates used only by EPUB
-  compile (edit in place; not deleted or created by you)
+  Front Matter also contains a fixed **Default** folder with Title,
+  Copyright, Dedication, and Content Note templates. HTML, EPUB, and
+  print compile use Default unless you add a format folder from the
+  Front Matter context menu (**Add HTML / EPUB / Print front matter**).
+  Role scenes are edited in place and are not created or deleted by you.
+  Optional format folders can be removed; compile then falls back to
+  Default
 * **Images** — project files under ``assets/images/`` (sibling of Lore).
   Upload from the Images region (or its context menu). The upload control
   includes **Optimize file size** (on by default) and a progress bar when

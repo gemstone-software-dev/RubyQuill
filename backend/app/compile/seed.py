@@ -11,12 +11,12 @@ from app.fs.paths import resolve_project
 STOCK_BOOK = Path(__file__).resolve().parent / "templates" / "book"
 STOCK_EPUB = Path(__file__).resolve().parent / "templates" / "epub"
 # Bump when stock index.html / page.html / styles.css should refresh existing projects.
-STOCK_VERSION = 10
+STOCK_VERSION = 11
 # Bump when stock EPUB chrome / cover should refresh existing projects.
 STOCK_EPUB_VERSION = 8
 
 # Cover remains an export-pack template; title/copyright/dedication/content_note
-# live as binder role scenes under front_matter/epub/.
+# live as binder role scenes under front_matter/variations/.
 _EPUB_PACK_FRONT_MATTER_FILES = ("cover.html",)
 
 
@@ -152,12 +152,12 @@ def ensure_export_layout(project_root: Path) -> bool:
     return changed
 
 
-def reset_epub_front_matter_templates(
+def reset_front_matter_templates(
     project_slug: str,
     *,
     settings: Settings | None = None,
 ) -> None:
-    """Restore cover export template + rewrite EPUB binder role scene bodies."""
+    """Restore cover export template + Default role scenes, then recopy overrides."""
     settings = settings or get_settings()
     root = resolve_project(project_slug, settings)
     ensure_export_layout(root)
@@ -167,6 +167,15 @@ def reset_epub_front_matter_templates(
         src = STOCK_EPUB / "front_matter" / name
         if src.is_file():
             shutil.copy2(src, dest / name)
-    from app.fs.epub_matter import reset_epub_role_scenes
+    from app.fs.epub_matter import reset_front_matter_templates as reset_roles
 
-    reset_epub_role_scenes(project_slug, settings=settings)
+    reset_roles(project_slug, settings=settings)
+
+
+def reset_epub_front_matter_templates(
+    project_slug: str,
+    *,
+    settings: Settings | None = None,
+) -> None:
+    """Compatibility alias for reset_front_matter_templates."""
+    reset_front_matter_templates(project_slug, settings=settings)

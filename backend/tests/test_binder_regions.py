@@ -23,15 +23,16 @@ def test_matter_folder_seeded(project: dict, settings: Settings):
     root = settings.projects_dir / slug
     assert (root / "front_matter" / "default" / "_folder.json").is_file()
     assert (root / "back_matter" / "default" / "_folder.json").is_file()
-    assert (root / "front_matter" / "epub" / "_folder.json").is_file()
+    assert (root / "front_matter" / "variations" / "default" / "_folder.json").is_file()
+    assert not (root / "front_matter" / "epub").exists()
     front = load_matter_folder(slug, "front_matter")
     assert front.type == "front_matter"
-    # Nested EPUB role folder only (no freeform default scenes yet)
+    # Nested Default role folder only (no freeform default scenes yet)
     assert len(front.children) == 1
-    epub = front.children[0]
-    assert epub.type == "front_matter_epub"  # type: ignore[union-attr]
-    assert epub.title == "EPUB"  # type: ignore[union-attr]
-    roles = {getattr(c, "epub_role", None) for c in epub.children}  # type: ignore[union-attr]
+    default = front.children[0]
+    assert default.type == "front_matter_format"  # type: ignore[union-attr]
+    assert default.title == "Default"  # type: ignore[union-attr]
+    roles = {getattr(c, "epub_role", None) for c in default.children}  # type: ignore[union-attr]
     assert roles == {"title", "copyright", "dedication", "content_note"}
 
 
@@ -56,8 +57,10 @@ def test_create_and_find_matter_scene(project: dict):
 def test_epub_role_scenes_protected(project: dict):
     slug = project["slug"]
     front = load_matter_folder(slug, "front_matter")
-    epub = next(c for c in front.children if getattr(c, "type", None) == "front_matter_epub")
-    role = epub.children[0]  # type: ignore[union-attr]
+    default = next(
+        c for c in front.children if getattr(c, "type", None) == "front_matter_format"
+    )
+    role = default.children[0]  # type: ignore[union-attr]
     assert getattr(role, "epub_role", None)
     loc = find_scene_paths(slug, role.id)
     assert loc is not None
@@ -65,17 +68,17 @@ def test_epub_role_scenes_protected(project: dict):
         create_node(
             slug,
             kind="scene",
-            parent_relpath="front_matter/epub",
+            parent_relpath="front_matter/variations/default",
             title="Extra",
         )
-        raise AssertionError("expected create under epub to fail")
+        raise AssertionError("expected create under Default to fail")
     except ValueError as exc:
-        assert "EPUB" in str(exc)
+        assert "role" in str(exc).lower() or "format" in str(exc).lower()
     try:
         trash_fs.soft_delete_scene(slug, role.id)
         raise AssertionError("expected delete of role scene to fail")
     except ValueError as exc:
-        assert "EPUB" in str(exc) or "role" in str(exc).lower()
+        assert "role" in str(exc).lower()
     # Role scene still findable
     assert find_scene_paths(slug, role.id) is not None
 

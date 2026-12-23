@@ -267,9 +267,9 @@ def create_project_layout(
         "updated_at": _now_iso(),
     }
     _write_json(content / PROJECT_CONFIG_NAME, project_doc)
-    from app.fs.epub_matter import ensure_epub_front_matter
+    from app.fs.epub_matter import ensure_front_matter_formats
 
-    ensure_epub_front_matter(project_slug, settings=settings)
+    ensure_front_matter_formats(project_slug, settings=settings)
 
     gitignore = "\n".join(
         [

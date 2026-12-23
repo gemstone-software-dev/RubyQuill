@@ -273,7 +273,8 @@ export type TreeNode = {
     | "trash"
     | "front_matter"
     | "back_matter"
-    | "front_matter_epub";
+    | "front_matter_epub"
+    | "front_matter_format";
   title: string;
   status?: string;
   path?: string;
@@ -281,7 +282,7 @@ export type TreeNode = {
   meta?: Record<string, unknown>;
   word_count?: number;
   character_count?: number;
-  /** Fixed EPUB front-matter role (title, copyright, dedication, content_note). */
+  /** Fixed front-matter role (title, copyright, dedication, content_note). */
   epub_role?: string;
   children?: TreeNode[];
 };

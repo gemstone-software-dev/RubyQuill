@@ -83,9 +83,9 @@ def test_epub_seed_and_reset(project, settings, monkeypatch):
 
     bodies = load_epub_role_bodies(slug, settings=settings)
     assert "dedication" in bodies
-    dedic_path = root / "front_matter" / "epub"
+    dedic_path = root / "front_matter" / "variations" / "default"
     meta = (dedic_path / "_folder.json").read_text(encoding="utf-8")
-    assert "front_matter_epub" in meta or "front-matter-epub" in meta
+    assert "front_matter_format" in meta or "front-matter-format-default" in meta
     # Customize dedication role scene, then reset
     for sid_file in dedic_path.glob("*.json"):
         import json
@@ -151,8 +151,10 @@ def test_html_ir_excludes_epub_role_scenes(project, settings, monkeypatch):
     # Role bodies only on epub_front_templates
     assert "title" in ir.epub_front_templates
     front = load_matter_folder(slug, "front_matter")
-    epub = next(c for c in front.children if getattr(c, "type", None) == "front_matter_epub")
-    role_ids = {c.id for c in epub.children}  # type: ignore[union-attr]
+    default = next(
+        c for c in front.children if getattr(c, "type", None) == "front_matter_format"
+    )
+    role_ids = {c.id for c in default.children}  # type: ignore[union-attr]
     assert all(p.id not in role_ids for p in ir.front_pages)
 
 

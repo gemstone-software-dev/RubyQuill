@@ -770,6 +770,34 @@ def reorder(slug: str, body: ReorderBody) -> dict[str, Any]:
     return {"folder": meta}
 
 
+@router.post("/{slug}/front-matter/formats/{fmt}")
+def create_front_matter_format(slug: str, fmt: str) -> dict[str, Any]:
+    project_slug = _slug_param(slug)
+    from app.fs.epub_matter import create_format_folder
+
+    try:
+        created = create_format_folder(project_slug, fmt)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {**created, "tree": _binder_tree_payload(project_slug)}
+
+
+@router.delete("/{slug}/front-matter/formats/{fmt}")
+def delete_front_matter_format(slug: str, fmt: str) -> dict[str, Any]:
+    project_slug = _slug_param(slug)
+    from app.fs.epub_matter import delete_format_folder
+
+    try:
+        delete_format_folder(project_slug, fmt)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "tree": _binder_tree_payload(project_slug)}
+
+
 @router.post("/{slug}/tree/nodes")
 def create_tree_node(slug: str, body: CreateNodeBody) -> dict[str, Any]:
     project_slug = _slug_param(slug)
