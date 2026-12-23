@@ -94,6 +94,16 @@ STATIC_FAMILIES: list[dict[str, object]] = [
             ("500-italic.woff2", f"{GOOGLE_FONTS}/ibmplexmono/IBMPlexMono-MediumItalic.ttf", "italic", 500),
         ],
     },
+    {
+        "family": "Courier Prime",
+        "dir": "CourierPrime",
+        "faces": [
+            ("400-normal.woff2", f"{GOOGLE_FONTS}/courierprime/CourierPrime-Regular.ttf", "normal", 400),
+            ("400-italic.woff2", f"{GOOGLE_FONTS}/courierprime/CourierPrime-Italic.ttf", "italic", 400),
+            ("700-normal.woff2", f"{GOOGLE_FONTS}/courierprime/CourierPrime-Bold.ttf", "normal", 700),
+            ("700-italic.woff2", f"{GOOGLE_FONTS}/courierprime/CourierPrime-BoldItalic.ttf", "italic", 700),
+        ],
+    },
 ]
 
 CORE_DIRS = [str(item["dir"]) for item in VARIABLE_FAMILIES] + [

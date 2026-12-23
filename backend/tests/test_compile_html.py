@@ -595,3 +595,50 @@ def test_html_copyright_furniture(cinder_crown_project, settings, monkeypatch):
     assert "First edition" in index
     assert "Printed in the United States of America" in index
     assert 'class="rq-isbn"' in index
+
+
+def test_html_title_page_subtitle_and_mono(project, settings, monkeypatch):
+    _patch_settings(settings, monkeypatch)
+    from app.fs.scenes import SceneService
+
+    slug = project["slug"]
+    svc = ProjectService(settings)
+    tree = load_manuscript_tree(slug)
+    section = tree.root.children[0]
+    chapter = section.children[0]  # type: ignore[union-attr]
+    scene = chapter.children[0]  # type: ignore[union-attr]
+    SceneService(settings).checkpoint(
+        "local_admin",
+        slug,
+        scene.id,  # type: ignore[union-attr]
+        body_html=(
+            '<p>Say <span data-rq-char-style="code">WAIT</span>.</p>'
+            '<p data-rq-style="typewriter">AT THE GATE</p>'
+        ),
+        title=scene.title,  # type: ignore[union-attr]
+    )
+    root = Path(svc.get(slug)["path"])
+
+    job_empty = uuid7_str()
+    (root / "_exports" / job_empty).mkdir(parents=True, exist_ok=True)
+    zip_empty = render_html_book_zip(slug, job_id=job_empty, settings=settings)
+    with zipfile.ZipFile(zip_empty) as zf:
+        index = zf.read("index.html").decode("utf-8")
+        css = zf.read("css/book.css").decode("utf-8")
+        chapter_name = next(n for n in zf.namelist() if n.startswith("chapter-"))
+        chapter_html = zf.read(chapter_name).decode("utf-8")
+    assert 'class="rq-book-title"' in index
+    assert "rq-book-subtitle" not in index
+    assert "h1.rq-book-title" in css
+    assert "monospace" in css
+    assert "<code" in chapter_html and "WAIT" in chapter_html
+    assert "<pre" in chapter_html and "AT THE GATE" in chapter_html
+
+    svc.update(slug, {"book_subtitle": "A Tide of Ash"})
+    job_sub = uuid7_str()
+    (root / "_exports" / job_sub).mkdir(parents=True, exist_ok=True)
+    zip_sub = render_html_book_zip(slug, job_id=job_sub, settings=settings)
+    with zipfile.ZipFile(zip_sub) as zf:
+        index_sub = zf.read("index.html").decode("utf-8")
+    assert "A Tide of Ash" in index_sub
+    assert 'class="rq-book-subtitle"' in index_sub

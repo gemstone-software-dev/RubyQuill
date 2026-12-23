@@ -96,6 +96,7 @@ class CompilePage:
 @dataclass
 class BookMeta:
     title: str  # book title (export); falls back to project title
+    subtitle: str  # optional book subtitle for title pages
     project_title: str
     author: str
     content_note: str
@@ -504,9 +505,11 @@ def build_compile_ir(
 
     project_title = str(config.get("title") or "Untitled")
     book_title = str(config.get("book_title") or "").strip() or project_title
+    book_subtitle = str(config.get("book_subtitle") or "").strip()
     year = str(datetime.now(timezone.utc).year)
     meta = BookMeta(
         title=book_title,
+        subtitle=book_subtitle,
         project_title=project_title,
         author=str(config.get("author") or ""),
         content_note=str(config.get("content_note") or ""),
@@ -873,6 +876,7 @@ def base_placeholder_values(ir: CompileIR) -> dict[str, str]:
     meta = ir.meta
     values: dict[str, str] = {
         "title": escape_plain(meta.title),
+        "subtitle": escape_plain(meta.subtitle),
         "projecttitle": escape_plain(meta.project_title),
         "author": escape_plain(meta.author),
         "content_note": escape_plain(meta.content_note),

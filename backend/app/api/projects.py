@@ -173,6 +173,7 @@ class ProjectConfigPatch(BaseModel):
     emoji_font_color: Optional[str] = None
     emoji_export: Optional[Literal["auto", "color", "mono"]] = None
     book_title: Optional[str] = None
+    book_subtitle: Optional[str] = None
     content_note: Optional[str] = None
     dedication: Optional[str] = None
     copyright: Optional[str] = None

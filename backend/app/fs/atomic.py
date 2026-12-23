@@ -21,6 +21,7 @@ _BLOCK_TAGS = (
     "ul",
     "ol",
     "li",
+    "pre",
 )
 
 
@@ -95,13 +96,24 @@ def _escape_attr(value: str) -> str:
     )
 
 
+_PRE_BLOCK_RE = re.compile(r"<pre\b[^>]*>.*?</pre>", re.I | re.S)
+
+
 def _normalize_block_lines(html: str) -> str:
     """Ensure top-level block elements sit on their own lines for clean diffs."""
     if not html:
         return ""
 
+    stashed: list[str] = []
+
+    def _stash_pre(match: re.Match[str]) -> str:
+        stashed.append(match.group(0))
+        return f'<pre data-rq-pre-stash="{len(stashed) - 1}"></pre>'
+
+    protected = _PRE_BLOCK_RE.sub(_stash_pre, html.strip())
+
     # Collapse runs of whitespace between tags, then put each block on its line.
-    compacted = re.sub(r">\s+<", "><", html.strip())
+    compacted = re.sub(r">\s+<", "><", protected)
     tag_alt = "|".join(_BLOCK_TAGS)
     # Insert newlines before opening block tags (except at start) and after closing.
     compacted = re.sub(rf"(?<!^)(<(?:{tag_alt})\b)", r"\n\1", compacted, flags=re.I)
@@ -110,4 +122,10 @@ def _normalize_block_lines(html: str) -> str:
     compacted = re.sub(r"(<hr\b[^>]*/?>)(?!$)", r"\1\n", compacted, flags=re.I)
 
     lines = [ln.strip() for ln in compacted.splitlines() if ln.strip()]
-    return "\n".join(lines)
+    result = "\n".join(lines)
+    for index, original in enumerate(stashed):
+        result = result.replace(
+            f'<pre data-rq-pre-stash="{index}"></pre>',
+            original,
+        )
+    return result

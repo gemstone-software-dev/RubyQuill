@@ -25,6 +25,7 @@ router = APIRouter(prefix="/api/projects/{slug}/compile", tags=["compile"])
 
 class CompileOverrides(BaseModel):
     book_title: Optional[str] = None
+    book_subtitle: Optional[str] = None
     content_note: Optional[str] = None
     dedication: Optional[str] = None
     copyright: Optional[str] = None

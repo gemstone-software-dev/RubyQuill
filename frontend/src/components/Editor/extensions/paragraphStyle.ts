@@ -7,6 +7,9 @@ export const HIDDEN_COMPILE_PARA_STYLES = new Set([
   "chapter_subtitle",
   "epigraph",
   "epigraph_author",
+  "book_title",
+  "book_subtitle",
+  "book_author",
 ]);
 
 declare module "@tiptap/core" {
@@ -23,12 +26,13 @@ export const ParagraphStyle = Extension.create({
   addGlobalAttributes() {
     return [
       {
-        types: ["paragraph", "heading", "blockquote"],
+        types: ["paragraph", "heading", "blockquote", "codeBlock"],
         attributes: {
           rqStyle: {
             default: null,
             parseHTML: (element) =>
-              element.getAttribute("data-rq-style") || null,
+              element.getAttribute("data-rq-style") ||
+              (element.tagName.toLowerCase() === "pre" ? "typewriter" : null),
             renderHTML: (attributes) => {
               if (!attributes.rqStyle) return {};
               return { "data-rq-style": attributes.rqStyle };
@@ -73,6 +77,13 @@ export const ParagraphStyle = Extension.create({
               .focus()
               .setBlockquote()
               .updateAttributes("blockquote", { rqStyle: "block_quote" })
+              .run();
+          }
+          if (styleId === "typewriter") {
+            return chain()
+              .focus()
+              .setCodeBlock()
+              .updateAttributes("codeBlock", { rqStyle: "typewriter" })
               .run();
           }
           return chain()

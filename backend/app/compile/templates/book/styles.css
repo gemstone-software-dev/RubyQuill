@@ -38,6 +38,13 @@ body.rq-book {
   margin: 0 0 0.75rem;
 }
 
+.rq-book-subtitle {
+  font-size: 1.2rem;
+  font-style: italic;
+  line-height: 1.4;
+  margin: 0 0 0.75rem;
+}
+
 .rq-book-author {
   font-size: 1.15rem;
   color: var(--rq-muted);

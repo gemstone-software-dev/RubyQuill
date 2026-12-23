@@ -10,6 +10,7 @@ import { CORE_FONTS } from "@/fonts/core";
 import { Button } from "@/components/ui/button";
 import { FontColorPicker } from "../FontColorPicker";
 import { normalizeFontColor } from "@/lib/fontColors";
+import { StylePreview } from "./StylePreview";
 
 type StyleKind = "paragraph" | "character";
 
@@ -155,13 +156,18 @@ export function StylesPanel({
   useEffect(() => {
     if (!active) return;
     setDraft(structuredClone(styles));
-    setSelected(
-      Object.keys(styles.paragraph)[0] ||
-        Object.keys(styles.character)[0] ||
-        "normal"
-    );
-    setKind("paragraph");
     setError(null);
+    setKind((prevKind) => {
+      const bucket =
+        prevKind === "character" ? styles.character : styles.paragraph;
+      setSelected((prevSelected) =>
+        prevSelected && bucket?.[prevSelected]
+          ? prevSelected
+          : Object.keys(bucket || {})[0] ||
+            (prevKind === "character" ? "emphasis" : "normal")
+      );
+      return prevKind;
+    });
   }, [active, styles]);
 
   const ids = useMemo(() => Object.keys(draft[kind] || {}), [draft, kind]);
@@ -229,6 +235,12 @@ export function StylesPanel({
   if (current) {
     editorBody = (
       <div className="space-y-3">
+        <StylePreview
+          styles={draft}
+          kind={kind}
+          styleId={selected}
+          style={current}
+        />
         <label className="block">
           <span className="text-xs text-ink-500">Name</span>
           <input

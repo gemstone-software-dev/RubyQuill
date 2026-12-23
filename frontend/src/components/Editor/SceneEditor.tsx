@@ -10,6 +10,7 @@ import {
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
+import { Code } from "@tiptap/extension-code";
 import Typography from "@tiptap/extension-typography";
 import Underline from "@tiptap/extension-underline";
 import TextAlign from "@tiptap/extension-text-align";
@@ -262,6 +263,22 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
       StarterKit.configure({
         document: false,
         heading: { levels: [1, 2, 3] },
+        code: false,
+      }),
+      Code.extend({
+        // Default Code excludes every mark, which stripped Code character style.
+        excludes: "code",
+        parseHTML() {
+          return [
+            {
+              tag: "code",
+              getAttrs: (element) =>
+                element.parentElement?.tagName.toLowerCase() === "pre"
+                  ? false
+                  : {},
+            },
+          ];
+        },
       }),
       ...footnoteExtensions(footnoteMarkerStyle),
       Typography.configure(typographyOptions),

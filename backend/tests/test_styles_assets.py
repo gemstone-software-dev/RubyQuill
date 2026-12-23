@@ -42,12 +42,25 @@ def test_new_project_has_builtin_styles(settings: Settings, monkeypatch) -> None
     assert "odt_style" not in styles["paragraph"]["normal"]["export"]
     assert "odt_style" not in styles["character"]["emphasis"]["export"]
     assert "emphasis" in styles["character"]
+    tw = styles["paragraph"]["typewriter"]
+    assert tw["builtin"] is True
+    assert tw.get("hidden") is not True
+    assert tw["attrs"]["font_family"] == "Courier Prime"
+    assert tw["export"]["html_tag"] == "pre"
+    assert tw["export"]["css_class"] == "rq-typewriter"
+    code = styles["character"]["code"]
+    assert code["attrs"]["font_family"] == "Courier Prime"
+    assert code["export"]["html_tag"] == "code"
+    assert code["export"]["css_class"] == "rq-char-code"
     for key, css in (
         ("section_title", "rq-section-title"),
         ("chapter_title", "rq-chapter-title"),
         ("chapter_subtitle", "rq-chapter-subtitle"),
         ("epigraph", "rq-chapter-epigraph"),
         ("epigraph_author", "rq-chapter-epigraph-author"),
+        ("book_title", "rq-book-title"),
+        ("book_subtitle", "rq-book-subtitle"),
+        ("book_author", "rq-book-author"),
     ):
         st = styles["paragraph"][key]
         assert st["builtin"] is True
@@ -103,8 +116,13 @@ def test_migrate_inserts_hidden_compile_styles() -> None:
         "chapter_subtitle",
         "epigraph",
         "epigraph_author",
+        "book_title",
+        "book_subtitle",
+        "book_author",
     ):
         assert migrated["paragraph"][key]["hidden"] is True
+    assert migrated["paragraph"]["typewriter"]["export"]["html_tag"] == "pre"
+    assert migrated["character"]["code"]["export"]["html_tag"] == "code"
     # Force hidden even if a partial entry drifted
     drifted = migrate_custom_styles(
         {
@@ -180,9 +198,37 @@ def test_core_fonts_endpoint(settings: Settings, monkeypatch) -> None:
     families = {f["family"] for f in res.json()["fonts"]}
     assert "Source Serif 4" in families
     assert "Literata" in families
+    assert "Courier Prime" in families
     assert "Noto Emoji" not in families
     emoji = client.get("/api/fonts/emoji")
     assert emoji.status_code == 200
     emoji_families = {f["family"] for f in emoji.json()["fonts"]}
     assert "Noto Emoji" in emoji_families
     assert "Noto Color Emoji" in emoji_families
+
+
+def test_css_export_title_and_mono_rules() -> None:
+    from app.compile.css_export import build_book_style_rules
+    from app.fs.fonts import manuscript_font_family_stack
+    from app.fs.styles import default_custom_styles
+
+    css = build_book_style_rules(default_custom_styles())
+    assert "h1.rq-book-title" in css
+    assert "white-space: pre-wrap" in css
+    assert "pre code { font: inherit; white-space: inherit; }" in css
+    stack = manuscript_font_family_stack("Courier Prime")
+    assert stack.endswith("monospace")
+    assert "Courier Prime" in stack
+
+
+def test_semantic_mono_rewrites_code_and_pre() -> None:
+    from app.compile.semantic_mono import ensure_semantic_mono_html
+
+    html = (
+        '<p>Use <span data-rq-char-style="code">WAIT</span>.</p>'
+        '<p data-rq-style="typewriter">HOLD</p>'
+    )
+    out = ensure_semantic_mono_html(html)
+    assert "<code" in out and "WAIT" in out
+    assert "<pre" in out and "HOLD" in out
+    assert 'data-rq-style="typewriter"' in out

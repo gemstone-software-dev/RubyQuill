@@ -179,6 +179,31 @@ def build_book_style_rules(
                     include_font_colors=include_font_colors,
                 )
             )
+        elif style_id == "typewriter":
+            rules.append(
+                _rule(
+                    "pre:not([data-rq-style])",
+                    style,
+                    emoji_color=emoji_color,
+                    emoji_mono=emoji_mono,
+                    include_font_colors=include_font_colors,
+                )
+            )
+            rules.append(
+                'pre, pre[data-rq-style="typewriter"], .rq-typewriter { white-space: pre-wrap; }'
+            )
+            rules.append("pre code { font: inherit; white-space: inherit; }")
+        elif style_id == "book_title":
+            # Beat Heading 1's h1:not([data-rq-style]) on the title page.
+            rules.append(
+                _rule(
+                    "h1.rq-book-title",
+                    style,
+                    emoji_color=emoji_color,
+                    emoji_mono=emoji_mono,
+                    include_font_colors=include_font_colors,
+                )
+            )
     char = custom_styles.get("character") or {}
     for style_id, style in char.items():
         if not isinstance(style, dict):
@@ -202,6 +227,16 @@ def build_book_style_rules(
                 include_font_colors=include_font_colors,
             )
         )
+        if style_id == "code":
+            rules.append(
+                _rule(
+                    "code",
+                    style,
+                    emoji_color=emoji_color,
+                    emoji_mono=emoji_mono,
+                    include_font_colors=include_font_colors,
+                )
+            )
 
     if include_font_colors:
         for name, hex_color in PRINT_NAMED_FONT_COLORS.items():

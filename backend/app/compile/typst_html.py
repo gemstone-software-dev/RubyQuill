@@ -26,6 +26,17 @@ def escape_typst(text: str) -> str:
     return _TYPST_ESCAPE_RE.sub(r"\\\1", text or "")
 
 
+def typst_string(text: str) -> str:
+    escaped = (
+        (text or "")
+        .replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\n", "\\n")
+        .replace("\t", "\\t")
+    )
+    return f'"{escaped}"'
+
+
 def typst_label(raw: str) -> str:
     cleaned = _LABEL_SAFE_RE.sub("-", (raw or "").strip()).strip("-")
     return cleaned or "rq-label"
@@ -190,7 +201,7 @@ def _style_width(style: str) -> str:
 
 
 def _is_print_block(node: HtmlNode) -> bool:
-    if node.tag in {"img", "hr", "figure"}:
+    if node.tag in {"img", "hr", "figure", "pre"}:
         return True
     return node.tag == "span" and "data-rq-figure" in node.attrs
 
@@ -335,6 +346,10 @@ class TypstHtmlConverter:
             return self._emit_footnote_ref(node)
         if tag in {"p", "h1", "h2", "h3"}:
             return self._emit_paragraph(node, in_note=in_note)
+        if tag == "pre":
+            return self._emit_pre(node)
+        if tag == "code":
+            return self._emit_code(node, in_note=in_note)
         if tag == "blockquote":
             inner = self._emit_children(node, in_note=in_note).strip()
             attrs = _style_attrs(
@@ -381,6 +396,49 @@ class TypstHtmlConverter:
             return self._emit_children(node, in_note=in_note)
         return self._emit_children(node, in_note=in_note)
 
+    def _emit_pre(self, node: HtmlNode) -> str:
+        style_id = node.attrs.get("data-rq-style") or "typewriter"
+        attrs = dict(_style_attrs(self.custom_styles, style_id))
+        family = attrs.get("font_family") or "Courier Prime"
+        size = attrs.get("font_size_pt")
+        raw = self._raw_text(node).replace("\r\n", "\n").replace("\r", "\n")
+        text_args = [f'font: "{str(family).strip()}"', "hyphenate: false"]
+        if isinstance(size, (int, float)):
+            text_args.append(f"size: {size}pt")
+        body = (
+            "#block(width: 100%)[\n"
+            f"#set text({', '.join(text_args)})\n"
+            f"#raw(block: true, {typst_string(raw)})\n"
+            "]"
+        )
+        before = attrs.get("space_before_em")
+        after = attrs.get("space_after_em")
+        chunks = ["\n"]
+        if isinstance(before, (int, float)) and before:
+            chunks.append(f"#v({before}em)\n")
+        chunks.append(body)
+        chunks.append("\n")
+        if isinstance(after, (int, float)) and after:
+            chunks.append(f"#v({after}em)\n")
+        return "".join(chunks)
+
+    def _emit_code(self, node: HtmlNode, *, in_note: bool = False) -> str:
+        char_id = node.attrs.get("data-rq-char-style") or "code"
+        raw = self._raw_text(node).replace("\r\n", "\n").replace("\r", "\n")
+        inner = f"#raw({typst_string(raw)})"
+        attrs = dict(_char_attrs(self.custom_styles, char_id))
+        if not attrs.get("font_family"):
+            attrs["font_family"] = "Courier Prime"
+        styled = apply_text_style(
+            inner,
+            attrs,
+            interior=self.interior,
+            smcp_families=self.smcp_families,
+            default_font_family=self.default_font_family,
+            plain=self._plain_link,
+        )
+        return f"#text(hyphenate: false)[{styled}]"
+
     def _emit_footnote_ref(self, node: HtmlNode) -> str:
         fn_id = node.attrs.get("data-rq-fn-ref") or ""
         visible = re.sub(r"<[^>]+>", "", self._raw_text(node)).strip()
@@ -414,6 +472,8 @@ class TypstHtmlConverter:
     def _paragraph_style_id(self, node: HtmlNode) -> str:
         if node.attrs.get("data-rq-style"):
             return node.attrs["data-rq-style"]
+        if node.tag == "pre":
+            return "typewriter"
         if node.tag == "h1":
             return "heading_1"
         if node.tag == "h2":

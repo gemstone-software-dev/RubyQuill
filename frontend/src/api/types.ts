@@ -150,6 +150,8 @@ export type ProjectConfig = {
   emoji_export?: "auto" | "color" | "mono";
   /** Export title; empty → project title at compile. */
   book_title?: string;
+  /** Optional title-page subtitle; empty omits the line. */
+  book_subtitle?: string;
   content_note?: string;
   /** Dedication text for EPUB front matter. */
   dedication?: string;

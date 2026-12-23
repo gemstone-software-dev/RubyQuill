@@ -424,3 +424,29 @@ def test_epub_copyright_furniture(cinder_crown_project, settings, monkeypatch):
     assert "ISBN 978-1-234-56789-0" in copyright_page
     assert "First edition" in copyright_page
     assert "Printed in the United States of America" in copyright_page
+
+
+def test_epub_title_page_subtitle(cinder_crown_project, settings, monkeypatch):
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    svc = ProjectService(settings)
+    root = Path(svc.get(slug)["path"])
+
+    job_empty = uuid7_str()
+    (root / "_exports" / job_empty).mkdir(parents=True, exist_ok=True)
+    empty_epub = render_epub(slug, job_id=job_empty, settings=settings)
+    with zipfile.ZipFile(empty_epub) as zf:
+        title = zf.read("EPUB/xhtml/title.xhtml").decode("utf-8")
+    assert "rq-book-title" in title
+    assert "rq-book-subtitle" not in title
+
+    svc.update(slug, {"book_subtitle": "A Tide of Ash"})
+    job_sub = uuid7_str()
+    (root / "_exports" / job_sub).mkdir(parents=True, exist_ok=True)
+    sub_epub = render_epub(slug, job_id=job_sub, settings=settings)
+    with zipfile.ZipFile(sub_epub) as zf:
+        title_sub = zf.read("EPUB/xhtml/title.xhtml").decode("utf-8")
+        css = zf.read("EPUB/css/book.css").decode("utf-8")
+    assert "A Tide of Ash" in title_sub
+    assert "rq-book-subtitle" in title_sub
+    assert "h1.rq-book-title" in css

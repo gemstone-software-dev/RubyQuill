@@ -54,6 +54,7 @@ const TABS: { id: CompileTab; label: string }[] = [
 
 type CompileOverrides = {
   book_title: string;
+  book_subtitle: string;
   content_note: string;
   dedication: string;
   copyright: string;
@@ -114,6 +115,7 @@ function overridesFromConfig(
 ): CompileOverrides {
   return {
     book_title: String(config?.book_title || ""),
+    book_subtitle: String(config?.book_subtitle || ""),
     content_note: String(config?.content_note || ""),
     dedication: String(config?.dedication || ""),
     copyright: String(config?.copyright || ""),
@@ -432,6 +434,7 @@ export function CompileDialog({
                   {(
                     [
                       ["book_title", "Book title"],
+                      ["book_subtitle", "Book subtitle"],
                       ["content_note", "Content note"],
                       ["dedication", "Dedication"],
                       ["copyright", "Copyright holder"],

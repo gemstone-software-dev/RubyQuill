@@ -10,6 +10,7 @@ export const CORE_FONTS = [
   { family: "Open Sans", role: "sans" },
   { family: "Source Code Pro", role: "mono" },
   { family: "IBM Plex Mono", role: "mono" },
+  { family: "Courier Prime", role: "mono" },
 ] as const;
 
 /** Emoji fallback fonts — not selectable as manuscript style faces. */
@@ -56,9 +57,16 @@ export function manuscriptFontFamilyStack(
     `"${emojiColor}"`,
     ...SYSTEM_COLOR_EMOJI_FALLBACKS.map((f) => `"${f}"`),
     `"${emojiMono}"`,
-    "serif",
+    isMonoFamily(primary) ? "monospace" : "serif",
   ];
   return parts.join(", ");
+}
+
+export function isMonoFamily(family: string): boolean {
+  const needle = family.trim().toLowerCase();
+  return CORE_FONTS.some(
+    (font) => font.role === "mono" && font.family.toLowerCase() === needle
+  );
 }
 
 export function projectFontFaceCss(

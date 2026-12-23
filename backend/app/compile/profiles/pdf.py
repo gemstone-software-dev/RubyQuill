@@ -21,6 +21,7 @@ from app.compile.ir import (
     build_compile_ir,
 )
 from app.compile.placeholders import expand_placeholders, normalize_var_spans_to_tokens
+from app.compile.semantic_mono import ensure_semantic_mono_html
 from app.compile.print_fonts import faces_with_smcp, prepare_print_fonts
 from app.compile.print_images import prepare_print_image, prepare_stock_ornament
 from app.compile.print_links import (
@@ -332,23 +333,76 @@ def _copyright_present(ir: CompileIR) -> bool:
 
 
 def _title_page(
-    ir: CompileIR, *, title_pt: float = 22.0, author_pt: float = 14.0
+    ir: CompileIR,
+    *,
+    custom_styles: dict[str, Any] | None = None,
+    interior: str = "mono",
+    smcp_families: set[str] | set[tuple[str, str]] | None = None,
+    default_font_family: str | None = None,
 ) -> str:
     title = _plain(ir.meta.title)
+    subtitle = (ir.meta.subtitle or "").strip()
     author = _plain(ir.meta.author)
-    return "\n".join(
-        [
-            '#rq-region.update("plain")',
-            "#rq-plain-page()",
-            "#align(center + horizon)[",
-            f"  #text(size: {format_pt(title_pt)}pt, weight: 600)[{title}]",
-            "  #v(1em)",
-            f"  #text(size: {format_pt(author_pt)}pt)[{author}]",
-            "]",
-            "#pagebreak()",
-            "",
-        ]
+    parts = [
+        '#rq-region.update("plain")',
+        "#rq-plain-page()",
+        "#align(center + horizon)[",
+        _styled_title_line(
+            title,
+            _style_attrs(custom_styles, "book_title"),
+            interior=interior,
+            smcp_families=smcp_families,
+            default_font_family=default_font_family,
+        ),
+    ]
+    if subtitle:
+        parts.append(
+            _styled_title_line(
+                _plain(subtitle),
+                _style_attrs(custom_styles, "book_subtitle"),
+                interior=interior,
+                smcp_families=smcp_families,
+                default_font_family=default_font_family,
+            )
+        )
+    parts.append(
+        _styled_title_line(
+            author,
+            _style_attrs(custom_styles, "book_author"),
+            interior=interior,
+            smcp_families=smcp_families,
+            default_font_family=default_font_family,
+        )
     )
+    parts.extend(["]", "#pagebreak()", ""])
+    return "\n".join(parts)
+
+
+def _styled_title_line(
+    text: str,
+    attrs: dict[str, Any],
+    *,
+    interior: str,
+    smcp_families: set[str] | set[tuple[str, str]] | None = None,
+    default_font_family: str | None = None,
+) -> str:
+    """Title-page line: style attrs without Typst heading semantics."""
+    body = apply_text_style(
+        text,
+        attrs,
+        interior=interior,
+        smcp_families=smcp_families,
+        default_font_family=default_font_family,
+    )
+    chunks: list[str] = []
+    before = attrs.get("space_before_em")
+    after = attrs.get("space_after_em")
+    if isinstance(before, (int, float)) and before:
+        chunks.append(f"#v({before}em)")
+    chunks.append(_align_wrap(body, attrs.get("align") or "center"))
+    if isinstance(after, (int, float)) and after:
+        chunks.append(f"#v({after}em)")
+    return "\n".join(chunks)
 
 
 def _copyright_page(ir: CompileIR, image_hrefs: dict[str, str]) -> str:
@@ -471,10 +525,19 @@ def _heading_fonts(custom_styles: dict[str, Any] | None) -> list[str]:
         "chapter_subtitle",
         "epigraph",
         "epigraph_author",
+        "book_title",
+        "book_subtitle",
+        "book_author",
+        "typewriter",
     ):
         family = _style_attrs(custom_styles, style_id).get("font_family")
         if isinstance(family, str) and family.strip() and family.strip() not in fonts:
             fonts.append(family.strip())
+    chars = (custom_styles or {}).get("character") or {}
+    code = chars.get("code") if isinstance(chars, dict) else None
+    code_family = (code.get("attrs") or {}).get("font_family") if isinstance(code, dict) else None
+    if isinstance(code_family, str) and code_family.strip() and code_family.strip() not in fonts:
+        fonts.append(code_family.strip())
     return fonts
 
 
@@ -827,7 +890,11 @@ def _build_typst_source(
             type_metrics=metrics,
         ),
         _title_page(
-            ir, title_pt=metrics["title_pt"], author_pt=metrics["author_pt"]
+            ir,
+            custom_styles=custom_styles,
+            interior=interior,
+            smcp_families=smcp_families,
+            default_font_family=body_font,
         ),
         _copyright_page(ir, image_hrefs),
         _centered_page(ir.meta.dedication),
@@ -941,8 +1008,12 @@ def _build_typst_source(
             )
         )
     if even_page_count:
+        # Capture the page number before any pad pagebreak. A pagebreak inside
+        # the same context as here().page() can converge on the wrong parity.
+        chunks.append('#let rq-end-page = state("rq-end-page", 0)')
+        chunks.append("#context { rq-end-page.update(here().page()) }")
         chunks.append("#context {")
-        chunks.append("  if calc.odd(here().page()) {")
+        chunks.append("  if calc.odd(rq-end-page.get()) {")
         chunks.append("    pagebreak()")
         chunks.append("    rq-blank-page()")
         chunks.append("  }")
@@ -1017,14 +1088,14 @@ def render_print_pdf(
         {**base, "front_matter": ""},
         unknown="keep",
     )
-    ir.front_matter_html = fm
+    ir.front_matter_html = ensure_semantic_mono_html(fm)
     for page in [*ir.front_pages, *ir.pages]:
         body, _ = expand_placeholders(
             normalize_var_spans_to_tokens(page.body_html),
             base,
             unknown="keep",
         )
-        page.body_html = body
+        page.body_html = ensure_semantic_mono_html(body)
 
     work = root / "_exports" / job_id / "print"
     if work.exists():

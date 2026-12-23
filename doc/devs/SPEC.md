@@ -164,7 +164,7 @@ Default (content = local):
    <!-- rq:scene id="0195f8a3-..." title="The Burnt Ledger" meta="0195f8a3-....json" -->
    ```
    Block elements (`<p>`, `<blockquote>`, `<hr>`, `<aside>`, footnotes `<div>`) **must** be serialized one per line on save so `git diff` operates cleanly at the paragraph level. Inside `<div data-rq-footnotes>`, each `<aside>` is one line.
-3. **Named styles in HTML:** `<p data-rq-style="normal">…</p>`, `<span data-rq-char-style="emphasis">…</span>`.
+3. **Named styles in HTML:** `<p data-rq-style="normal">…</p>`, `<span data-rq-char-style="emphasis">…</span>`. Code uses `<code data-rq-char-style="code">`; Typewriter uses `<pre data-rq-style="typewriter">`.
 4. **Ad-hoc font color:** color-only classes on spans — no inline `style`, no `data-rq-color`:
    - Named (theme-remapped in the editor): `<span class="theme_red">…</span>` (`red|green|blue|yellow|orange|purple|brown|grey`).
    - Custom hex: `<span class="custom_color_a1b2c3">…</span>` (six lowercase hex digits, no `#`).
@@ -316,6 +316,7 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 |-------|--------|
 | `html_profile` | `"book"` (default). Reserved: `"blog"`. |
 | `book_title` | Export title; empty → project `title`. |
+| `book_subtitle` | Optional title-page subtitle (`<$subtitle>`). Empty omits the line on HTML, EPUB, and print title pages. Running headers, document `<title>`, and the PDF filename stay on the main title. |
 | `content_note` | Plain text (HTML index + EPUB centered page). |
 | `dedication` | Plain text for EPUB dedication page (HTML ignores). |
 | `copyright` | Copyright **holder** only; template adds `©` and year. |
@@ -386,9 +387,11 @@ Print / export palette for named tokens (light paper; same as editor light theme
 
 Word-like paragraph and character styles. Built-ins are editable but not deletable.
 
-**Built-in paragraph (toolbar):** `Normal`, `Heading 1`, `Heading 2`, `Heading 3`, `Block Quote`.  
-**Built-in paragraph (hidden / compile chrome):** `Section Title`, `Chapter Title`, `Subtitle`, `Epigraph`, `Epigraph Author` — `hidden: true`; appear in the Style editor only; `export.css_class` matches compile header classes (`rq-section-title`, `rq-chapter-title`, `rq-chapter-subtitle`, `rq-chapter-epigraph`, `rq-chapter-epigraph-author`).  
-**Built-in character:** `Emphasis`, `Strong Emphasis`.
+**Built-in paragraph (toolbar):** `Normal`, `Heading 1`, `Heading 2`, `Heading 3`, `Block Quote`, `Typewriter`.  
+**Built-in paragraph (hidden / compile chrome):** `Section Title`, `Chapter Title`, `Subtitle`, `Epigraph`, `Epigraph Author`, `Book Title`, `Book Subtitle`, `Book Author` — `hidden: true`; appear in the Style editor only; `export.css_class` matches compile header classes (`rq-section-title`, `rq-chapter-title`, `rq-chapter-subtitle`, `rq-chapter-epigraph`, `rq-chapter-epigraph-author`, `rq-book-title`, `rq-book-subtitle`, `rq-book-author`). Title-page type on HTML, EPUB, and print reads Book Title / Book Subtitle / Book Author.  
+**Built-in character:** `Emphasis`, `Strong Emphasis`, `Code`.
+
+`Typewriter` defaults to Courier Prime, no first-line indent, and `export.html_tag` `pre` (`rq-typewriter`). `Code` defaults to Courier Prime and `export.html_tag` `code` (`rq-char-code`). HTML and EPUB compile keep or rewrite those styles to `<pre>` and `<code>` so Kindle still sees monospace when publisher fonts are off. CSS stacks for those faces end in `monospace`. Scene pretty-print preserves whitespace inside `<pre>`.
 
 `attrs` is a sparse patch — only explicitly set keys are applied; omitted keys inherit. Do **not** store `font_weight: 400` or `italic: false` unless forcing those values. Optional boolean attrs: `italic`, `underline`, `small_caps` (store only when `true`).
 
@@ -440,7 +443,7 @@ New character styles default `export.html_tag` to `span`; paragraph styles defau
 
 WOFF2 files live under `assets/fonts/<family>/`. New downloads store full masters (`roman.woff2` / `italic.woff2` for variable families). Older projects may still list discrete `{weight}.woff2` files.
 
-Bundled core families live under the app’s `fonts/core/` tree as the same kind of masters: one roman and one italic WOFF2 for each variable family, and static 400/500 roman and italic files for IBM Plex Mono. HTML and EPUB copy those masters. Print compile instances them to TTF for the weights and styles the manuscript uses. Small-caps layout is detected per face (`smcp`); faces without that feature synthesize small caps.
+Bundled core families live under the app’s `fonts/core/` tree as the same kind of masters: one roman and one italic WOFF2 for each variable family, and static roman and italic files for IBM Plex Mono (400/500) and Courier Prime (400/700). HTML and EPUB copy those masters. Print compile instances them to TTF for the weights and styles the manuscript uses. Small-caps layout is detected per face (`smcp`); faces without that feature synthesize small caps. Courier Prime is not treated as a native small-caps face.
 
 ---
 

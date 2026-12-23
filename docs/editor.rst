@@ -29,7 +29,9 @@ The fixed toolbar uses tabs:
 **Home**
   Paragraph and character style pickers, paintbrush (opens Styles in project
   settings), inline marks (bold, italic, underline, and related), alignment,
-  indent, and blockquote.
+  indent, and blockquote. **Typewriter** is a paragraph style for
+  monospaced blocks; **Code** is a character style. Smart quotes and
+  substitutions stay off inside those styles.
 
 **Lists**
   Unordered and ordered list galleries, nest/unnest, restart or continue

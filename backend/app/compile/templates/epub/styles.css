@@ -45,6 +45,14 @@ body.rq-epub-centered {
   text-align: center;
 }
 
+.rq-book-subtitle {
+  font-size: 1.15rem;
+  font-style: italic;
+  line-height: 1.4;
+  margin: 0 0 0.75rem;
+  text-align: center;
+}
+
 .rq-book-author {
   font-size: 1.1rem;
   color: var(--rq-muted);

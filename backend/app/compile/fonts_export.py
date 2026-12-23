@@ -35,6 +35,7 @@ _CORE_DIR_BY_FAMILY: dict[str, str] = {
     "Open Sans": "OpenSans",
     "Source Code Pro": "SourceCodePro",
     "IBM Plex Mono": "IBMPlexMono",
+    "Courier Prime": "CourierPrime",
     "Noto Emoji": "NotoEmoji",
     "Noto Color Emoji": "NotoColorEmoji",
 }

@@ -32,6 +32,7 @@ from app.compile.ir import (
     build_compile_ir,
 )
 from app.compile.placeholders import expand_placeholders, normalize_var_spans_to_tokens
+from app.compile.semantic_mono import ensure_semantic_mono_html
 from app.compile.xrefs import rewrite_xrefs
 from app.compile.seed import ensure_export_layout, project_epub_templates_dir
 from app.config import Settings, get_settings
@@ -148,8 +149,8 @@ def _expand_ir_bodies(ir: CompileIR) -> dict[str, str]:
         {**base, "front_matter": ""},
         unknown="keep",
     )
-    ir.front_matter_html = fm
-    base["front_matter"] = fm
+    ir.front_matter_html = ensure_semantic_mono_html(fm)
+    base["front_matter"] = ir.front_matter_html
 
     for page in ir.front_pages:
         body, _ = expand_placeholders(
@@ -157,7 +158,7 @@ def _expand_ir_bodies(ir: CompileIR) -> dict[str, str]:
             base,
             unknown="keep",
         )
-        page.body_html = body
+        page.body_html = ensure_semantic_mono_html(body)
 
     for page in ir.pages:
         body, _ = expand_placeholders(
@@ -165,7 +166,7 @@ def _expand_ir_bodies(ir: CompileIR) -> dict[str, str]:
             base,
             unknown="keep",
         )
-        page.body_html = body
+        page.body_html = ensure_semantic_mono_html(body)
 
     return base_placeholder_values(ir)
 
@@ -258,6 +259,7 @@ def _epub_base_values(ir: CompileIR, base: dict[str, str]) -> dict[str, str]:
 _EMPTY_COPYRIGHT_LINE_RE = re.compile(
     r'\s*<p class="rq-(?:isbn|edition|printer-line)">\s*</p>'
 )
+_EMPTY_SUBTITLE_RE = re.compile(r'\s*<p class="rq-book-subtitle">\s*</p>')
 
 # role → (doc title label, epub:type, filename, manifest id)
 _EPUB_ROLE_PAGE: dict[str, tuple[str, str, str, str]] = {
@@ -314,6 +316,9 @@ def _render_role_front_page(
     expanded = _rewrite_images_for_xhtml(expanded)
     if role == "copyright":
         expanded = _EMPTY_COPYRIGHT_LINE_RE.sub("", expanded)
+    if role == "title":
+        expanded = _EMPTY_SUBTITLE_RE.sub("", expanded)
+    expanded = ensure_semantic_mono_html(expanded)
     return _wrap_epub_role_xhtml(
         page_label=page_label,
         epub_type=epub_type,

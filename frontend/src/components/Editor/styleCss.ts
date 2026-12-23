@@ -165,6 +165,28 @@ export function buildStylesheet(
         style,
         emoji
       );
+    if (id === "typewriter") {
+      pushStyleRules(
+        rules,
+        ".prose-editor pre:not([data-rq-style]), .prose-editor pre[data-rq-style=\"typewriter\"]",
+        style,
+        emoji
+      );
+      rules.push(
+        '.prose-editor pre, .prose-editor pre[data-rq-style="typewriter"], .prose-editor .rq-typewriter { white-space: pre-wrap; }'
+      );
+      rules.push(
+        ".prose-editor pre code { font: inherit; white-space: inherit; }"
+      );
+    }
+    if (id === "book_title") {
+      pushStyleRules(rules, ".prose-editor .rq-book-title", style, emoji);
+      pushStyleRules(rules, ".prose-editor h1.rq-book-title", style, emoji);
+    }
+    if (id === "book_subtitle")
+      pushStyleRules(rules, ".prose-editor .rq-book-subtitle", style, emoji);
+    if (id === "book_author")
+      pushStyleRules(rules, ".prose-editor .rq-book-author", style, emoji);
   }
   for (const [id, style] of Object.entries(styles.character || {})) {
     pushStyleRules(
@@ -173,6 +195,9 @@ export function buildStylesheet(
       style,
       emoji
     );
+    if (id === "code") {
+      pushStyleRules(rules, ".prose-editor code", style, emoji);
+    }
   }
   // List-item paragraphs inherit Normal first-line indent unless overridden
   // with equal-or-higher specificity than the generated style selectors.

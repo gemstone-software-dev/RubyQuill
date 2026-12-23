@@ -8,6 +8,7 @@ export type TemplateVarDef = {
 
 export const TEMPLATE_VARS: TemplateVarDef[] = [
   { name: "title", label: "Title", group: "project" },
+  { name: "subtitle", label: "Subtitle", group: "project" },
   { name: "author", label: "Author", group: "project" },
   { name: "content_note", label: "Content note", group: "project" },
   { name: "copyright", label: "Copyright", group: "project" },

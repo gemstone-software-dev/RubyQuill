@@ -37,6 +37,8 @@ Export
 Configure book export metadata used by HTML and EPUB compile:
 
 * **Book title** — export title; leave blank to use the project title
+* **Book subtitle** — optional title-page line; leave blank to omit it.
+  Running headers and the PDF filename still use the main title
 * **Cover image** — optional project image used as the EPUB cover
 * **Default chapter header image** — used at compile when a chapter has no
   header image of its own
@@ -93,8 +95,10 @@ Chapter Template
 * **Chapter heading** — **Bare number** (``1``), **Chapter and number**
   (``Chapter 1``), **Chapter title**, or **Chapter number and title**
   (``Chapter 1: title``, the default). Every chapter uses this format.
-* **Chapter opener styles** — Chapter Title, Subtitle, Epigraph, and
-  Epigraph Author. The same styles remain available under Styles.
+* **Title page and chapter opener styles** — Book Title, Book Subtitle,
+  Book Author, Chapter Title, Subtitle, Epigraph, and Epigraph Author.
+  The same styles remain available under Styles. A live preview sits
+  above the selected style. Save keeps that selection.
 
 .. _help_settings_styles:
 
@@ -106,6 +110,13 @@ project fonts), size, spacing, first-line indent, and color tokens. Styles
 map to export CSS; keep a small, consistent set rather than one-off
 formatting in every scene.
 
+Built-in paragraph styles include **Typewriter** (monospace blocks).
+Built-in character styles include **Code**. Both default to Courier Prime.
+HTML and EPUB export those styles as ``<pre>`` and ``<code>``.
+
+A live preview of the selected style sits at the top of the editor.
+**Save** keeps the current paragraph or character selection.
+
 The editor Home tab picks from this library.
 
 .. _help_settings_fonts:
@@ -116,7 +127,8 @@ Fonts
 * Review bundled **core** faces available to every project. Each
   manuscript family includes roman and italic masters so style **Italic**
   and italic marks print with a real italic face. Variable families
-  cover the family's weight axis.
+  cover the family's weight axis. Courier Prime is the bundled
+  typewriter face (regular and bold).
 * Add **project fonts** from Google Fonts (stored as full WOFF2 masters
   under the project, including italic when the family has it). New faces
   appear in the style picker alongside core fonts. RubyQuill records whether

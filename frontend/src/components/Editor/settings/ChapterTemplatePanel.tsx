@@ -11,6 +11,7 @@ import { CORE_FONTS } from "@/fonts/core";
 import { Button } from "@/components/ui/button";
 import { FontColorPicker } from "../FontColorPicker";
 import { normalizeFontColor } from "@/lib/fontColors";
+import { StylePreview } from "./StylePreview";
 import {
   CHAPTER_HEADING_OPTIONS,
   chapterHeadingFromConfig,
@@ -18,6 +19,9 @@ import {
 } from "@/lib/chapterHeading";
 
 const CHROME_STYLE_IDS = [
+  { id: "book_title", label: "Book Title" },
+  { id: "book_subtitle", label: "Book Subtitle" },
+  { id: "book_author", label: "Book Author" },
   { id: "chapter_title", label: "Chapter Title" },
   { id: "chapter_subtitle", label: "Subtitle" },
   { id: "epigraph", label: "Epigraph" },
@@ -51,7 +55,7 @@ export function ChapterTemplatePanel({
   const [draft, setDraft] = useState<CustomStyles | null>(
     styles ? structuredClone(styles) : null
   );
-  const [selected, setSelected] = useState<ChromeStyleId>("chapter_title");
+  const [selected, setSelected] = useState<ChromeStyleId>("book_title");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,7 +63,9 @@ export function ChapterTemplatePanel({
     if (!active) return;
     setFormat(chapterHeadingFromConfig(config.chapter_heading_format));
     setDraft(styles ? structuredClone(styles) : null);
-    setSelected("chapter_title");
+    setSelected((prev) =>
+      CHROME_STYLE_IDS.some((item) => item.id === prev) ? prev : "book_title"
+    );
     setError(null);
   }, [active, config.chapter_heading_format, styles]);
 
@@ -151,7 +157,7 @@ export function ChapterTemplatePanel({
           </label>
 
           <div>
-            <p className="mb-2 text-ink-700">Chapter opener styles</p>
+            <p className="mb-2 text-ink-700">Title page and chapter opener styles</p>
             <div className="mb-3 flex flex-wrap gap-1">
               {CHROME_STYLE_IDS.map((item) => (
                 <Button
@@ -173,8 +179,14 @@ export function ChapterTemplatePanel({
                 This compile style is missing from the project.
               </p>
             )}
-            {current && (
+            {current && draft && (
               <div className="space-y-3">
+                <StylePreview
+                  styles={draft}
+                  kind="paragraph"
+                  styleId={selected}
+                  style={current}
+                />
                 <label className="block">
                   <span className="text-xs text-ink-500">Font family</span>
                   <select

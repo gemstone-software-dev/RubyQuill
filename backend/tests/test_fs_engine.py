@@ -388,6 +388,23 @@ def test_pretty_print_scene_html():
     assert out.count("\n") >= 4
 
 
+def test_pretty_print_preserves_pre_whitespace():
+    body = (
+        "<p>Lead</p>"
+        '<pre data-rq-style="typewriter"><code>WAIT\n  AT THE GATE</code></pre>'
+        "<p>Tail</p>"
+    )
+    out = pretty_print_scene_html(
+        "0195f8a3-0000-7000-8000-000000000099",
+        "Gate",
+        "0195f8a3-0000-7000-8000-000000000099.json",
+        body,
+    )
+    assert "WAIT\n  AT THE GATE" in out
+    assert "<p>Lead</p>" in out
+    assert "<p>Tail</p>" in out
+
+
 def test_git_auto_commit_noop_when_clean(project: dict, user_id: str):
     result = auto_commit(user_id, project["slug"], summary="noop")
     assert result.committed is False

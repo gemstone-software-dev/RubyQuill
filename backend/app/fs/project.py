@@ -58,6 +58,7 @@ DEFAULT_PROJECT = {
     "emoji_font_color": DEFAULT_EMOJI_FONT_COLOR,
     "emoji_export": DEFAULT_EMOJI_EXPORT,
     "book_title": "",
+    "book_subtitle": "",
     "content_note": "",
     "dedication": "",
     "copyright": "",
@@ -468,6 +469,7 @@ class ProjectService:
             dirty = True
         for key, default in (
             ("book_title", ""),
+            ("book_subtitle", ""),
             ("content_note", ""),
             ("dedication", ""),
             ("copyright", ""),
@@ -579,6 +581,7 @@ class ProjectService:
             "emoji_font_color",
             "emoji_export",
             "book_title",
+            "book_subtitle",
             "content_note",
             "dedication",
             "copyright",

@@ -372,7 +372,8 @@ def test_print_layout_default_source_and_even_pages(
     assert "#rq-open-recto()" in source
     assert "counter(page).at" in source
     assert "first-line-indent: 0em" in source
-    assert "calc.odd(here().page())" in source
+    assert "rq-end-page" in source
+    assert "calc.odd(rq-end-page.get())" in source
     assert pdf_page_count(pdf_path) % 2 == 0
     assert 'numbering: "1"' not in source.split("#set page(", 1)[-1][:400]
 
@@ -424,7 +425,7 @@ def test_print_layout_headers_recto_and_even_pad_can_disable(
     assert "#let rq-running-headers = false" in source
     assert "#rq-open-recto()" not in source.split("#rq-region.update(\"front\")", 1)[-1]
     assert "#rq-open-page()" in source
-    assert "if calc.odd(here().page())" not in source
+    assert "rq-end-page" not in source
 
 
 def test_print_copyright_furniture(
@@ -538,3 +539,46 @@ def test_compile_pdf_keeps_print_workdir_when_configured(
     work = resolve_project(slug, settings) / "_exports" / "pdf-keep-print" / "print"
     assert (work / "book.typ").is_file()
     assert (work / "book.pdf").is_file()
+
+
+def test_print_title_page_styles_and_mono(project, settings, monkeypatch) -> None:
+    from app.compile.typst_html import html_to_typst
+    from app.fs.styles import default_custom_styles
+
+    _patch_settings(settings, monkeypatch)
+    settings.keep_print_workdir = True
+    slug = project["slug"]
+    tree = load_manuscript_tree(slug)
+    section = tree.root.children[0]
+    chapter = section.children[0]  # type: ignore[union-attr]
+    scene = chapter.children[0]  # type: ignore[union-attr]
+    SceneService(settings).checkpoint(
+        "local_admin",
+        slug,
+        scene.id,  # type: ignore[union-attr]
+        body_html=(
+            '<p>Say <code data-rq-char-style="code">WAIT</code>.</p>'
+            '<pre data-rq-style="typewriter"><code>AT THE GATE\n  NOW</code></pre>'
+        ),
+        title=scene.title,  # type: ignore[union-attr]
+    )
+    svc = ProjectService(settings)
+    svc.update(slug, {"book_subtitle": "A Tide of Ash"})
+    result = compile_pdf(slug, "pdf-title-mono", settings=settings)
+    work = resolve_project(slug, settings) / "_exports" / "pdf-title-mono" / "print"
+    source = (work / "book.typ").read_text(encoding="utf-8")
+    assert "A Tide of Ash" in source
+    assert 'font: "Courier Prime"' in source
+    assert "#raw(block: true," in source
+    assert "AT THE GATE" in source
+    assert "hyphenate: false" in source
+    assert Path(result["artifact_path"]).is_file()
+
+    typ = html_to_typst(
+        '<pre data-rq-style="typewriter"><code>A  B\n  C</code></pre>',
+        custom_styles=default_custom_styles(),
+    )
+    assert '#raw(block: true, "A  B\\n  C")' in typ
+    assert "hyphenate: false" in typ
+    assert "#set text(" in typ
+    assert "#raw(block: true," in typ.split("#set text(", 1)[-1]

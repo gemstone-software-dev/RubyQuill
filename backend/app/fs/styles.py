@@ -13,6 +13,9 @@ HIDDEN_PARA_STYLE_IDS: frozenset[str] = frozenset(
         "chapter_subtitle",
         "epigraph",
         "epigraph_author",
+        "book_title",
+        "book_subtitle",
+        "book_author",
     }
 )
 
@@ -93,6 +96,9 @@ def _char(
     underline: bool | None = None,
     small_caps: bool | None = None,
     font_family: str | None = None,
+    html_tag: str = "span",
+    css_class: str | None = None,
+    docx_style: str | None = None,
 ) -> dict[str, Any]:
     """Character style with sparse attrs (only explicit overrides)."""
     attrs: dict[str, Any] = {}
@@ -113,9 +119,9 @@ def _char(
         "next_style": None,
         "attrs": attrs,
         "export": {
-            "docx_style": name,
-            "css_class": f"rq-char-{key}",
-            "html_tag": "span",
+            "docx_style": docx_style or name,
+            "css_class": css_class or f"rq-char-{key}",
+            "html_tag": html_tag,
         },
     }
 
@@ -181,6 +187,20 @@ def default_custom_styles() -> dict[str, Any]:
                 next_style="normal",
                 html_tag="blockquote",
                 docx_style="Quote",
+            ),
+            "typewriter": _para(
+                "Typewriter",
+                key="typewriter",
+                font_family="Courier Prime",
+                font_size_pt=11,
+                line_height=1.35,
+                space_before_em=0.75,
+                space_after_em=0.75,
+                first_line_indent_em=0,
+                next_style="normal",
+                html_tag="pre",
+                css_class="rq-typewriter",
+                docx_style="Typewriter",
             ),
             # Compile chrome — Style editor only (hidden from toolbar).
             "section_title": _para(
@@ -268,11 +288,69 @@ def default_custom_styles() -> dict[str, Any]:
                 css_class="rq-chapter-epigraph-author",
                 docx_style="Epigraph Author",
             ),
+            "book_title": _para(
+                "Book Title",
+                key="book_title",
+                hidden=True,
+                based_on="normal",
+                next_style=None,
+                font_size_pt=22,
+                font_weight=600,
+                line_height=1.25,
+                space_before_em=0,
+                space_after_em=0,
+                align="center",
+                first_line_indent_em=0,
+                html_tag="h1",
+                css_class="rq-book-title",
+                docx_style="Book Title",
+            ),
+            "book_subtitle": _para(
+                "Book Subtitle",
+                key="book_subtitle",
+                hidden=True,
+                based_on="normal",
+                next_style=None,
+                font_size_pt=14,
+                italic=True,
+                line_height=1.4,
+                space_before_em=0.5,
+                space_after_em=0,
+                align="center",
+                first_line_indent_em=0,
+                html_tag="p",
+                css_class="rq-book-subtitle",
+                docx_style="Book Subtitle",
+            ),
+            "book_author": _para(
+                "Book Author",
+                key="book_author",
+                hidden=True,
+                based_on="normal",
+                next_style=None,
+                font_size_pt=14,
+                line_height=1.4,
+                space_before_em=0.75,
+                space_after_em=0,
+                align="center",
+                first_line_indent_em=0,
+                html_tag="p",
+                css_class="rq-book-author",
+                docx_style="Book Author",
+            ),
         },
         "character": {
             "emphasis": _char("Emphasis", key="emphasis", italic=True),
             "strong_emphasis": _char(
                 "Strong Emphasis", key="strong_emphasis", font_weight=700
+            ),
+            "code": _char(
+                "Code",
+                key="code",
+                font_family="Courier Prime",
+                html_tag="code",
+                css_class="rq-char-code",
+                docx_style="Code",
             ),
         },
     }

@@ -20,6 +20,7 @@ from app.compile.fonts_export import copy_fonts_for_export
 from app.compile.ir import CompileIR, CompilePage, base_placeholder_values, build_compile_ir
 from app.compile.xrefs import rewrite_xrefs
 from app.compile.placeholders import expand_placeholders, normalize_var_spans_to_tokens
+from app.compile.semantic_mono import ensure_semantic_mono_html
 from app.compile.seed import ensure_export_layout, project_book_templates_dir
 from app.config import Settings, get_settings
 from app.fs.fonts import ensure_project_font_licenses, manuscript_font_family_stack
@@ -87,6 +88,7 @@ def _apply(template: str, values: dict[str, str]) -> str:
 _EMPTY_COPYRIGHT_LINE_RE = re.compile(
     r'\s*<p class="rq-(?:isbn|edition|printer-line)">\s*</p>'
 )
+_EMPTY_SUBTITLE_RE = re.compile(r'\s*<p class="rq-book-subtitle">\s*</p>')
 
 
 def _hide_empty_sections(html_text: str) -> str:
@@ -96,6 +98,7 @@ def _hide_empty_sections(html_text: str) -> str:
         '<section class="rq-content-note" data-rq-if="content_note">\n      <p></p>\n    </section>',
         "",
     )
+    text = _EMPTY_SUBTITLE_RE.sub("", text)
     return _EMPTY_COPYRIGHT_LINE_RE.sub("", text)
 
 
@@ -143,8 +146,8 @@ def render_html_book_zip(
         {**base, "front_matter": ""},
         unknown="keep",
     )
-    ir.front_matter_html = fm
-    base["front_matter"] = fm
+    ir.front_matter_html = ensure_semantic_mono_html(fm)
+    base["front_matter"] = ir.front_matter_html
 
     for page in ir.pages:
         body, _ = expand_placeholders(
@@ -152,7 +155,7 @@ def render_html_book_zip(
             base,
             unknown="keep",
         )
-        page.body_html = body
+        page.body_html = ensure_semantic_mono_html(body)
 
     # Refresh TOC/front in base after expansions
     base = base_placeholder_values(ir)

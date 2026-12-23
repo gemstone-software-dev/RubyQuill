@@ -35,11 +35,19 @@ _OLD_COPYRIGHT_STOCK = (
     "</div>"
 )
 
+_OLD_TITLE_STOCK = (
+    '<div class="rq-title-block" data-rq-epub-role="title">\n'
+    '  <h1 class="rq-book-title"><$title></h1>\n'
+    '  <p class="rq-book-author"><$author></p>\n'
+    "</div>"
+)
+
 # TipTap-friendly bodies with <$placeholders> (Export fields inject at compile).
 EPUB_FRONT_ROLE_BODIES: dict[str, str] = {
     "title": (
         '<div class="rq-title-block" data-rq-epub-role="title">\n'
         '  <h1 class="rq-book-title"><$title></h1>\n'
+        '  <p class="rq-book-subtitle"><$subtitle></p>\n'
         '  <p class="rq-book-author"><$author></p>\n'
         "</div>\n"
     ),
@@ -127,18 +135,24 @@ def ensure_epub_front_matter(
         role = sm.get("epub_role")
         if isinstance(role, str) and role in EPUB_ROLE_KEYS:
             role_to_id[role] = sid
-            if role == "copyright":
+            if role in {"copyright", "title"}:
                 html_path = folder / f"{sid}.html"
                 if html_path.is_file():
                     raw = html_path.read_text(encoding="utf-8")
                     from app.compile.placeholders import strip_scene_header
 
                     body = strip_scene_header(raw).strip()
-                    if body == _OLD_COPYRIGHT_STOCK:
-                        title = str(sm.get("title") or "Copyright")
+                    old_stock = (
+                        _OLD_COPYRIGHT_STOCK if role == "copyright" else _OLD_TITLE_STOCK
+                    )
+                    if body == old_stock:
+                        title = str(
+                            sm.get("title")
+                            or ("Copyright" if role == "copyright" else "Title")
+                        )
                         atomic_write_text(
                             html_path,
-                            scene_header(sid, title) + stock_body_for_role("copyright"),
+                            scene_header(sid, title) + stock_body_for_role(role),
                         )
                         changed = True
 

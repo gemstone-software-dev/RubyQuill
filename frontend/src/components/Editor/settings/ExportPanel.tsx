@@ -30,6 +30,9 @@ export function ExportPanel({
   onSaved,
 }: Props) {
   const [bookTitle, setBookTitle] = useState(String(config.book_title || ""));
+  const [bookSubtitle, setBookSubtitle] = useState(
+    String(config.book_subtitle || "")
+  );
   const [contentNote, setContentNote] = useState(
     String(config.content_note || "")
   );
@@ -83,6 +86,7 @@ export function ExportPanel({
   useEffect(() => {
     if (!active) return;
     setBookTitle(String(config.book_title || ""));
+    setBookSubtitle(String(config.book_subtitle || ""));
     setContentNote(String(config.content_note || ""));
     setDedication(String(config.dedication || ""));
     setCopyright(String(config.copyright || ""));
@@ -125,6 +129,7 @@ export function ExportPanel({
     try {
       const res = await api.patchProjectConfig(projectSlug, {
         book_title: bookTitle,
+        book_subtitle: bookSubtitle,
         content_note: contentNote,
         dedication,
         copyright,
@@ -396,6 +401,17 @@ export function ExportPanel({
               />
               <span className="text-xs text-ink-500">
                 Leave blank to use the project title ({config.title}).
+              </span>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">Book subtitle</span>
+              <input
+                className="rounded border border-ink-200 bg-paper px-2 py-1.5"
+                value={bookSubtitle}
+                onChange={(e) => setBookSubtitle(e.target.value)}
+              />
+              <span className="text-xs text-ink-500">
+                Optional title-page line. Leave blank to omit it.
               </span>
             </label>
             <AssetPickField

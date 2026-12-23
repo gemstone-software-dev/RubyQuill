@@ -102,6 +102,7 @@ function currentParaStyle(editor: Editor): string {
     editor.getAttributes("paragraph").rqStyle ||
     editor.getAttributes("heading").rqStyle ||
     editor.getAttributes("blockquote").rqStyle ||
+    editor.getAttributes("codeBlock").rqStyle ||
     (editor.isActive("heading", { level: 1 })
       ? "heading_1"
       : editor.isActive("heading", { level: 2 })
@@ -110,7 +111,9 @@ function currentParaStyle(editor: Editor): string {
           ? "heading_3"
           : editor.isActive("blockquote")
             ? "block_quote"
-            : "normal")
+            : editor.isActive("codeBlock")
+              ? "typewriter"
+              : "normal")
   );
 }
 

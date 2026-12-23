@@ -24,9 +24,9 @@ From the Project ribbon, choose **Compile**.
   selected; uncheck items to omit them from this run.
 * Each tab prefills from project settings. Edits apply to **this compile
   only** and are not written back unless you save them in Project
-  settings. Overrides cover export metadata, print trim/bleed/interior
-  and layout, footnote placement and markers, emoji fonts and export,
-  and chapter heading format. On **Export**, choose cover, imprint logo,
+  settings. Overrides cover export metadata (including book subtitle),
+  print trim/bleed/interior and layout, footnote placement and markers,
+  emoji fonts and export, and chapter heading format. On **Export**, choose cover, imprint logo,
   default chapter header, and major-break ornament from the project
   image library, the same **Choose…** controls as Project settings. On
   **Emoji**, pick color and mono fonts from the bundled and project
@@ -44,8 +44,8 @@ ones.
 What the HTML zip contains
 --------------------------
 
-* A generated ``index.html`` (title, author, content note, front matter,
-  table of contents, copyright/imprint)
+* A generated ``index.html`` (title, optional subtitle, author, content
+  note, front matter, table of contents, copyright/imprint)
 * One HTML file per chapter (scenes concatenated; scene titles omitted by
   default; minor breaks between scenes; binder major breaks use the Export
   ornament, default triple-quill ~20px; in-scene page breaks force a new
@@ -65,7 +65,8 @@ page. Typical spine (empty pages are omitted):
 * Cover (from the project **cover image**, when set)
 * Title, copyright, dedication, and content-note pages from the binder
   **Front Matter → EPUB** role scenes (Export fields fill ``<$…>``
-  placeholders; empty dedication/content note omit those pages)
+  placeholders; empty subtitle, dedication, and content note omit those
+  lines or pages)
 * Freeform binder front-matter scenes under Front Matter (one document each;
   HTML compile uses these too, and ignores the EPUB folder)
 * Table of contents (``nav.xhtml``)

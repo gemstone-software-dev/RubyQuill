@@ -32,6 +32,7 @@ CORE_FONTS: list[dict[str, str]] = [
     {"family": "Open Sans", "role": "sans"},
     {"family": "Source Code Pro", "role": "mono"},
     {"family": "IBM Plex Mono", "role": "mono"},
+    {"family": "Courier Prime", "role": "mono"},
 ]
 
 EMOJI_FONTS: list[dict[str, str]] = [
@@ -72,9 +73,18 @@ def manuscript_font_family_stack(
         f'"{emoji_color}"',
         *[f'"{name}"' for name in SYSTEM_COLOR_EMOJI_FALLBACKS],
         f'"{emoji_mono}"',
-        "serif",
+        "monospace" if is_mono_family(primary) else "serif",
     ]
     return ", ".join(parts)
+
+
+def is_mono_family(family: str) -> bool:
+    needle = (family or "").strip().lower()
+    return any(
+        str(item.get("family") or "").strip().lower() == needle
+        and item.get("role") == "mono"
+        for item in CORE_FONTS
+    )
 
 
 def _family_dirname(family: str) -> str:

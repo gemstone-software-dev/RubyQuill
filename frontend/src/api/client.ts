@@ -808,6 +808,7 @@ export const api = {
       emoji_font_color?: string;
       emoji_export?: "auto" | "color" | "mono";
       book_title?: string;
+      book_subtitle?: string;
       content_note?: string;
       dedication?: string;
       copyright?: string;
@@ -865,6 +866,7 @@ export const api = {
       include_ids?: string[];
       overrides?: {
         book_title?: string;
+        book_subtitle?: string;
         content_note?: string;
         dedication?: string;
         copyright?: string;
