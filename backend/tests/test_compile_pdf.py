@@ -530,6 +530,7 @@ def test_print_type_scale_can_disable_and_custom_width(
     assert "size: 18pt" in large
     assert "leading: 0.25em" in large
     assert "size: 14pt" in large
+    assert "show footnote.entry: set text(size: 18pt)" in large
     stored = ProjectService(settings).get(slug)
     assert stored["custom_styles"] == before_styles
     assert "large_print" not in stored["print"]

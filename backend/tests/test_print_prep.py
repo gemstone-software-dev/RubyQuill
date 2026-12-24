@@ -308,6 +308,7 @@ def test_large_print_overlay_sizes_faces_and_metrics() -> None:
     assert metrics["body_pt"] == 18
     assert metrics["line_height"] == 1.25
     assert metrics["chrome_pt"] == 14
+    assert metrics["note_pt"] == 18
     assert metrics["leading_em"] == 0.25
 
 

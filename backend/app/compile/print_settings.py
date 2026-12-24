@@ -35,6 +35,7 @@ LARGE_PRINT_SUBHEAD_PT = 20.0
 LARGE_PRINT_HEADING_PT = 22.0
 LARGE_PRINT_LINE_HEIGHT = 1.25
 LARGE_PRINT_CHROME_PT = 14.0
+LARGE_PRINT_NOTE_PT = 18.0
 LARGE_PRINT_SANS = "Atkinson Hyperlegible Next"
 LARGE_PRINT_MONO = "Atkinson Hyperlegible Mono"
 LARGE_PRINT_HEADING_KEYS = frozenset(
@@ -576,7 +577,7 @@ def print_type_metrics(
     custom_styles: dict[str, Any] | None,
     print_settings: dict[str, Any] | None,
 ) -> dict[str, float]:
-    """Body, leading, chrome, and title sizes for Typst preamble."""
+    """Body, leading, chrome, note, and title sizes for Typst preamble."""
     scale = print_type_scale(print_settings)
     enabled = bool(scale["enabled"])
     factor = float(scale["factor"])
@@ -586,6 +587,7 @@ def print_type_metrics(
             "line_height": LARGE_PRINT_LINE_HEIGHT,
             "leading_em": LARGE_PRINT_LINE_HEIGHT - 1.0,
             "chrome_pt": LARGE_PRINT_CHROME_PT,
+            "note_pt": LARGE_PRINT_NOTE_PT,
             "title_pt": LARGE_PRINT_HEADING_PT,
             "author_pt": LARGE_PRINT_BODY_PT,
             "factor": 1.0,
@@ -596,6 +598,7 @@ def print_type_metrics(
             "line_height": SCREEN_BODY_LINE_HEIGHT,
             "leading_em": SCREEN_BODY_LINE_HEIGHT - 1.0,
             "chrome_pt": DEFAULT_NOTE_PT,
+            "note_pt": DEFAULT_NOTE_PT,
             "title_pt": TITLE_PAGE_PT,
             "author_pt": TITLE_AUTHOR_PT,
             "factor": 1.0,
@@ -611,11 +614,13 @@ def print_type_metrics(
         leading = attrs.get("line_height")
         if isinstance(leading, (int, float)):
             line_height = float(leading)
+    chrome_pt = chrome_note_pt(body_pt, factor, enabled=True)
     return {
         "body_pt": body_pt,
         "line_height": line_height,
         "leading_em": max(line_height - 1.0, 0.0),
-        "chrome_pt": chrome_note_pt(body_pt, factor, enabled=True),
+        "chrome_pt": chrome_pt,
+        "note_pt": chrome_pt,
         "title_pt": scale_pt(TITLE_PAGE_PT, factor),
         "author_pt": scale_pt(TITLE_AUTHOR_PT, factor),
         "factor": factor,

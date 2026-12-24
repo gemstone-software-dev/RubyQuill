@@ -187,6 +187,7 @@ def _typst_preamble(
     headers_lit = "true" if running_headers else "false"
     metrics = type_metrics or print_type_metrics(None, cfg)
     chrome_pt = format_pt(metrics["chrome_pt"])
+    note_pt = format_pt(metrics.get("note_pt", metrics["chrome_pt"]))
     body_pt = format_pt(metrics["body_pt"])
     leading_em = format_pt(metrics["leading_em"])
     return "\n".join(
@@ -321,7 +322,7 @@ def _typst_preamble(
             "  body",
             "}",
             f'#set footnote(numbering: "{numbering}")',
-            f"#show footnote.entry: set text(size: {chrome_pt}pt)",
+            f"#show footnote.entry: set text(size: {note_pt}pt)",
             "#show footnote.entry: set par(first-line-indent: 0em, justify: false)",
             "",
         ]
@@ -1041,7 +1042,7 @@ def _build_typst_source(
     chapter_recto = bool(cfg.get("chapter_recto", True))
     even_page_count = bool(cfg.get("even_page_count", True))
     metrics = print_type_metrics(custom_styles, cfg)
-    footnote_size_pt = float(metrics["chrome_pt"])
+    footnote_size_pt = float(metrics.get("note_pt", metrics["chrome_pt"]))
     url_mode = str(cfg.get("url_mode") or "notes")
     url_marker_style = str(cfg.get("url_marker_style") or "alpha")
     url_placement = str(cfg.get("url_placement") or "end-of-chapter")
