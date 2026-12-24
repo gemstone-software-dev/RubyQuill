@@ -6,7 +6,7 @@ from __future__ import annotations
 project = "RubyQuill"
 copyright = "Gemstone Software"
 author = "Gemstone Software"
-release = "0.7.0a1"
+release = "0.8.0a0"
 
 extensions: list[str] = []
 
