@@ -67,6 +67,7 @@ When it is checked, that PDF job:
 * Turns hyphenation off
 * Drops first-line paragraph indent; paragraph spacing already separates
   blocks
+* Turns small caps off so titles stay mixed case
 * Raises a too-small trim: US pocket, compact, and digest become 6×9;
   UK B-Format and A5 become royal. A custom size already at least 6×9
   stays. If the trim moved, Compile notes the change. You can still pick
