@@ -24,8 +24,10 @@ When you open the app you land on the **home** screen:
 
 Use **App Config** to set your **user name**, **machine name**, **default
 project dir**, and related intervals (:ref:`help_app_settings`). Header icons
-choose **Match system**, **Light**, or **Dark** chrome. On dark chrome, the
-**Light page** switch turns a cream editor page on or off.
+choose **Match system**, **Light**, or **Dark** chrome. The **Light page**
+control stays in the editor header. On dark chrome it turns a cream editor
+page on or off. On light chrome the page is already light, so the control
+is shown greyed out and disabled.
 
 Projects can live in a cloud-synced folder so you can move between computers
 or hand off to a collaborator. Turn on **Shared** only for those projects

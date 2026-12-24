@@ -108,10 +108,11 @@ Registry: https://registry.color.org/profile-registry/CGATS21_CRPC1
 
 ## Bundled UI icons
 
-Toolbar, binder, and chrome icons under `frontend/src/icons/` are SVG
+Most toolbar, binder, and chrome icons under `frontend/src/icons/` are SVG
 derivatives of **Material Symbols Outlined** (Google), licensed under
 **Apache-2.0**. See `frontend/src/icons/NOTICE`. The source variable font is
-not shipped with the app.
+not shipped with the app. `light_page.svg` and `dark_page.svg` are
+first-party RubyQuill icons and follow the project’s MPL-2.0 terms.
 
 ## First-party assets
 

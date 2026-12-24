@@ -54,5 +54,6 @@ Color scheme
 ------------
 
 Color scheme is controlled from the header icons (Match system / Light /
-Dark), not a keyboard shortcut. On dark chrome, the **Light page** switch
-toggles the cream editor page.
+Dark), not a keyboard shortcut. The **Light page** control stays in the
+editor header. On dark chrome it toggles the cream editor page. On light
+chrome the control is shown greyed out and disabled.

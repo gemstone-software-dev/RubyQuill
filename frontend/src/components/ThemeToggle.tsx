@@ -26,29 +26,29 @@ export function ThemeToggle({ className, hideEditToggle }: Props) {
   const { preference, editPage, darkChrome, setPreference, setEditPage } =
     useTheme();
   const lightPage = editPage === "light";
-  const showLightPage = !hideEditToggle && darkChrome;
+  const pageIsLight = !darkChrome || lightPage;
+  const pageIcon: IconName = pageIsLight ? "light_page" : "dark_page";
+  const pageTitle = darkChrome
+    ? "Light page"
+    : "Light page stays on in light chrome";
 
   return (
     <div className={cn("flex items-center gap-1", className)}>
-      {showLightPage ? (
+      {!hideEditToggle ? (
         <>
           <button
             type="button"
-            title="Light page"
+            title={pageTitle}
             aria-label="Light page"
-            aria-pressed={lightPage}
+            aria-pressed={pageIsLight}
+            disabled={!darkChrome}
             onClick={() => setEditPage(lightPage ? "dark" : "light")}
-            className="inline-flex h-7 w-9 items-center justify-center rounded-md text-ink-600 transition-colors hover:text-ink-900"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-600 transition-colors hover:text-ink-900 disabled:pointer-events-none disabled:opacity-50"
           >
-            <Icon
-              name={lightPage ? "toggle_on" : "toggle_off"}
-              className="h-4 w-7"
-            />
+            <Icon name={pageIcon} className="h-4 w-4" />
           </button>
           <HeaderSep />
         </>
-      ) : !hideEditToggle ? (
-        <HeaderSep />
       ) : null}
 
       <div

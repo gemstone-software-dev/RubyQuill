@@ -1,0 +1,7 @@
+<svg xmlns="http://w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <!-- Outlined page (2px stroke, wght=400) -->
+  <path d="M6 2c-1.1 0-2 .9-2 2v3.5h2V4h7v5h5v-1l-6-6H6zm12 18H6v-1.5H4V20c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-1.5h-2V20z"/>
+  <!-- Centered toggle OFF (2px stroke pill + left knob) -->
+  <path d="M16 9H8c-2.21 0-4 1.79-4 4s1.79 4 4 4h8c2.21 0 4-1.79 4-4s-1.79-4-4-4zm0 6H8c-1.1 0-2-.9-2-2s.9-2 2-2h8c1.1 0 2 .9 2 2s-.9 2-2 2z"/>
+  <circle cx="8" cy="13" r="1.5"/>
+</svg>

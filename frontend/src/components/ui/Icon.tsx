@@ -33,6 +33,7 @@ export const ICON_NAMES = [
   "cloud_upload",
   "custom_typography",
   "dark_mode",
+  "dark_page",
   "delete",
   "description",
   "difference",
@@ -67,6 +68,7 @@ export const ICON_NAMES = [
   "info",
   "insert_page_break",
   "light_mode",
+  "light_page",
   "local_library",
   "menu_book",
   "note_add",
@@ -83,8 +85,6 @@ export const ICON_NAMES = [
   "split_scene_down",
   "stacks",
   "table",
-  "toggle_off",
-  "toggle_on",
   "upload",
   "visibility",
   "visibility_off",
@@ -98,7 +98,7 @@ type Props = {
   className?: string;
 };
 
-/** Inline Material Symbols SVG; inherits currentColor from className/text color. */
+/** Inline chrome SVG; inherits currentColor from className/text color. */
 export function Icon({ name, className }: Props) {
   const svg = ICONS[name];
   if (!svg) {
