@@ -18,13 +18,29 @@ from app.fs.fonts import (
 EmojiMode = Literal["color", "mono"]
 
 # Flags | keycaps | pictographic (+ ZWJ / VS16 / skin tone) sequences.
-_EMOJI_CLUSTER_RE = re.compile(
-    "(?:"
-    "[\U0001F1E6-\U0001F1FF]{2}"
-    "|"
-    "[#*0-9]\uFE0F?\u20E3"
-    "|"
-    "(?:"
+# Text-default emoji (UTS #51), including the copyright template's ©, count
+# only with VS16 so furniture like "© 2026" does not pull in emoji fonts.
+_TEXT_DEFAULT_EMOJI = (
+    "[\u00A9\u00AE\u203C\u2049\u2122\u2139\u2194-\u2199\u21A9-\u21AA"
+    "\u2328\u23CF\u23ED-\u23EF\u23F1-\u23F2\u23F8-\u23FA\u24C2\u25AA-\u25AB"
+    "\u25B6\u25C0\u25FB-\u25FC\u2600-\u2604\u260E\u2611\u2618\u261D\u2620"
+    "\u2622-\u2623\u2626\u262A\u262E-\u262F\u2638-\u263A\u2640\u2642"
+    "\u265F-\u2660\u2663\u2665-\u2666\u2668\u267B\u267E\u2692\u2694-\u2697"
+    "\u2699\u269B-\u269C\u26A0\u26A7\u26B0-\u26B1\u26C8\u26CF\u26D1\u26D3"
+    "\u26E9\u26F0-\u26F1\u26F4\u26F7-\u26F9\u2702\u2708-\u2709\u270C-\u270D"
+    "\u270F\u2712\u2714\u2716\u271D\u2721\u2733-\u2734\u2744\u2747"
+    "\u2763-\u2764\u27A1\u2934-\u2935\u2B05-\u2B07\u3030\u303D\u3297\u3299"
+    "\U0001F321\U0001F324-\U0001F32C\U0001F336\U0001F37D\U0001F396-\U0001F397"
+    "\U0001F399-\U0001F39B\U0001F39E-\U0001F39F\U0001F3CB-\U0001F3CE"
+    "\U0001F3D4-\U0001F3DF\U0001F3F3\U0001F3F5\U0001F3F7\U0001F43F\U0001F441"
+    "\U0001F4FD\U0001F549-\U0001F54A\U0001F56F-\U0001F570\U0001F573-\U0001F579"
+    "\U0001F587\U0001F58A-\U0001F58D\U0001F590\U0001F5A5\U0001F5A8"
+    "\U0001F5B1-\U0001F5B2\U0001F5BC\U0001F5C2-\U0001F5C4\U0001F5D1-\U0001F5D3"
+    "\U0001F5DC-\U0001F5DE\U0001F5E1\U0001F5E3\U0001F5E8\U0001F5EF\U0001F5F3"
+    "\U0001F5FA\U0001F6CB\U0001F6CD-\U0001F6CF\U0001F6E0-\U0001F6E5\U0001F6E9"
+    "\U0001F6F0\U0001F6F3]"
+)
+_PICTOGRAPHIC = (
     "[\U0001F300-\U0001FAFF\u2600-\u27BF\U0001F000-\U0001F02F"
     "\U0001F0A0-\U0001F0FF\u00A9\u00AE\u203C\u2049\u2122\u2139"
     "\u2194-\u2199\u21A9-\u21AA\u231A-\u231B\u2328\u23CF"
@@ -36,20 +52,44 @@ _EMOJI_CLUSTER_RE = re.compile(
     "\u2753-\u2755\u2757\u2763-\u2764\u2795-\u2797\u27A1\u27B0\u27BF"
     "\u2934-\u2935\u2B05-\u2B07\u2B1B-\u2B1C\u2B50\u2B55\u3030\u303D"
     "\u3297\u3299]"
-    "\uFE0F?"
-    "(?:[\U0001F3FB-\U0001F3FF])?"
-    "(?:\u200D"
+)
+_ZWJ_PICTOGRAPHIC = "[\U0001F300-\U0001FAFF\u2600-\u27BF\u00A9\u00AE]"
+_SKIN_TONE = "(?:[\U0001F3FB-\U0001F3FF])?"
+
+
+def _emoji_unit(char_class: str) -> str:
+    return (
+        "(?:"
+        + _TEXT_DEFAULT_EMOJI
+        + "\uFE0F"
+        + "|"
+        + "(?!"
+        + _TEXT_DEFAULT_EMOJI
+        + ")"
+        + char_class
+        + "\uFE0F?"
+        + ")"
+        + _SKIN_TONE
+    )
+
+
+_EMOJI_CLUSTER_RE = re.compile(
     "(?:"
-    "[\U0001F300-\U0001FAFF\u2600-\u27BF\u00A9\u00AE]"
-    "\uFE0F?"
-    "(?:[\U0001F3FB-\U0001F3FF])?"
+    "[\U0001F1E6-\U0001F1FF]{2}"
     "|"
-    "\u2640|\u2642"
-    "\uFE0F?"
-    ")"
-    ")*"
-    ")"
-    ")"
+    "[#*0-9]\uFE0F?\u20E3"
+    "|"
+    "(?:"
+    + _emoji_unit(_PICTOGRAPHIC)
+    + "(?:\u200D"
+    + "(?:"
+    + _emoji_unit(_ZWJ_PICTOGRAPHIC)
+    + "|"
+    + "[\u2640\u2642]\uFE0F"
+    + ")"
+    + ")*"
+    + ")"
+    + ")"
 )
 
 

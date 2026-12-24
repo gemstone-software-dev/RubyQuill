@@ -48,6 +48,8 @@ def test_collect_emoji_clusters_from_html():
     assert "😀" in found
     assert "🇨🇦" in found
     assert "👨‍👩‍👧‍👦" in found
+    assert collect_emoji_clusters(["<p>© 2026 Author</p>"]) == set()
+    assert "©️" in collect_emoji_clusters(["<p>©️ 2026</p>"])
 
 
 def test_replace_emoji_skips_title_and_attributes():
