@@ -66,6 +66,21 @@ def test_print_preamble_disables_heading_hyphenation() -> None:
     assert "#show heading: set text(hyphenate: false)" in source
 
 
+def test_large_print_preamble_drops_hyphenation_and_indent() -> None:
+    source = _typst_preamble(
+        geometry=page_geometry(None),
+        interior="mono",
+        emoji_mono="Noto Emoji",
+        emoji_color="Noto Color Emoji",
+        body_font="Atkinson Hyperlegible Next",
+        print_cfg={"large_print": True, "trim_id": "trade"},
+    )
+    assert 'hyphenate: false' in source
+    assert 'hyphenate: true' not in source
+    assert "first-line-indent: 0em" in source
+    assert "first-line-indent: 1.5em" not in source
+
+
 def test_print_preamble_body_colored_links() -> None:
     mono = _preamble(interior="mono")
     color = _preamble(interior="color")
