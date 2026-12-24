@@ -483,6 +483,7 @@ def apply_large_print_styles(
         ):
             attrs["line_height"] = LARGE_PRINT_LINE_HEIGHT
         attrs["first_line_indent_em"] = 0
+        attrs.pop("small_caps", None)
     characters = out.setdefault("character", {})
     if not isinstance(characters, dict):
         characters = {}
@@ -499,6 +500,7 @@ def apply_large_print_styles(
             attrs["font_size_pt"] = LARGE_PRINT_BODY_PT
         elif attrs.get("font_family"):
             attrs["font_family"] = LARGE_PRINT_SANS
+        attrs.pop("small_caps", None)
     return out
 
 
