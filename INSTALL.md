@@ -20,7 +20,7 @@ Optional:
 - **Cloud / shared folders** — create or link a project with a custom path, then enable **Shared** in Project Settings → General for multi-machine or multi-collaborator *handoff* (still one writer at a time; history syncs via `_meta/rq-git.bundle`). Each machine still needs local space under `projects_dir` for `_wal/` and git. User manual: [Cloud drives and shared projects](https://docs.rubyquill.org/cloud_shared.html).
 - **Docker** (or Podman) — single-container deploy via [`Containerfile`](./Containerfile)
 
-HTML manuscript export and EPUB 3 compile are built into the backend (no Pandoc, no EbookLib). DOCX comes later. CI validates fixture EPUBs with EPUBCheck (BSD-3-Clause; not a runtime dependency).
+HTML manuscript export, EPUB 3 compile, and print PDF compile are built into the backend (no Pandoc, no EbookLib). DOCX comes later. CI validates fixture EPUBs with EPUBCheck (BSD-3-Clause; not a runtime dependency).
 
 **Spellcheck (Milestone 3):** the backend uses [`spylls`](https://github.com/zverok/spylls) with its bundled `en_US` Hunspell dictionary (no system Hunspell install required). Project-specific words live in `_spell/project.dic`; character/location/lore names and aliases are accepted automatically.
 
@@ -214,7 +214,7 @@ Local manual builds (separate docs venv, not the backend): see [`docs/README.md`
 | Tag | When |
 |-----|------|
 | `edge` | **CI** Run workflow with *build edge* (default on), after checks pass; or standalone **Container edge** |
-| `devel` + `VERSION` | GitHub **prerelease** (tag `v0.7.0a0` → image `0.7.0a0`) |
+| `devel` + `VERSION` | GitHub **prerelease** (tag `v0.7.0a1` → image `0.7.0a1`) |
 | `latest` + `VERSION` | GitHub **release** (same version tagging) |
 
 ```bash
@@ -313,6 +313,7 @@ secret_access_key = "YOUR_SECRET"
 | `cloud_backup.keep` | `14` | Retain newest N objects per project under the prefix |
 | `cloud_backup.credentials_file` | managed default | Advanced path override; UI does not expose this — use Set credentials |
 | `cloud_backup.path_style` | `true` | Retained for compatibility; MinIO SDK uses virtual-hosted for AWS and path-style for custom endpoints |
+| `keep_print_workdir` | `false` | Keep the Typst print workdir under `_exports/{job_id}/print/` after PDF compile (debugging) |
 
 Durations accept bare seconds or `s` / `m` / `h` / `d` / `w` / `1y` (365d max) and are **round-tripped** to TOML in that suffixed form. Legacy `*_seconds` integer keys are still read, then rewritten as human keys on save. Change via **App Config** in the UI or `GET` / `PUT` `/api/config`. End-user prose: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html).
 
@@ -332,7 +333,7 @@ Projects are addressed by a **URL-encoded slug** of the title (e.g. `My Novel` �
 5. Edit in the TipTap canvas — steps stream to the local WAL; checkpoints write HTML on an interval (or on save / scene switch). Shared projects use a slower idle/max flush so cloud sync is not flooded.
 6. Open the **Story Bible** inspector tab to add Characters / Locations / Lore. Names and aliases highlight in the editor (hover for a summary). Right-click the editor for spellcheck suggestions, **Add to Dictionary**, or **Create Lore Card from Selection**.
 7. Closing cleanly (or waiting for the git interval) creates auto-checkpoint commits in that project’s git store.
-8. **Compile** (Project ribbon) builds an HTML site zip and/or EPUB 3 ebook. Export metadata and cover live under Project Settings → Export; details: [Compile and export](https://docs.rubyquill.org/compile_export.html).
+8. **Compile** (Project ribbon) builds an HTML site zip, EPUB 3 ebook, and/or print interior PDF. Export metadata and cover live under Project Settings → Export; print trim and layout live under Project Settings → Print. Details: [Compile and export](https://docs.rubyquill.org/compile_export.html).
 
 Session locking: the first tab that opens a project holds `.rq.lock`. A second tab opens **read-only** until you force-acquire (non-shared) or **Request Edit Lock** (Shared), or the lock goes stale. Session cookie names are namespaced per app data dir (`rq_<instance_id>_session`) so multiple localhost instances can run without cookie collisions. Shared handoff is still one writer at a time — see [Cloud drives and shared projects](https://docs.rubyquill.org/cloud_shared.html).
 

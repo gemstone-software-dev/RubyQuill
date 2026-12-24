@@ -119,11 +119,16 @@ page number. Body text is justified with English hyphenation. Headings
 are not hyphenated. The PDF can pad to an even page count. **Scale type
 for trim size** is on by default and applies only to the print PDF:
 current type sizes scale with the trim, and Normal line height 1.75
-becomes the trim target. The copyright page prints the holder, year,
+becomes the trim target. Pocket uses 80% and line height 1.30. Compact
+and B-Format use 85% and 1.35. Digest and A5 use 88% and 1.38. Trade
+and Royal use 90% and 1.40. Custom uses the nearest named trim by
+width. Dual KDP / IngramSpark margins are 0.5 in on the outside, top,
+and bottom; the inside margin is the larger of 0.625 in and the KDP
+gutter for the page count. The copyright page prints the holder, year,
 imprint, and any ISBNs, edition, or printer line. Each ISBN row can
 carry a freeform description such as Paperback or Hardcover. EPUB
 package metadata keeps a stable unique identifier minted on the first
-EPUB compile.
+EPUB compile. That identifier is independent of the ISBN list.
 
 Images are prepared for print (greyscale PNG, or CMYK JPEG for color
 interiors). Scene figures print as blocks at the size and alignment
@@ -155,11 +160,16 @@ cards are marked for inclusion.
 Templates
 ---------
 
-* **HTML:** editable pack under ``export/templates/book/``
+* **HTML:** editable pack under ``export/templates/book/``. Title /
+  copyright / dedication / content note bodies come from binder
+  **Front Matter → HTML** when that folder exists, otherwise **Default**.
 * **EPUB:** chrome under ``export/templates/epub/`` (page shell, CSS, cover
   XHTML). Title / copyright / dedication / content note bodies are TipTap
   scenes under binder **Front Matter → Default**, or **Front Matter → EPUB**
   when that override folder exists.
+* **Print:** title / copyright / dedication / content note bodies come
+  from binder **Front Matter → Print** when that folder exists, otherwise
+  **Default**.
 
 Advanced template editing is optional; stock defaults are enough for a
 first compile. Use Compile → Export → **Reset front matter templates**

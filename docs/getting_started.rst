@@ -19,7 +19,8 @@ When you open the app you land on the **home** screen:
 * Restore a backup archive (see :ref:`help_backup`). The repository ships a
   demo manuscript, ``demos/Ashes of the Cinder Crown-YYYY-MM-DD.zip``;
   restore that zip from Project Home to explore binder structure, footnotes,
-  a figure, emoji, and Story Bible lore.
+  a figure, emoji, Story Bible lore, a book subtitle, sample ISBNs, and
+  Print front matter.
 
 Use **App Config** to set your **user name**, **machine name**, **default
 project dir**, and related intervals (:ref:`help_app_settings`). Header icons
@@ -66,8 +67,9 @@ Typical first session
    (see :ref:`help_story_bible`). Names and aliases highlight in the
    editor.
 5. When you want a reader-facing package, use **Compile** for an HTML
-   site zip and/or EPUB (:ref:`help_compile`). Set cover, dedication, and
-   imprint under Project Settings → Export first if you need them.
+   site zip, EPUB, and/or print PDF (:ref:`help_compile`). Set cover,
+   dedication, imprint, and ISBNs under Project Settings → Export, and
+   trim size under Print, first if you need them.
 6. Close the project cleanly when you are done so the write lock is
    released, a Restore Point is recorded, and your latest work is saved.
 

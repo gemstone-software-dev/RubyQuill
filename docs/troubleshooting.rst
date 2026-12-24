@@ -37,6 +37,12 @@ Proper names flagged             Add a Story Bible card (name/aliases) or
 Compile fails                    Check the compile dialog error text; fix
                                  template/metadata issues and retry.
                                  See :ref:`help_compile`.
+Invalid ISBN checksum            Correct the ISBN-10 or ISBN-13 check digit
+                                 on save or compile. See
+                                 :ref:`help_settings_export`.
+Print PDF compile fails          Read the compile error. Confirm trim and
+                                 print settings, then retry Print PDF.
+                                 See :ref:`help_compile`.
 Backup/restore conflict          Choose overwrite vs restore-as when the slug
                                  already exists. Overwrite requires owner.
                                  See :ref:`help_backup`.

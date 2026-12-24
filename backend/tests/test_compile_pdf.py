@@ -448,7 +448,11 @@ def test_print_copyright_furniture(
     assert "First edition" in source
     assert "Printed in the United States of America" in source
     cfg = ProjectService(settings).get(slug)
-    assert not str(cfg.get("isbn") or "").strip()
+    assert cfg.get("isbn") == "978-1-234-56700-2"
+    assert cfg.get("isbns") == [
+        {"description": "Paperback", "isbn": "978-1-234-56700-2"},
+        {"description": "Ebook", "isbn": "978-1-234-56701-9"},
+    ]
 
     render_print_pdf(
         slug,
@@ -465,7 +469,8 @@ def test_print_copyright_furniture(
     assert "ISBN 978-0-306-40615-7 (Paperback)" in multi
     assert "ISBN 978-0-14-044913-6 (Hardcover)" in multi
     cfg = ProjectService(settings).get(slug)
-    assert not str(cfg.get("isbn") or "").strip()
+    assert cfg.get("isbn") == "978-1-234-56700-2"
+    assert cfg.get("isbns")[1]["description"] == "Ebook"
 
 
 def test_print_type_scale_default_trade_and_pocket(

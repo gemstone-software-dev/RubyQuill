@@ -1,6 +1,6 @@
 # Third-party licenses (MPL-2.0 compatibility)
 
-**Audit date:** 2026-12-20  
+**Audit date:** 2026-12-23  
 **Project license:** [Mozilla Public License 2.0](./LICENSE)  
 **Verdict:** All reviewed runtime and build dependencies, plus bundled fonts,
 the CRPC1 print ICC profile, and the spellcheck dictionary shipped via Spylls,
@@ -36,6 +36,7 @@ LICENSE files in the local venv used for this audit):
 | pytest-asyncio | Apache-2.0 | dev |
 | spylls | MPL-2.0 | metadata says UNKNOWN; LICENSE file is MPL-2.0 |
 | dulwich | Apache-2.0 **OR** GPL-2.0-or-later | **We use Apache-2.0** |
+| fonttools | MIT | Print TTF instancing from WOFF2 masters; emoji subsetting (`fontTools`) |
 | minio | Apache-2.0 | S3-compatible cloud backup client |
 | Pillow | HPND (PIL License) | Image decode / palette / print CMYK via LittleCMS |
 | pyoxipng | MIT | Python wheels wrapping Rust oxipng (`import oxipng`) |
@@ -76,7 +77,8 @@ No copyleft-strong npm packages were present in the lockfile.
 Core manuscript/UI fonts and emoji fallbacks under `frontend/public/fonts/core/`
 are **SIL Open Font License 1.1**. See that directory’s `NOTICE` and
 `OFL-1.1.txt`. Manuscript families are full roman/italic masters from
-google/fonts. Includes monochrome **Noto Emoji** and COLRv1 **Noto Color
+google/fonts, including **Literata** and **Courier Prime** (named in
+`NOTICE`). Includes monochrome **Noto Emoji** and COLRv1 **Noto Color
 Emoji** (from googlefonts/noto-emoji). Project fonts from Google Fonts or
 bring-your-own upload may be **OFL-1.1**, **Apache-2.0**, or **UFL-1.0**
 (recorded on each `project_fonts` entry). Canonical texts for those three

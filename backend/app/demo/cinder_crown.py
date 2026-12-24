@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from app.config import Settings, get_settings
+from app.fs.epub_matter import create_format_folder
 from app.fs.lore import create_card
 from app.fs.paths import PROJECT_CONFIG_NAME, title_to_slug
 from app.fs.project import create_project_layout
@@ -23,13 +24,20 @@ TITLE = "Ashes of the Cinder Crown"
 AUTHOR = "Demo Author"
 USER_ID = "demo_author"
 IMPRINT_NAME = "RubyQuill Demo"
+BOOK_SUBTITLE = "A Short Fantasy"
 DEDICATION = "For anyone trying the editor for the first time."
 CONTENT_NOTE = (
     "A short fantasy demo manuscript for RubyQuill — restore this backup "
     "from Project Home to explore binder structure, scene HTML, tables, "
     "lists, block quotes, scene breaks, footnotes (including multi-reference), "
-    "and Story Bible lore cards."
+    "Story Bible lore cards, a book subtitle, sample ISBNs, and Print front "
+    "matter."
 )
+# Checksum-valid demo ISBN-13s (not real published numbers).
+DEMO_ISBNS: list[dict[str, str]] = [
+    {"description": "Paperback", "isbn": "978-1-234-56700-2"},
+    {"description": "Ebook", "isbn": "978-1-234-56701-9"},
+]
 
 # Color figure used in Crossing the Scorched Ford.
 DEMO_IMAGE_NAME = "scorched-ford-crest.png"
@@ -422,10 +430,13 @@ def apply_project_metadata(
     cfg["author"] = AUTHOR
     cfg["owner"] = owner or USER_ID
     cfg["book_title"] = TITLE
+    cfg["book_subtitle"] = BOOK_SUBTITLE
     cfg["content_note"] = CONTENT_NOTE
     cfg["dedication"] = DEDICATION
     cfg["copyright"] = AUTHOR
     cfg["imprint_name"] = IMPRINT_NAME
+    cfg["isbns"] = [dict(row) for row in DEMO_ISBNS]
+    cfg["isbn"] = DEMO_ISBNS[0]["isbn"]
     cfg["scene_breaks_as_scenes"] = True
     cfg["updated_at"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     cfg_path.write_text(
@@ -589,6 +600,7 @@ def seed_project(
     write_demo_image(root)
     seed_manuscript(slug, root, settings, user_id=actor)
     seed_lore(slug, settings)
+    create_format_folder(slug, "print", settings=settings)
     # Re-read so callers get ids/timestamps after seed
     cfg = json.loads((root / PROJECT_CONFIG_NAME).read_text(encoding="utf-8"))
     return cfg

@@ -186,9 +186,12 @@ Fonts
 -----
 
 Style faces are limited to **bundled core fonts** plus any **project fonts**
-you add under Fonts settings. Core families ship roman and italic masters, so
-a style with **Italic** checked uses a true italic face in the editor and
-in print. Variable families expose the family's weight axis.
+you add under Fonts settings. Core families include Source Serif 4, Libre
+Baskerville, EB Garamond, Crimson Pro, Literata, Source Sans 3, IBM Plex
+Sans, Open Sans, Source Code Pro, IBM Plex Mono, and Courier Prime. Each
+manuscript family ships roman and italic masters, so a style with **Italic**
+checked uses a true italic face in the editor and in print. Variable
+families expose the family's weight axis.
 Operating-system fonts are not listed in the style picker: many system faces
 have restricted licenses that make them a poor fit for published
 manuscripts. Project fonts usually come from Google Fonts (OFL, Apache-2.0,
@@ -218,7 +221,7 @@ Select text in the scene, then use **Insert → Comment** (or right-click
 hover it to read the note. Place the caret in a comment (or select any part of
 it) and choose **Remove Comment** to delete that annotation. Comments are
 stored beside each scene as ``<scene_id>.annotations/`` files (not in scene
-HTML) and do not appear in compile output (HTML zip or EPUB).
+HTML) and do not appear in compile output (HTML zip, EPUB, or print PDF).
 
 Images
 ------
@@ -235,16 +238,16 @@ binder **Trash** and can be restored. See :ref:`help_binder`.
 Inserted figures default to centered at 90% of the text width. Double-click
 the image, or right-click it and choose **Image properties…**, to change
 size, alignment (left, center, or right), and alt text. The caption stays
-editable under the image. HTML and EPUB compile keep those figure settings.
-Chapter header images still span the chapter opener width.
+editable under the image. HTML, EPUB, and print PDF compile keep those
+figure settings. Chapter header images still span the chapter opener width.
 
 When you upload, **Optimize file size** is checked by default (remembered
 for the browser session). Leave it on to shrink PNGs and suitable flat
 art; uncheck it to store the file exactly as chosen. While optimizing, a
 progress bar shows status (and a size summary when the file got smaller).
-Masters stay in color in the editor and in EPUB compile; print
-greyscale/CMYK conversion, if added later, would happen at compile time
-without rewriting your library files.
+Masters stay in color in the editor and in EPUB compile. Print PDF
+compile converts those masters to greyscale PNG or CMYK JPEG in the job
+workdir and leaves the library files unchanged.
 
 .. note::
    :collapsible: closed

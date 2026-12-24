@@ -5,7 +5,7 @@ RubyQuill Manual
 
 RubyQuill is a local, filesystem-first story IDE for drafting manuscripts,
 organizing a binder, and building a Story Bible — then compiling a
-website-ready HTML book zip and/or an EPUB 3 ebook.
+website-ready HTML book zip, an EPUB 3 ebook, and/or a print interior PDF.
 
 This manual covers installing and using the application. The public copy is at
 `docs.rubyquill.org <https://docs.rubyquill.org>`_; a running RubyQuill

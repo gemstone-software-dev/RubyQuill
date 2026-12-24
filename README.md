@@ -1,7 +1,7 @@
 # <img src="logo/RubyQuill_logo.svg" alt="RubyQuill" width="40" height="40" /> RubyQuill
 
 Local filesystem-first story IDE for drafting, worldbuilding, and manuscript
-export (HTML site zip and EPUB 3).
+export (HTML site zip, EPUB 3, and print PDF).
 
 ## Language support
 
@@ -69,7 +69,7 @@ cd backend && source .venv/bin/activate && pytest -q
 ## Docs
 
 - **User manual** — public: [docs.rubyquill.org](https://docs.rubyquill.org); sources in [`docs/`](./docs/) (see [`docs/README.md`](./docs/README.md)). Running instances also serve it at **`/help/`**.
-- [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) — public release notes (latest tag: **0.6.0rc1**; `main`: **0.7.0a0**)
+- [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) — public release notes (latest tag: **0.6.0rc1**; `main`: **0.7.0a1**)
 - [`INSTALL.md`](./INSTALL.md) — from-source / contributor install and troubleshooting
 - [`doc/devs/ARCHITECTURE.md`](./doc/devs/ARCHITECTURE.md) — design, pipelines, milestones
 - [`doc/devs/SPEC.md`](./doc/devs/SPEC.md) — on-disk layout and file formats

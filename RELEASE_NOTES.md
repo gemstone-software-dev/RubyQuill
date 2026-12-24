@@ -1,3 +1,60 @@
+# RubyQuill 0.7.0a1 — Feature alpha
+
+**Date:** 2026-12-23  
+**Channel:** GitHub **pre-release** → GHCR `devel` + `0.7.0a1` (not `:latest`)
+
+Unstable alpha for authors willing to test print interiors and the
+export/font work landed after **0.6.0rc1**. Prefer a project backup before
+upgrading from 0.6.0rc1.
+
+Container: `ghcr.io/gemstone-software-dev/rubyquill:0.7.0a1` or `:devel`  
+Preflight: Actions → **CI** → Run workflow (*build edge* on) before tagging.  
+Image runtime: **Python 3.13-slim** (pyoxipng has no cp314 wheels).
+
+### Highlights since 0.6.0rc1
+
+- **Print PDF** — opt-in Typst interior (PDF 1.4). Named trim presets
+  (Pocket through Royal, plus custom), optional 0.125 in bleed on top /
+  bottom / outside, and dual KDP / IngramSpark margins. Black & white
+  interiors convert images to 8-bit grey; color interiors convert to CMYK
+  JPEG via the vendored CRPC1 profile. Folios, running headers, recto
+  openers, TOC page numbers, hyphenation, even-page padding, and trim
+  type scaling follow print settings. External links print in body color
+  with a dotted underline and default to chapter-end URL notes
+- **Compile dialog** — Targets / Export / Print / Footnotes / Emoji /
+  Chapter tabs. Overrides apply to one job. Export and emoji pickers
+  choose cover, imprint, chapter header, major-break ornament, and fonts
+  from the project library
+- **Export metadata** — optional book subtitle; multi-ISBN copyright rows
+  with freeform descriptions; ISBN-10 / ISBN-13 checksums on save and
+  compile. EPUB `dc:identifier` is a stable UUID minted on the first EPUB
+  compile and stays independent of ISBN
+- **Front matter** — Default role scenes, plus optional HTML, EPUB, and
+  Print override folders
+- **Fonts** — core and project families ship full roman/italic masters
+  (true italic in editor and print). Bundled Literata and Courier Prime
+  (Typewriter / Code). Google Fonts license recording and bring-your-own
+  upload with a redistribution acknowledgment
+- **Figures** — size, alignment, and alt text via Image properties;
+  print PDF keeps those settings
+- **Compile jobs** — each project keeps the newest three finished
+  packages. Hidden `keep_print_workdir` retains the Typst workdir
+
+### Upgrade notes
+
+Back up the project before the first open. Opening a 0.6.x project
+fills missing print, ISBN, and subtitle fields. Stock HTML and EPUB
+template packs refresh when their `.stock-version` is behind.
+
+### Still deferred
+
+- Project-wide restore/compare, DOCX, PDF/X, illustration plates,
+  Windows installer
+- Cover wrap remains a separate file from the print interior
+- EPUB images stay RGB; greyscale/CMYK conversion is print-only
+
+---
+
 # RubyQuill 0.6.0rc1 — Release candidate
 
 **Date:** 2026-12-19  

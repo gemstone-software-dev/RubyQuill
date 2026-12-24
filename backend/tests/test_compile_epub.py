@@ -457,7 +457,8 @@ def test_epub_title_page_subtitle(cinder_crown_project, settings, monkeypatch):
     with zipfile.ZipFile(empty_epub) as zf:
         title = zf.read("EPUB/xhtml/title.xhtml").decode("utf-8")
     assert "rq-book-title" in title
-    assert "rq-book-subtitle" not in title
+    assert "A Short Fantasy" in title
+    assert "rq-book-subtitle" in title
 
     svc.update(slug, {"book_subtitle": "A Tide of Ash"})
     job_sub = uuid7_str()

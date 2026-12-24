@@ -34,7 +34,7 @@ General
 Export
 ------
 
-Configure book export metadata used by HTML and EPUB compile:
+Configure book export metadata used by HTML, EPUB, and print PDF compile:
 
 * **Book title** — export title; leave blank to use the project title
 * **Book subtitle** — optional title-page line; leave blank to omit it.
@@ -44,23 +44,29 @@ Configure book export metadata used by HTML and EPUB compile:
   header image of its own
 * **Major break ornament** — optional project image for binder major breaks
   at compile (default: stock triple-quill SVG). See :ref:`help_binder`.
-* **Content note** — HTML index and EPUB centered page
-* **Dedication** — EPUB dedication page (HTML index does not use this)
+* **Content note** — HTML index, EPUB centered page, and print content-note
+  page
+* **Dedication** — EPUB and print dedication pages (HTML index does not
+  use this)
 * **Copyright holder** — holder name only; templates add © and year
 * **Imprint name** and optional **imprint logo**
 * **ISBNs** — optional copyright-page rows for HTML, EPUB, and print PDF.
   Each row has a freeform description (Paperback, Hardcover, Ebook, Large
   print, Library edition) and an ISBN. Every filled ISBN prints, so one
   interior can list paperback and hardcover numbers together. ISBN-10 and
-  ISBN-13 check digits are validated on save.
+  ISBN-13 check digits are validated on save. EPUB package metadata uses
+  a stable unique identifier minted on the first EPUB compile; that
+  identifier stays independent of the ISBN list.
 * **Edition** and **Printer line** — optional copyright-page lines
 * **Include font colors in docx / epub** — HTML always includes color CSS.
   Print PDF links use body text color and a dotted underline; color
   interiors still print manuscript font colors outside links
 * **Compile targets** — preferred defaults (HTML / DOCX / EPUB / PDF); the
   Compile dialog still lets you choose HTML, EPUB, and Print PDF per run
-* **Trim size** — print interior size. US Standard, UK / International, and
-  Custom groups. Custom asks for width, height, and inches or millimetres
+* **Trim size** — print interior size. Named sizes: Pocket 4.25×7,
+  Compact 5×8, Digest 5.5×8.5, Trade 6×9 (default), B-Format 5.06×7.81,
+  A5 5.83×8.27, Royal 6.14×9.21. Custom asks for width, height, and
+  inches or millimetres
 * **Interior bleed** — add 0.125 in on the top, bottom, and outside edges
   when the print PDF is laid out
 * **Interior color** — black & white (8-bit grey, Noto Emoji) or color
@@ -77,15 +83,20 @@ Configure book export metadata used by HTML and EPUB compile:
 * **Pad to an even page count** — on by default
 * **Scale type for trim size** — on by default. Print PDF scales the
   current type sizes and retargets screen-like body line height for the
-  trim. Trade and Royal use 90% and line height 1.40. Pocket uses 80%
-  and 1.30. HTML, EPUB, and the editor keep the project styles.
+  trim. Pocket uses 80% and line height 1.30. Compact and B-Format use
+  85% and 1.35. Digest and A5 use 88% and 1.38. Trade and Royal use 90%
+  and 1.40. Custom uses the nearest named trim by width. HTML, EPUB, and
+  the editor keep the project styles.
 * **Print URL display** — **URL notes** (default), **Link text only**,
   or **Replace text with the URL**. URL notes use letter markers by
   default, or lowercase roman, and collect at the end of the chapter or
   on a back-matter **Links** page.
 
 Trim, bleed, interior color, and print layout feed the print PDF compile.
-Print links use body text color and a dotted underline. Headings are not hyphenated. Footnotes and cross-references stay as
+Dual KDP / IngramSpark margins are 0.5 in on the outside, top, and bottom.
+The inside (bind) margin is the larger of 0.625 in and the KDP gutter for
+the page count. Print links use body text color and a dotted underline.
+Headings are not hyphenated. Footnotes and cross-references stay as
 labels. HTML and EPUB keep the original color images and clickable links.
 
 These values feed the packages described in :ref:`help_compile`. Compile
@@ -131,8 +142,11 @@ Fonts
 * Review bundled **core** faces available to every project. Each
   manuscript family includes roman and italic masters so style **Italic**
   and italic marks print with a real italic face. Variable families
-  cover the family's weight axis. Courier Prime is the bundled
-  typewriter face (regular and bold).
+  cover the family's weight axis. Core families are Source Serif 4,
+  Libre Baskerville, EB Garamond, Crimson Pro, Literata, Source Sans 3,
+  IBM Plex Sans, Open Sans, Source Code Pro, IBM Plex Mono, and Courier
+  Prime. Courier Prime is the bundled typewriter face, with roman,
+  italic, bold, and bold italic.
 * Add **project fonts** from Google Fonts (stored as full WOFF2 masters
   under the project, including italic when the family has it). New faces
   appear in the style picker alongside core fonts. RubyQuill records whether
