@@ -470,3 +470,26 @@ def test_epub_title_page_subtitle(cinder_crown_project, settings, monkeypatch):
     assert "A Tide of Ash" in title_sub
     assert "rq-book-subtitle" in title_sub
     assert "h1.rq-book-title" in css
+
+
+def test_epub_compile_ignores_large_print_override(
+    cinder_crown_project, settings, monkeypatch
+):
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    svc = ProjectService(settings)
+    before = svc.get(slug)["custom_styles"]
+    job_id = uuid7_str()
+    epub_path = render_epub(
+        slug,
+        job_id=job_id,
+        settings=settings,
+        config_override={"print": {"large_print": True}},
+    )
+    with zipfile.ZipFile(epub_path) as zf:
+        css = zf.read("EPUB/css/book.css").decode("utf-8")
+    assert "Atkinson Hyperlegible Next" not in css
+    assert "Source Serif 4" in css
+    after = svc.get(slug)
+    assert after["custom_styles"] == before
+    assert "large_print" not in after["print"]

@@ -76,10 +76,22 @@ VARIABLE_FAMILIES: list[dict[str, str]] = [
         "pin_wdth": "100",
     },
     {
+        "family": "Atkinson Hyperlegible Next",
+        "dir": "AtkinsonHyperlegibleNext",
+        "roman": f"{GOOGLE_FONTS}/atkinsonhyperlegiblenext/AtkinsonHyperlegibleNext%5Bwght%5D.ttf",
+        "italic": f"{GOOGLE_FONTS}/atkinsonhyperlegiblenext/AtkinsonHyperlegibleNext-Italic%5Bwght%5D.ttf",
+    },
+    {
         "family": "Source Code Pro",
         "dir": "SourceCodePro",
         "roman": f"{GOOGLE_FONTS}/sourcecodepro/SourceCodePro%5Bwght%5D.ttf",
         "italic": f"{GOOGLE_FONTS}/sourcecodepro/SourceCodePro-Italic%5Bwght%5D.ttf",
+    },
+    {
+        "family": "Atkinson Hyperlegible Mono",
+        "dir": "AtkinsonHyperlegibleMono",
+        "roman": f"{GOOGLE_FONTS}/atkinsonhyperlegiblemono/AtkinsonHyperlegibleMono%5Bwght%5D.ttf",
+        "italic": f"{GOOGLE_FONTS}/atkinsonhyperlegiblemono/AtkinsonHyperlegibleMono-Italic%5Bwght%5D.ttf",
     },
 ]
 

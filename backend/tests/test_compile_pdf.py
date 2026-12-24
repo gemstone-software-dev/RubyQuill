@@ -518,6 +518,23 @@ def test_print_type_scale_can_disable_and_custom_width(
     assert "size: 22pt" in off
     assert ProjectService(settings).get(slug)["print"]["scale_type_for_trim"] is True
 
+    before_styles = ProjectService(settings).get(slug)["custom_styles"]
+    render_print_pdf(
+        slug,
+        job_id="pdf-large-print",
+        settings=settings,
+        config_override={"print": {"large_print": True, "trim_id": "compact"}},
+    )
+    large = _print_source(slug, settings, "pdf-large-print")
+    assert 'font: "Atkinson Hyperlegible Next"' in large or "Atkinson Hyperlegible Next" in large
+    assert "size: 18pt" in large
+    assert "leading: 0.25em" in large
+    assert "size: 14pt" in large
+    stored = ProjectService(settings).get(slug)
+    assert stored["custom_styles"] == before_styles
+    assert "large_print" not in stored["print"]
+    assert stored["print"]["trim_id"] == "trade"
+
     render_print_pdf(
         slug,
         job_id="pdf-scale-custom",

@@ -895,6 +895,7 @@ export const api = {
           chapter_recto: boolean;
           even_page_count: boolean;
           scale_type_for_trim: boolean;
+          large_print?: boolean;
         };
         footnote_placement?: string;
         footnote_marker_style?: "ordinal" | "symbol" | "id";

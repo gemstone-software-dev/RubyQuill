@@ -34,7 +34,8 @@ from app.compile.print_links import (
 from app.compile.print_settings import (
     format_pt,
     inside_margin_inches,
-    normalize_print,
+    apply_large_print_styles,
+    compile_print_settings,
     page_geometry,
     print_type_metrics,
     scale_print_styles,
@@ -1277,13 +1278,15 @@ def render_print_pdf(
     else:
         ir = deepcopy(ir)
 
-    print_cfg = normalize_print(config.get("print"))
+    print_cfg = compile_print_settings(config.get("print"))
     interior = str(print_cfg["interior"])
     custom_styles = (
         config.get("custom_styles")
         if isinstance(config.get("custom_styles"), dict)
         else None
     )
+    if print_cfg.get("large_print"):
+        custom_styles = apply_large_print_styles(custom_styles)
     custom_styles = scale_print_styles(custom_styles, print_cfg)
     stored_footnote_placement = str(config.get("footnote_placement") or "").strip()
     footnote_marker_style = str(config.get("footnote_marker_style") or "ordinal")

@@ -26,13 +26,18 @@ from app.compile.print_images import (
 )
 from app.compile.config_override import apply_config_override
 from app.compile.print_settings import (
+    apply_large_print_styles,
     default_print,
+    large_print_trim_note,
     nearest_trim_id_for_width,
     normalize_print,
+    print_type_metrics,
     print_type_scale,
     scale_print_styles,
     trim_size_inches,
+    upgrade_trim_for_large_print,
 )
+from app.fs.styles import default_custom_styles
 from app.config import Settings
 from app.fs.project import ProjectService
 from app.main import app
@@ -269,6 +274,125 @@ def test_scale_print_styles_does_not_mutate_source() -> None:
         {"trim_id": "pocket"},
     )
     assert custom["paragraph"]["normal"]["attrs"]["font_size_pt"] == 8.4
+
+
+def test_large_print_overlay_sizes_faces_and_metrics() -> None:
+    styles = default_custom_styles()
+    overlay = apply_large_print_styles(styles)
+    assert overlay is not styles
+    para = overlay["paragraph"]
+    assert para["normal"]["attrs"]["font_size_pt"] == 18
+    assert para["normal"]["attrs"]["font_family"] == "Atkinson Hyperlegible Next"
+    assert para["normal"]["attrs"]["line_height"] == 1.25
+    assert para["heading_1"]["attrs"]["font_size_pt"] == 22
+    assert para["heading_2"]["attrs"]["font_size_pt"] == 20
+    assert para["heading_3"]["attrs"]["font_size_pt"] == 20
+    assert para["chapter_title"]["attrs"]["font_size_pt"] == 22
+    assert para["book_title"]["attrs"]["font_size_pt"] == 22
+    assert para["book_subtitle"]["attrs"]["font_size_pt"] == 20
+    assert para["typewriter"]["attrs"]["font_family"] == "Atkinson Hyperlegible Mono"
+    assert para["typewriter"]["attrs"]["font_size_pt"] == 18
+    assert overlay["character"]["code"]["attrs"]["font_family"] == (
+        "Atkinson Hyperlegible Mono"
+    )
+    assert overlay["character"]["code"]["attrs"]["font_size_pt"] == 18
+    assert para["normal"]["attrs"]["first_line_indent_em"] == 1.5
+    assert styles["paragraph"]["normal"]["attrs"]["font_size_pt"] == 12
+    assert styles["paragraph"]["normal"]["attrs"]["font_family"] == "Source Serif 4"
+
+    job = {"trim_id": "trade", "large_print": True, "scale_type_for_trim": True}
+    assert print_type_scale(job)["enabled"] is False
+    scaled = scale_print_styles(overlay, job)
+    assert scaled["paragraph"]["normal"]["attrs"]["font_size_pt"] == 18
+    metrics = print_type_metrics(overlay, job)
+    assert metrics["body_pt"] == 18
+    assert metrics["line_height"] == 1.25
+    assert metrics["chrome_pt"] == 14
+    assert metrics["leading_em"] == 0.25
+
+
+def test_large_print_is_compile_only(settings: Settings, monkeypatch) -> None:
+    _patch_settings(settings, monkeypatch)
+    client = TestClient(app)
+    created = client.post("/api/projects", json={"title": "Large Print Novel"})
+    slug = created.json()["project"]["slug"]
+    patched = client.patch(
+        f"/api/projects/{slug}/config",
+        json={"print": {"trim_id": "compact", "large_print": True}},
+    )
+    assert patched.status_code == 200, patched.text
+    stored = ProjectService(settings).get(slug)["print"]
+    assert stored["trim_id"] == "compact"
+    assert "large_print" not in stored
+
+    before = dict(ProjectService(settings).get(slug))
+    merged = apply_config_override(
+        dict(before),
+        {"print": {"large_print": True, "trim_id": "compact"}},
+    )
+    assert merged["print"]["large_print"] is True
+    assert merged["print"]["scale_type_for_trim"] is False
+    assert merged["print"]["trim_id"] == "compact"
+    after = ProjectService(settings).get(slug)
+    assert "large_print" not in after["print"]
+    assert after["custom_styles"]["paragraph"]["normal"]["attrs"]["font_size_pt"] == 12
+
+    for trim_id, expected in (
+        ("pocket", "trade"),
+        ("compact", "trade"),
+        ("digest", "trade"),
+        ("trade", "trade"),
+        ("b_format", "royal"),
+        ("a5", "royal"),
+        ("royal", "royal"),
+    ):
+        upgraded = upgrade_trim_for_large_print({"trim_id": trim_id})
+        assert upgraded["trim_id"] == expected
+    custom_ok = upgrade_trim_for_large_print(
+        {
+            "trim_id": "custom",
+            "custom_width": 6.0,
+            "custom_height": 9.0,
+            "custom_unit": "in",
+        }
+    )
+    assert custom_ok["trim_id"] == "custom"
+    custom_us = upgrade_trim_for_large_print(
+        {
+            "trim_id": "custom",
+            "custom_width": 5.5,
+            "custom_height": 8.5,
+            "custom_unit": "in",
+        }
+    )
+    assert custom_us["trim_id"] == "trade"
+    custom_uk = upgrade_trim_for_large_print(
+        {
+            "trim_id": "custom",
+            "custom_width": 129,
+            "custom_height": 198,
+            "custom_unit": "mm",
+        }
+    )
+    assert custom_uk["trim_id"] == "royal"
+    assert (
+        large_print_trim_note({"trim_id": "compact"}, custom_us)
+        == "Trim size has been changed to 6×9. Adjust if desired."
+    )
+    assert (
+        large_print_trim_note({"trim_id": "a5"}, {"trim_id": "royal"})
+        == "Trim size has been changed to royal. Adjust if desired."
+    )
+    assert large_print_trim_note({"trim_id": "trade"}, {"trim_id": "trade"}) is None
+
+    bad = client.post(
+        f"/api/projects/{slug}/compile",
+        json={
+            "targets": ["pdf"],
+            "overrides": {"print": {"large_print": "yes"}},
+        },
+    )
+    assert bad.status_code == 400
 
 
 def test_alpha_flattens_to_white() -> None:

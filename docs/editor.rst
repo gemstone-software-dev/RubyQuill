@@ -188,7 +188,8 @@ Fonts
 Style faces are limited to **bundled core fonts** plus any **project fonts**
 you add under Fonts settings. Core families include Source Serif 4, Libre
 Baskerville, EB Garamond, Crimson Pro, Literata, Source Sans 3, IBM Plex
-Sans, Open Sans, Source Code Pro, IBM Plex Mono, and Courier Prime. Each
+Sans, Open Sans, Atkinson Hyperlegible Next, Source Code Pro, IBM Plex
+Mono, Courier Prime, and Atkinson Hyperlegible Mono. Each
 manuscript family ships roman and italic masters, so a style with **Italic**
 checked uses a true italic face in the editor and in print. Variable
 families expose the family's weight axis.
