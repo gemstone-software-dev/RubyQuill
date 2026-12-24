@@ -101,6 +101,8 @@ labels. HTML and EPUB keep the original color images and clickable links.
 
 These values feed the packages described in :ref:`help_compile`. Compile
 tabs can override these fields for a single job without saving here.
+**Large print** is a Compile Print overlay only; it is not stored in
+project settings. See :ref:`help_compile_large_print`.
 
 .. _help_settings_chapter:
 
@@ -144,9 +146,10 @@ Fonts
   and italic marks print with a real italic face. Variable families
   cover the family's weight axis. Core families are Source Serif 4,
   Libre Baskerville, EB Garamond, Crimson Pro, Literata, Source Sans 3,
-  IBM Plex Sans, Open Sans, Source Code Pro, IBM Plex Mono, and Courier
-  Prime. Courier Prime is the bundled typewriter face, with roman,
-  italic, bold, and bold italic.
+  IBM Plex Sans, Open Sans, Atkinson Hyperlegible Next, Source Code Pro,
+  IBM Plex Mono, Courier Prime, and Atkinson Hyperlegible Mono. Courier
+  Prime is the default typewriter face, with roman, italic, bold, and
+  bold italic.
 * Add **project fonts** from Google Fonts (stored as full WOFF2 masters
   under the project, including italic when the family has it). New faces
   appear in the style picker alongside core fonts. RubyQuill records whether

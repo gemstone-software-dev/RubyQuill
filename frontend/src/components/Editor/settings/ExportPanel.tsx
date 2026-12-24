@@ -156,7 +156,9 @@ export function ExportPanel({
         html_profile: htmlProfile,
         export_font_colors: exportFontColors,
         compile_targets: compileTargets,
-        print: printSettings,
+        print: (({ large_print: _largePrint, ...print }) => print)(
+          printSettings
+        ),
       });
       onSaved(res.project);
     } catch (e) {

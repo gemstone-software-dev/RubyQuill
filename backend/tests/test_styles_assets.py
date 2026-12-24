@@ -199,6 +199,8 @@ def test_core_fonts_endpoint(settings: Settings, monkeypatch) -> None:
     assert "Source Serif 4" in families
     assert "Literata" in families
     assert "Courier Prime" in families
+    assert "Atkinson Hyperlegible Next" in families
+    assert "Atkinson Hyperlegible Mono" in families
     assert "Noto Emoji" not in families
     emoji = client.get("/api/fonts/emoji")
     assert emoji.status_code == 200

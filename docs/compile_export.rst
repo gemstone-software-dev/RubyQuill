@@ -34,7 +34,7 @@ From the Project ribbon, choose **Compile**.
   default chapter header, and major-break ornament from the project
   image library, the same **Choose…** controls as Project settings. On
   **Emoji**, pick color and mono fonts from the bundled and project
-  faces.
+  faces. On **Print**, **Large print** restyles that PDF job only.
 * **Reset front matter templates** on the Export tab restores the
   binder role scenes under Front Matter → Default, recopies those
   bodies into any HTML / EPUB / Print override folders, and restores
@@ -45,6 +45,32 @@ artifact. One target downloads that file (HTML zip, ``.epub``, or
 ``.pdf``); mixed targets download a wrapper zip. RubyQuill keeps the
 newest three finished compile packages for the project and deletes older
 ones.
+
+.. _help_compile_large_print:
+
+Large print
+-----------
+
+**Large print** on the Compile **Print** tab is a one-off overlay for the
+print PDF. It does not change project settings, HTML, or EPUB. Opening
+Compile always starts with the box unchecked.
+
+When it is checked, that PDF job:
+
+* Sets body text to 18 pt Atkinson Hyperlegible Next, subheads to 20 pt,
+  and headings to 22 pt
+* Sets Code and Typewriter to Atkinson Hyperlegible Mono at 18 pt
+* Sets Normal line height to 1.25
+* Sets folios, running headers, and footnotes to 14 pt
+* Turns **Scale type for trim size** off so the 18 pt body is not reduced
+* Raises a too-small trim: US pocket, compact, and digest become 6×9;
+  UK B-Format and A5 become royal. A custom size already at least 6×9
+  stays. If the trim moved, Compile notes the change. You can still pick
+  another trim.
+
+Italics, first-line indents, and dual-upload margins stay as in the
+normal print compile. An author whose book is large print from the start
+sets Atkinson, 18 pt, and trim in project Styles and Export instead.
 
 What the HTML zip contains
 --------------------------

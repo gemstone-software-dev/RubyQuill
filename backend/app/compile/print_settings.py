@@ -30,6 +30,25 @@ NOTE_FLOOR_PT = 8.0
 TITLE_PAGE_PT = 22.0
 TITLE_AUTHOR_PT = 14.0
 
+LARGE_PRINT_BODY_PT = 18.0
+LARGE_PRINT_SUBHEAD_PT = 20.0
+LARGE_PRINT_HEADING_PT = 22.0
+LARGE_PRINT_LINE_HEIGHT = 1.25
+LARGE_PRINT_CHROME_PT = 14.0
+LARGE_PRINT_SANS = "Atkinson Hyperlegible Next"
+LARGE_PRINT_MONO = "Atkinson Hyperlegible Mono"
+LARGE_PRINT_HEADING_KEYS = frozenset(
+    {"heading_1", "section_title", "chapter_title", "book_title"}
+)
+LARGE_PRINT_SUBHEAD_KEYS = frozenset(
+    {"heading_2", "heading_3", "chapter_subtitle", "book_subtitle"}
+)
+LARGE_PRINT_MONO_PARAGRAPH_KEYS = frozenset({"typewriter"})
+LARGE_PRINT_MONO_CHARACTER_KEYS = frozenset({"code"})
+US_LARGE_PRINT_UPGRADES = frozenset({"pocket", "compact", "digest"})
+UK_LARGE_PRINT_UPGRADES = frozenset({"b_format", "a5"})
+UK_TRIM_IDS = frozenset({"b_format", "a5", "royal"})
+
 # Exact factors from the 12pt / 1.75 screen base. Compile scales current sizes.
 TRIM_TYPE_SCALE: dict[str, dict[str, float]] = {
     "pocket": {"factor": 0.80, "line_height": 1.30},
@@ -370,10 +389,123 @@ def scale_pt(size: float, factor: float) -> float:
     return round(float(size) * float(factor), 2)
 
 
+def print_large_print_enabled(print_settings: dict[str, Any] | None) -> bool:
+    """True when a compile job asked for the large-print overlay."""
+    if not isinstance(print_settings, dict):
+        return False
+    return print_settings.get("large_print") is True
+
+
+def compile_print_settings(raw: Any) -> dict[str, Any]:
+    """Normalize print settings for one compile job, keeping ``large_print``."""
+    out = normalize_print(raw)
+    if print_large_print_enabled(raw if isinstance(raw, dict) else None):
+        out["large_print"] = True
+        out["scale_type_for_trim"] = False
+    return out
+
+
+def upgrade_trim_for_large_print(print_settings: dict[str, Any] | None) -> dict[str, Any]:
+    """Raise a too-small trim for a large-print job. Compile does not apply this.
+
+    The Compile Print dialog upgrades trim so the author can still edit it.
+    PDF compile honors the trim on the job.
+    """
+    settings = normalize_print(print_settings)
+    trim_id = str(settings["trim_id"])
+    if trim_id == "custom":
+        width_in, height_in = trim_size_inches(settings)
+        if width_in >= 6.0 and height_in >= 9.0:
+            return settings
+        nearest = nearest_trim_id_for_width(width_in)
+        settings["trim_id"] = "royal" if nearest in UK_TRIM_IDS else "trade"
+        return settings
+    if trim_id in US_LARGE_PRINT_UPGRADES:
+        settings["trim_id"] = "trade"
+        return settings
+    if trim_id in UK_LARGE_PRINT_UPGRADES:
+        settings["trim_id"] = "royal"
+        return settings
+    return settings
+
+
+def large_print_trim_note(
+    before: dict[str, Any] | None, after: dict[str, Any] | None
+) -> str | None:
+    """Note shown when the large-print dialog upgrades trim."""
+    start = normalize_print(before)
+    end = normalize_print(after)
+    if (
+        start["trim_id"] == end["trim_id"]
+        and start["custom_width"] == end["custom_width"]
+        and start["custom_height"] == end["custom_height"]
+        and start["custom_unit"] == end["custom_unit"]
+    ):
+        return None
+    if end["trim_id"] == "royal":
+        return "Trim size has been changed to royal. Adjust if desired."
+    return "Trim size has been changed to 6×9. Adjust if desired."
+
+
+def apply_large_print_styles(
+    custom_styles: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Deep-copy styles and apply the APH large-print overlay."""
+    source = custom_styles if isinstance(custom_styles, dict) else {}
+    out = deepcopy(source)
+    paragraphs = out.setdefault("paragraph", {})
+    if not isinstance(paragraphs, dict):
+        paragraphs = {}
+        out["paragraph"] = paragraphs
+    for key, style in list(paragraphs.items()):
+        if not isinstance(style, dict):
+            continue
+        attrs = style.get("attrs")
+        if not isinstance(attrs, dict):
+            attrs = {}
+            style["attrs"] = attrs
+        if key in LARGE_PRINT_HEADING_KEYS:
+            attrs["font_size_pt"] = LARGE_PRINT_HEADING_PT
+        elif key in LARGE_PRINT_SUBHEAD_KEYS:
+            attrs["font_size_pt"] = LARGE_PRINT_SUBHEAD_PT
+        else:
+            attrs["font_size_pt"] = LARGE_PRINT_BODY_PT
+        attrs["font_family"] = (
+            LARGE_PRINT_MONO
+            if key in LARGE_PRINT_MONO_PARAGRAPH_KEYS
+            else LARGE_PRINT_SANS
+        )
+        leading = attrs.get("line_height")
+        if key == "normal" or (
+            isinstance(leading, (int, float))
+            and abs(float(leading) - SCREEN_BODY_LINE_HEIGHT) < 0.001
+        ):
+            attrs["line_height"] = LARGE_PRINT_LINE_HEIGHT
+    characters = out.setdefault("character", {})
+    if not isinstance(characters, dict):
+        characters = {}
+        out["character"] = characters
+    for key, style in list(characters.items()):
+        if not isinstance(style, dict):
+            continue
+        attrs = style.get("attrs")
+        if not isinstance(attrs, dict):
+            attrs = {}
+            style["attrs"] = attrs
+        if key in LARGE_PRINT_MONO_CHARACTER_KEYS:
+            attrs["font_family"] = LARGE_PRINT_MONO
+            attrs["font_size_pt"] = LARGE_PRINT_BODY_PT
+        elif attrs.get("font_family"):
+            attrs["font_family"] = LARGE_PRINT_SANS
+    return out
+
+
 def print_type_scale(print_settings: dict[str, Any] | None) -> dict[str, Any]:
     """Return the trim type-scale transform for a print job."""
     settings = normalize_print(print_settings)
     enabled = bool(settings.get("scale_type_for_trim", True))
+    if print_large_print_enabled(print_settings):
+        enabled = False
     trim_id = str(settings["trim_id"])
     if trim_id == "custom":
         width_in, _height_in = trim_size_inches(settings)
@@ -448,6 +580,16 @@ def print_type_metrics(
     scale = print_type_scale(print_settings)
     enabled = bool(scale["enabled"])
     factor = float(scale["factor"])
+    if print_large_print_enabled(print_settings):
+        return {
+            "body_pt": LARGE_PRINT_BODY_PT,
+            "line_height": LARGE_PRINT_LINE_HEIGHT,
+            "leading_em": LARGE_PRINT_LINE_HEIGHT - 1.0,
+            "chrome_pt": LARGE_PRINT_CHROME_PT,
+            "title_pt": LARGE_PRINT_HEADING_PT,
+            "author_pt": LARGE_PRINT_BODY_PT,
+            "factor": 1.0,
+        }
     if not enabled:
         return {
             "body_pt": DEFAULT_BODY_PT,

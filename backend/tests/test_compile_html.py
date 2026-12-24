@@ -661,3 +661,26 @@ def test_html_title_page_subtitle_and_mono(project, settings, monkeypatch):
         index_sub = zf.read("index.html").decode("utf-8")
     assert "A Tide of Ash" in index_sub
     assert 'class="rq-book-subtitle"' in index_sub
+
+
+def test_html_compile_ignores_large_print_override(
+    cinder_crown_project, settings, monkeypatch
+):
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    svc = ProjectService(settings)
+    before = svc.get(slug)["custom_styles"]
+    job_id = uuid7_str()
+    zip_path = render_html_book_zip(
+        slug,
+        job_id=job_id,
+        settings=settings,
+        config_override={"print": {"large_print": True}},
+    )
+    with zipfile.ZipFile(zip_path) as zf:
+        css = zf.read("css/book.css").decode("utf-8")
+    assert "Atkinson Hyperlegible Next" not in css
+    assert "Source Serif 4" in css
+    after = svc.get(slug)
+    assert after["custom_styles"] == before
+    assert "large_print" not in after["print"]

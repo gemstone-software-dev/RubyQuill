@@ -26,6 +26,7 @@ export type HelpTopic =
   | "settings_footnotes"
   | "settings_substitutions"
   | "compile"
+  | "compile_large_print"
   | "backup"
   | "sessions"
   | "shortcuts"
@@ -56,6 +57,7 @@ const HELP_MAP: Record<HelpTopic, string> = {
   settings_substitutions:
     "/help/project_settings.html#help-settings-substitutions",
   compile: "/help/compile_export.html#help-compile",
+  compile_large_print: "/help/compile_export.html#help-compile-large-print",
   backup: "/help/backup_restore.html#help-backup",
   sessions: "/help/sessions.html#help-sessions",
   shortcuts: "/help/shortcuts.html#help-shortcuts",

@@ -35,8 +35,10 @@ import { saveCompileBlob } from "@/lib/downloadCompile";
 import {
   TRIM_GROUPS,
   TRIM_HELP,
+  largePrintTrimNote,
   printFromConfig,
   printTypeScaleHint,
+  upgradeTrimForLargePrint,
   type PrintSettings,
   type TrimId,
 } from "@/lib/printTrim";
@@ -176,6 +178,20 @@ export function CompileDialog({
   const [overrides, setOverrides] = useState<CompileOverrides>(() =>
     overridesFromConfig(projectConfig)
   );
+  const [largePrintTrimNoteText, setLargePrintTrimNoteText] = useState<
+    string | null
+  >(null);
+  const largePrintRestore = useRef<{
+    trim_id: TrimId;
+    custom_width: number;
+    custom_height: number;
+    custom_unit: PrintSettings["custom_unit"];
+    scale_type_for_trim: boolean;
+    applied_trim_id: TrimId;
+    applied_custom_width: number;
+    applied_custom_height: number;
+    applied_custom_unit: PrintSettings["custom_unit"];
+  } | null>(null);
   const [resetting, setResetting] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerKind, setPickerKind] = useState<AssetPickerKind>("imprint");
@@ -205,6 +221,8 @@ export function CompileDialog({
     setTargetEpub(targets.includes("epub"));
     setTargetPdf(targets.includes("pdf"));
     setOverrides(overridesFromConfig(projectConfig));
+    setLargePrintTrimNoteText(null);
+    largePrintRestore.current = null;
     // Prefill once when the dialog opens. Later projectConfig refreshes
     // must not wipe in-progress compile overrides.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -606,20 +624,109 @@ export function CompileDialog({
 
               {tab === "print" && (
                 <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(overrides.print.large_print)}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setOverrides((prev) => {
+                            if (checked) {
+                              const upgraded = upgradeTrimForLargePrint(
+                                prev.print
+                              );
+                              largePrintRestore.current = {
+                                trim_id: prev.print.trim_id,
+                                custom_width: prev.print.custom_width,
+                                custom_height: prev.print.custom_height,
+                                custom_unit: prev.print.custom_unit,
+                                scale_type_for_trim:
+                                  prev.print.scale_type_for_trim,
+                                applied_trim_id: upgraded.trim_id,
+                                applied_custom_width: upgraded.custom_width,
+                                applied_custom_height: upgraded.custom_height,
+                                applied_custom_unit: upgraded.custom_unit,
+                              };
+                              setLargePrintTrimNoteText(
+                                largePrintTrimNote(prev.print, upgraded)
+                              );
+                              return {
+                                ...prev,
+                                print: {
+                                  ...upgraded,
+                                  large_print: true,
+                                  scale_type_for_trim: false,
+                                },
+                              };
+                            }
+                            const restore = largePrintRestore.current;
+                            largePrintRestore.current = null;
+                            setLargePrintTrimNoteText(null);
+                            const trimUnchanged =
+                              restore &&
+                              prev.print.trim_id === restore.applied_trim_id &&
+                              prev.print.custom_width ===
+                                restore.applied_custom_width &&
+                              prev.print.custom_height ===
+                                restore.applied_custom_height &&
+                              prev.print.custom_unit ===
+                                restore.applied_custom_unit;
+                            const scaleUnchanged =
+                              restore &&
+                              prev.print.scale_type_for_trim === false;
+                            return {
+                              ...prev,
+                              print: {
+                                ...prev.print,
+                                large_print: false,
+                                trim_id: trimUnchanged
+                                  ? restore.trim_id
+                                  : prev.print.trim_id,
+                                custom_width: trimUnchanged
+                                  ? restore.custom_width
+                                  : prev.print.custom_width,
+                                custom_height: trimUnchanged
+                                  ? restore.custom_height
+                                  : prev.print.custom_height,
+                                custom_unit: trimUnchanged
+                                  ? restore.custom_unit
+                                  : prev.print.custom_unit,
+                                scale_type_for_trim: scaleUnchanged
+                                  ? restore.scale_type_for_trim
+                                  : prev.print.scale_type_for_trim,
+                              },
+                            };
+                          });
+                        }}
+                      />
+                      <span>Large print</span>
+                    </label>
+                    <HelpButton
+                      topic="compile_large_print"
+                      title="Help: Large print"
+                    />
+                  </div>
+                  {largePrintTrimNoteText && (
+                    <p className="text-xs text-ink-500">
+                      {largePrintTrimNoteText}
+                    </p>
+                  )}
                   <label className="flex flex-col gap-1">
                     <span className="text-ink-700">Trim size</span>
                     <select
                       className={fieldClass}
                       value={overrides.print.trim_id}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        setLargePrintTrimNoteText(null);
                         setOverrides((prev) => ({
                           ...prev,
                           print: {
                             ...prev.print,
                             trim_id: e.target.value as TrimId,
                           },
-                        }))
-                      }
+                        }));
+                      }}
                     >
                       {TRIM_GROUPS.map((group) => (
                         <optgroup key={group.label} label={group.label}>

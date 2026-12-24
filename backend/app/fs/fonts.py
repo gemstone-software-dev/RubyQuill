@@ -30,9 +30,11 @@ CORE_FONTS: list[dict[str, str]] = [
     {"family": "Source Sans 3", "role": "sans"},
     {"family": "IBM Plex Sans", "role": "sans"},
     {"family": "Open Sans", "role": "sans"},
+    {"family": "Atkinson Hyperlegible Next", "role": "sans"},
     {"family": "Source Code Pro", "role": "mono"},
     {"family": "IBM Plex Mono", "role": "mono"},
     {"family": "Courier Prime", "role": "mono"},
+    {"family": "Atkinson Hyperlegible Mono", "role": "mono"},
 ]
 
 EMOJI_FONTS: list[dict[str, str]] = [

@@ -12,7 +12,7 @@ from app.compile.isbns import (
     validate_isbn_rows,
     validate_isbn_value,
 )
-from app.compile.print_settings import normalize_print
+from app.compile.print_settings import compile_print_settings, normalize_print
 from app.fs.fonts import EMOJI_EXPORT_MODES
 
 NULLABLE_OVERRIDE_KEYS = frozenset(
@@ -37,6 +37,10 @@ def validate_compile_overrides(overrides: dict[str, Any] | None) -> None:
         if not isinstance(overrides["print"], dict):
             raise ValueError("print override must be an object")
         normalize_print(overrides["print"], strict=True)
+        if "large_print" in overrides["print"] and not isinstance(
+            overrides["print"].get("large_print"), bool
+        ):
+            raise ValueError("print.large_print must be a boolean")
     if "footnote_placement" in overrides and overrides["footnote_placement"] is not None:
         placement = str(overrides["footnote_placement"]).strip()
         if placement not in _FOOTNOTE_PLACEMENTS:
@@ -105,7 +109,12 @@ def apply_config_override(
         merged = dict(normalize_print(config.get("print")))
         if isinstance(overrides["print"], dict):
             merged.update(overrides["print"])
-        config["print"] = normalize_print(merged, strict=True)
+        config["print"] = compile_print_settings(merged)
+        if merged.get("large_print") is True:
+            config["print"]["large_print"] = True
+            config["print"]["scale_type_for_trim"] = False
+        else:
+            config["print"].pop("large_print", None)
     if "chapter_heading_format" in config:
         config["chapter_heading_format"] = normalize_chapter_heading_format(
             config.get("chapter_heading_format")

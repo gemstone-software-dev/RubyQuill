@@ -29,6 +29,7 @@ export type PrintSettings = {
   chapter_recto: boolean;
   even_page_count: boolean;
   scale_type_for_trim: boolean;
+  large_print?: boolean;
   url_mode: PrintUrlMode;
   url_marker_style: PrintUrlMarkerStyle;
   url_placement: PrintUrlPlacement;
@@ -152,10 +153,78 @@ function formatPt(value: number): string {
   return Number.isInteger(rounded) ? String(rounded) : String(rounded);
 }
 
+const US_LARGE_PRINT_UPGRADES: ReadonlySet<TrimId> = new Set([
+  "pocket",
+  "compact",
+  "digest",
+]);
+const UK_LARGE_PRINT_UPGRADES: ReadonlySet<TrimId> = new Set([
+  "b_format",
+  "a5",
+]);
+const UK_TRIM_IDS: ReadonlySet<TrimId> = new Set([
+  "b_format",
+  "a5",
+  "royal",
+]);
+
+function customTrimInches(print: PrintSettings): { width: number; height: number } {
+  if (print.custom_unit === "mm") {
+    return {
+      width: print.custom_width / 25.4,
+      height: print.custom_height / 25.4,
+    };
+  }
+  return { width: print.custom_width, height: print.custom_height };
+}
+
+/** Raise a too-small trim for a large-print job. Author can still edit it. */
+export function upgradeTrimForLargePrint(print: PrintSettings): PrintSettings {
+  if (print.trim_id === "custom") {
+    const size = customTrimInches(print);
+    if (size.width >= 6 && size.height >= 9) {
+      return print;
+    }
+    const nearest = nearestTrimId(size.width);
+    return {
+      ...print,
+      trim_id: UK_TRIM_IDS.has(nearest) ? "royal" : "trade",
+    };
+  }
+  if (US_LARGE_PRINT_UPGRADES.has(print.trim_id)) {
+    return { ...print, trim_id: "trade" };
+  }
+  if (UK_LARGE_PRINT_UPGRADES.has(print.trim_id)) {
+    return { ...print, trim_id: "royal" };
+  }
+  return print;
+}
+
+export function largePrintTrimNote(
+  before: PrintSettings,
+  after: PrintSettings
+): string | null {
+  if (
+    before.trim_id === after.trim_id &&
+    before.custom_width === after.custom_width &&
+    before.custom_height === after.custom_height &&
+    before.custom_unit === after.custom_unit
+  ) {
+    return null;
+  }
+  if (after.trim_id === "royal") {
+    return "Trim size has been changed to royal. Adjust if desired.";
+  }
+  return "Trim size has been changed to 6×9. Adjust if desired.";
+}
+
 export function printTypeScaleHint(
   print: PrintSettings,
   bodyPt = 12
 ): string {
+  if (print.large_print) {
+    return "Large print uses 18pt Atkinson Hyperlegible Next. Trim type scaling is off for this job.";
+  }
   if (!print.scale_type_for_trim) {
     return "Print PDF uses the project type sizes.";
   }
@@ -206,6 +275,7 @@ export function printFromConfig(raw: unknown): PrintSettings {
     chapter_recto: data.chapter_recto !== false,
     even_page_count: data.even_page_count !== false,
     scale_type_for_trim: data.scale_type_for_trim !== false,
+    large_print: false,
     url_mode: urlMode,
     url_marker_style: urlMarker,
     url_placement: urlPlacement,

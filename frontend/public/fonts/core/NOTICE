@@ -34,6 +34,14 @@ upstream; see each project for the authoritative notice):
   Open Sans
     Copyright Steve Matteson / Google LLC et al.
 
+  Atkinson Hyperlegible Next
+    Copyright 2020-2024 The Atkinson Hyperlegible Next Project Authors
+    (https://github.com/googlefonts/atkinson-hyperlegible-next).
+
+  Atkinson Hyperlegible Mono
+    Copyright 2020-2024 The Atkinson Hyperlegible Mono Project Authors
+    (https://github.com/googlefonts/atkinson-hyperlegible-next-mono).
+
   Noto Emoji
     Copyright Google LLC. Licensed under OFL-1.1
     (https://github.com/googlefonts/noto-emoji). Monochrome emoji fallback.
