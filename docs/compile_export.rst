@@ -61,7 +61,8 @@ When it is checked, that PDF job:
   and headings to 22 pt
 * Sets Code and Typewriter to Atkinson Hyperlegible Mono at 18 pt
 * Sets Normal line height to 1.25
-* Sets folios, running headers, and footnotes to 14 pt
+* Sets folios and running headers to 14 pt
+* Sets footnotes to 18 pt
 * Turns **Scale type for trim size** off so the 18 pt body is not reduced
 * Raises a too-small trim: US pocket, compact, and digest become 6×9;
   UK B-Format and A5 become royal. A custom size already at least 6×9

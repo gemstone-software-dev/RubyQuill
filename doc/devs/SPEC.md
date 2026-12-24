@@ -355,7 +355,7 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `chapter_recto` | `true` | Chapters, sections, and TOC start on a recto; blank verso inserted when needed. Dedication and content note always start on a recto. |
 | `even_page_count` | `true` | Append a blank verso when the last page is odd. |
 | `scale_type_for_trim` | `true` | Scale print type from current sizes and retarget Normal line height `1.75`. Pocket `0.80` / `1.30`; compact and B-format `0.85` / `1.35`; digest and A5 `0.88` / `1.38`; trade and Royal `0.90` / `1.40`. Custom uses the nearest named trim by width. |
-| `large_print` | compile-only | Not stored on the project. Compile Print may send `print.large_print: true` for one PDF job. Overlay: Atkinson Hyperlegible Next; body 18pt; subheads 20pt; headings 22pt; Code/Typewriter Atkinson Hyperlegible Mono 18pt; Normal line height 1.25; chrome 14pt; force `scale_type_for_trim` off. HTML and EPUB ignore the flag. PATCH drops it. |
+| `large_print` | compile-only | Not stored on the project. Compile Print may send `print.large_print: true` for one PDF job. Overlay: Atkinson Hyperlegible Next; body 18pt; subheads 20pt; headings 22pt; Code/Typewriter Atkinson Hyperlegible Mono 18pt; Normal line height 1.25; chrome 14pt; footnotes 18pt; force `scale_type_for_trim` off. HTML and EPUB ignore the flag. PATCH drops it. |
 | `url_mode` | `notes` | Print URL display: `notes`, `markdown` (link text only), or `inline` (replace text with the destination). |
 | `url_marker_style` | `alpha` | URL-note markers: `alpha` (`a, b, c`) or `roman` (`i, ii, iii`). Used when `url_mode` is `notes`. |
 | `url_placement` | `end-of-chapter` | URL-note collection: `end-of-chapter` or `back-matter`. Used when `url_mode` is `notes`. |
