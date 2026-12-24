@@ -29,7 +29,7 @@ LICENSE files in the local venv used for this audit):
 | uvicorn | BSD-3-Clause | |
 | pydantic | MIT | |
 | websockets | BSD-3-Clause | |
-| httpx | BSD-3-Clause | |
+| httpx2 | BSD-3-Clause | Font download client; Starlette `TestClient` |
 | tomli-w | MIT | |
 | python-multipart | Apache-2.0 | |
 | pytest | MIT | dev |
@@ -44,8 +44,8 @@ LICENSE files in the local venv used for this audit):
 | typst | Apache-2.0 | typst-py bindings; print PDF 1.4 compile (`import typst`) |
 
 Notable transitive licenses (also compatible): Starlette (BSD-3-Clause),
-certifi (MPL-2.0), `typing_extensions` (PSF-2.0), packaging
-(Apache-2.0 OR BSD-2-Clause).
+httpcore2 (BSD-3-Clause), truststore (MIT), certifi (MPL-2.0),
+`typing_extensions` (PSF-2.0), packaging (Apache-2.0 OR BSD-2-Clause).
 
 ### Spellcheck dictionary (via Spylls)
 

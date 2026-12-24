@@ -7,7 +7,7 @@ import re
 from io import BytesIO
 from pathlib import Path
 from typing import Any
-import httpx
+import httpx2
 
 from app.config import Settings, get_settings
 from app.fs.assets import fonts_dir
@@ -137,7 +137,7 @@ async def search_google_fonts(query: str, limit: int = 25) -> list[dict[str, Any
     if not q:
         return []
     if _fontsource_cache is None:
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx2.AsyncClient(timeout=30.0) as client:
             res = await client.get("https://api.fontsource.org/v1/fonts")
             res.raise_for_status()
             _fontsource_cache = res.json()
@@ -178,7 +178,7 @@ def _google_dir_candidates(family: str, font_id: str | None) -> list[str]:
 async def _fontsource_id_for_family(family: str) -> str | None:
     global _fontsource_cache
     if _fontsource_cache is None:
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx2.AsyncClient(timeout=30.0) as client:
             res = await client.get("https://api.fontsource.org/v1/fonts")
             res.raise_for_status()
             _fontsource_cache = res.json()
@@ -228,7 +228,7 @@ def _ttf_to_woff2_bytes(ttf_bytes: bytes) -> tuple[bytes, dict[str, Any]]:
 
 
 async def _list_google_fonts_dir(
-    client: httpx.AsyncClient, dirname: str
+    client: httpx2.AsyncClient, dirname: str
 ) -> tuple[str, list[dict[str, Any]]] | None:
     headers = {
         "Accept": "application/vnd.github+json",
@@ -249,7 +249,7 @@ async def _list_google_fonts_dir(
 
 
 async def _resolve_google_listing(
-    client: httpx.AsyncClient, family: str, font_id: str | None
+    client: httpx2.AsyncClient, family: str, font_id: str | None
 ) -> tuple[str, list[dict[str, Any]]]:
     for dirname in _google_dir_candidates(family, font_id):
         found = await _list_google_fonts_dir(client, dirname)
@@ -317,7 +317,7 @@ async def download_google_font(
     font_id = await _fontsource_id_for_family(family)
     headers = {"User-Agent": "RubyQuill"}
 
-    async with httpx.AsyncClient(timeout=60.0, follow_redirects=True) as client:
+    async with httpx2.AsyncClient(timeout=60.0, follow_redirects=True) as client:
         license_dir, listing = await _resolve_google_listing(client, family, font_id)
         masters = _pick_master_ttfs(listing)
         if not masters:
@@ -378,7 +378,7 @@ async def download_google_font(
 
 
 def _list_google_fonts_dir_sync(
-    client: httpx.Client, dirname: str
+    client: httpx2.Client, dirname: str
 ) -> tuple[str, list[dict[str, Any]]] | None:
     headers = {
         "Accept": "application/vnd.github+json",
@@ -410,7 +410,7 @@ def ensure_project_font_licenses(
     if not fonts:
         return []
     changed = False
-    with httpx.Client(timeout=60.0, follow_redirects=True) as client:
+    with httpx2.Client(timeout=60.0, follow_redirects=True) as client:
         for entry in fonts:
             if not isinstance(entry, dict):
                 continue

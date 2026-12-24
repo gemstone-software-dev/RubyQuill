@@ -243,7 +243,7 @@ def test_google_download_records_license(
         return "demo"
 
     monkeypatch.setattr(fonts_fs, "_resolve_google_listing", fake_resolve)
-    monkeypatch.setattr(fonts_fs.httpx, "AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr(fonts_fs.httpx2, "AsyncClient", FakeAsyncClient)
     monkeypatch.setattr(fonts_fs, "_fontsource_id_for_family", fake_id)
 
     res = client.post(
@@ -300,7 +300,7 @@ def test_ensure_backfills_license(
             mock.raise_for_status = MagicMock()
             return mock
 
-    monkeypatch.setattr(fonts_fs.httpx, "Client", FakeClient)
+    monkeypatch.setattr(fonts_fs.httpx2, "Client", FakeClient)
     fonts = fonts_fs.ensure_project_font_licenses(slug, settings=settings)
     assert fonts[0]["license"] == LICENSE_OFL
 
