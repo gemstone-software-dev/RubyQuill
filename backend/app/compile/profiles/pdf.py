@@ -190,6 +190,9 @@ def _typst_preamble(
     note_pt = format_pt(metrics.get("note_pt", metrics["chrome_pt"]))
     body_pt = format_pt(metrics["body_pt"])
     leading_em = format_pt(metrics["leading_em"])
+    large_print = bool(cfg.get("large_print"))
+    hyphenate = "false" if large_print else "true"
+    body_indent = "0em" if large_print else "1.5em"
     return "\n".join(
         [
             f'#let rq-front-folios = "{front_folios}"',
@@ -282,7 +285,7 @@ def _typst_preamble(
             "    }",
             "  },",
             ")",
-            f'#set text(font: ({font_list}), size: {body_pt}pt, fill: {fill}, lang: "en", hyphenate: true)',
+            f'#set text(font: ({font_list}), size: {body_pt}pt, fill: {fill}, lang: "en", hyphenate: {hyphenate})',
             f"#show link: set text(fill: {fill})",
             "#let rq-url-text(url) = {",
             "  set text(hyphenate: false)",
@@ -290,7 +293,7 @@ def _typst_preamble(
             '    if "/#?&=_-".contains(c) { c + sym.zws } else { c }',
             "  }).join()",
             "}",
-            f"#set par(justify: true, leading: {leading_em}em, first-line-indent: 1.5em)",
+            f"#set par(justify: true, leading: {leading_em}em, first-line-indent: {body_indent})",
             "#show heading: set par(first-line-indent: 0em)",
             "#show heading: set block(sticky: true)",
             "#show heading: set text(hyphenate: false)",

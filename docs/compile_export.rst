@@ -64,14 +64,17 @@ When it is checked, that PDF job:
 * Sets folios and running headers to 14 pt
 * Sets footnotes to 18 pt
 * Turns **Scale type for trim size** off so the 18 pt body is not reduced
+* Turns hyphenation off
+* Drops first-line paragraph indent; paragraph spacing already separates
+  blocks
 * Raises a too-small trim: US pocket, compact, and digest become 6×9;
   UK B-Format and A5 become royal. A custom size already at least 6×9
   stays. If the trim moved, Compile notes the change. You can still pick
   another trim.
 
-Italics, first-line indents, and dual-upload margins stay as in the
-normal print compile. An author whose book is large print from the start
-sets Atkinson, 18 pt, and trim in project Styles and Export instead.
+Italics and dual-upload margins stay as in the normal print compile. An
+author whose book is large print from the start sets Atkinson, 18 pt,
+and trim in project Styles and Export instead.
 
 What the HTML zip contains
 --------------------------

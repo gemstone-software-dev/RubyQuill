@@ -296,9 +296,11 @@ def test_large_print_overlay_sizes_faces_and_metrics() -> None:
         "Atkinson Hyperlegible Mono"
     )
     assert overlay["character"]["code"]["attrs"]["font_size_pt"] == 18
-    assert para["normal"]["attrs"]["first_line_indent_em"] == 1.5
+    assert para["normal"]["attrs"]["first_line_indent_em"] == 0
+    assert para["block_quote"]["attrs"]["first_line_indent_em"] == 0
     assert styles["paragraph"]["normal"]["attrs"]["font_size_pt"] == 12
     assert styles["paragraph"]["normal"]["attrs"]["font_family"] == "Source Serif 4"
+    assert styles["paragraph"]["normal"]["attrs"]["first_line_indent_em"] == 1.5
 
     job = {"trim_id": "trade", "large_print": True, "scale_type_for_trim": True}
     assert print_type_scale(job)["enabled"] is False

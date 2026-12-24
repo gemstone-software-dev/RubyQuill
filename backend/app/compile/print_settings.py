@@ -482,6 +482,7 @@ def apply_large_print_styles(
             and abs(float(leading) - SCREEN_BODY_LINE_HEIGHT) < 0.001
         ):
             attrs["line_height"] = LARGE_PRINT_LINE_HEIGHT
+        attrs["first_line_indent_em"] = 0
     characters = out.setdefault("character", {})
     if not isinstance(characters, dict):
         characters = {}
