@@ -460,6 +460,7 @@ export function IdeShell({
   >(null);
   const [lineageRecords, setLineageRecords] = useState<LineageRecord[]>([]);
   const [serverAnchors, setServerAnchors] = useState<AnchorTarget[]>([]);
+  const liveAnchorsBySceneRef = useRef(new Map<string, AnchorTarget[]>());
   const [scrollToAnchor, setScrollToAnchor] = useState<string | null>(null);
   const [selectedLoreId, setSelectedLoreId] = useState<string | null>(null);
   const [customStyles, setCustomStyles] = useState<CustomStyles | undefined>();
@@ -770,6 +771,21 @@ export function IdeShell({
     []
   );
 
+  const refreshAnchors = useCallback(async () => {
+    try {
+      const anchors = await api.listAnchors(projectSlug);
+      setServerAnchors(
+        anchors.anchors.map((anchor) => ({
+          slug: anchor.slug,
+          sceneId: anchor.scene_id,
+          sceneTitle: anchor.scene_title,
+        }))
+      );
+    } catch (e) {
+      console.error(e);
+    }
+  }, [projectSlug]);
+
   const refreshBinder = useCallback(async () => {
     const [binder, trash] = await Promise.all([
       api.getTree(projectSlug),
@@ -1012,9 +1028,10 @@ export function IdeShell({
       if (result.focus_id) {
         setSceneId(result.focus_id);
       }
+      void refreshAnchors();
       return result;
     },
-    [projectSlug, readOnly, chapterAnnotationsForCommit, caretSceneId]
+    [projectSlug, readOnly, chapterAnnotationsForCommit, caretSceneId, refreshAnchors]
   );
 
   const discardChapterEdit = useCallback(async () => {
@@ -1040,6 +1057,7 @@ export function IdeShell({
             sceneEditorRef.current?.getHTML() || htmlRef.current
           );
           dirtyRef.current = false;
+          void refreshAnchors();
         } finally {
           setSaving(false);
         }
@@ -1064,11 +1082,12 @@ export function IdeShell({
           characters: result.character_count ?? fallback.characters,
         });
         dirtyRef.current = false;
+        void refreshAnchors();
       } finally {
         setSaving(false);
       }
     },
-    [projectSlug, readOnly, scene?.meta.title, patchSceneCounts]
+    [projectSlug, readOnly, scene?.meta.title, patchSceneCounts, refreshAnchors]
   );
 
   const enterChapterEdit = useCallback(
@@ -1167,12 +1186,13 @@ export function IdeShell({
               restore_point.character_count ?? fallback.characters,
           });
         }
+        void refreshAnchors();
         return restore_point;
       } finally {
         setSaving(false);
       }
     },
-    [projectSlug, readOnly, scene?.meta.title, patchSceneCounts, commitChapterEdit]
+    [projectSlug, readOnly, scene?.meta.title, patchSceneCounts, commitChapterEdit, refreshAnchors]
   );
 
   // Idle / max flush when dirty (shared uses cloud-friendly cadence)
@@ -1535,10 +1555,21 @@ export function IdeShell({
           scene?.meta?.title || scene?.title || "Scene"
         )
       : [];
-    const merged = [
-      ...serverAnchors.filter((anchor) => anchor.sceneId !== sceneId),
-      ...local,
-    ];
+    const cache = liveAnchorsBySceneRef.current;
+    if (sceneId) cache.set(sceneId, local);
+    const mergedBySlug = new Map<string, AnchorTarget>();
+    for (const anchor of serverAnchors) {
+      if (anchor.sceneId !== sceneId) mergedBySlug.set(anchor.slug, anchor);
+    }
+    for (const [cachedSceneId, cached] of cache) {
+      if (cachedSceneId === sceneId) continue;
+      for (const [slug, anchor] of mergedBySlug) {
+        if (anchor.sceneId === cachedSceneId) mergedBySlug.delete(slug);
+      }
+      for (const anchor of cached) mergedBySlug.set(anchor.slug, anchor);
+    }
+    for (const anchor of local) mergedBySlug.set(anchor.slug, anchor);
+    const merged = [...mergedBySlug.values()];
     setXrefIndex(
       indexFromTrees(tree, frontMatter, backMatter, lineageRecords, merged)
     );
