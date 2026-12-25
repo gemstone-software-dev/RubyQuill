@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -493,3 +494,71 @@ def test_epub_compile_ignores_large_print_override(
     after = svc.get(slug)
     assert after["custom_styles"] == before
     assert "large_print" not in after["print"]
+
+
+def _write_default_role_body(root: Path, role: str, body: str) -> None:
+    folder = root / "front_matter" / "variations" / "default"
+    meta = json.loads((folder / "_folder.json").read_text(encoding="utf-8"))
+    for sid in meta.get("order") or []:
+        sm = json.loads((folder / f"{sid}.json").read_text(encoding="utf-8"))
+        if sm.get("epub_role") == role:
+            html_path = folder / f"{sid}.html"
+            raw = html_path.read_text(encoding="utf-8")
+            header, _, _rest = raw.partition("-->")
+            html_path.write_text(f"{header}-->\n{body}", encoding="utf-8")
+            return
+    raise AssertionError(f"{role} role scene missing")
+
+
+def test_epub_content_note_and_dedication_paragraphs(
+    cinder_crown_project, settings, monkeypatch
+):
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    svc = ProjectService(settings)
+    root = Path(svc.get(slug)["path"])
+    svc.update(
+        slug,
+        {
+            "content_note": "Watch for dragons.\nKeep a torch handy.\n\nNo refunds.",
+            "dedication": "For the night shift\nand the day shift.\n\nAnd the editor.",
+        },
+    )
+    job_id = uuid7_str()
+    (root / "_exports" / job_id).mkdir(parents=True, exist_ok=True)
+    epub_path = render_epub(slug, job_id=job_id, settings=settings)
+    with zipfile.ZipFile(epub_path) as zf:
+        note = zf.read("EPUB/xhtml/content-note.xhtml").decode("utf-8")
+        dedic = zf.read("EPUB/xhtml/dedication.xhtml").decode("utf-8")
+        _parse_xml(note)
+        _parse_xml(dedic)
+    assert "Watch for dragons.<br />Keep a torch handy." in note
+    assert "No refunds." in note
+    assert note.count('class="rq-content-note"') >= 2
+    assert "For the night shift<br />and the day shift." in dedic
+    assert "And the editor." in dedic
+    assert dedic.count('class="rq-dedication"') >= 2
+
+
+def test_epub_old_stock_content_note_unwraps(
+    cinder_crown_project, settings, monkeypatch
+):
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    svc = ProjectService(settings)
+    root = Path(svc.get(slug)["path"])
+    svc.update(slug, {"content_note": "First warning.\n\nSecond warning."})
+    _write_default_role_body(
+        root,
+        "content_note",
+        '<p class="rq-content-note" data-rq-epub-role="content_note"><$content_note></p>\n',
+    )
+    job_id = uuid7_str()
+    (root / "_exports" / job_id).mkdir(parents=True, exist_ok=True)
+    epub_path = render_epub(slug, job_id=job_id, settings=settings)
+    with zipfile.ZipFile(epub_path) as zf:
+        note = zf.read("EPUB/xhtml/content-note.xhtml").decode("utf-8")
+        _parse_xml(note)
+    assert "First warning." in note
+    assert "Second warning." in note
+    assert note.count("<p ") >= 2

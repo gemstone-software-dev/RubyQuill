@@ -21,7 +21,12 @@ from app.compile.ir import (
     base_placeholder_values,
     build_compile_ir,
 )
-from app.compile.placeholders import expand_placeholders, normalize_var_spans_to_tokens
+from app.compile.placeholders import (
+    adapt_role_paragraph_html,
+    expand_placeholders,
+    normalize_var_spans_to_tokens,
+    split_plain_paragraphs,
+)
 from app.compile.semantic_mono import ensure_semantic_mono_html
 from app.compile.print_fonts import faces_with_smcp, prepare_print_fonts
 from app.compile.print_images import prepare_print_image, prepare_stock_ornament
@@ -397,6 +402,7 @@ def _expand_print_role_html(ir: CompileIR, role: str) -> str:
         expanded = _EMPTY_SUBTITLE_RE.sub("", expanded)
     if role == "copyright":
         expanded = _EMPTY_COPYRIGHT_LINE_RE.sub("", expanded)
+    expanded = adapt_role_paragraph_html(expanded, role)
     return ensure_semantic_mono_html(expanded)
 
 
@@ -425,7 +431,7 @@ def _role_plain_page(
         f"{opener}"
         '#rq-region.update("plain")\n'
         "#rq-plain-page()\n"
-        f"#align(center + horizon)[\n{converted}\n]\n"
+        f"#align(center + horizon)[\n#set par(justify: false)\n{converted}\n]\n"
         "#pagebreak()\n\n"
     )
 
@@ -631,14 +637,21 @@ def _print_centered_role_page(
 
 
 def _centered_page(text: str) -> str:
-    body = _plain(text).replace("\n", " \\\n")
-    if not body:
+    paragraphs = split_plain_paragraphs(text)
+    if not paragraphs:
         return ""
+    blocks: list[str] = []
+    for index, paragraph in enumerate(paragraphs):
+        body = _plain(paragraph).replace("\n", " \\\n")
+        if index:
+            blocks.append("#v(0.85em)")
+        blocks.append(f"#par(justify: false)[{body}]")
+    joined = "\n".join(blocks)
     return (
         "#rq-open-recto()\n"
         '#rq-region.update("plain")\n'
         "#rq-plain-page()\n"
-        f"#align(center + horizon)[{body}]\n"
+        f"#align(center + horizon)[\n#set par(justify: false)\n{joined}\n]\n"
         "#pagebreak()\n\n"
     )
 
@@ -852,6 +865,9 @@ def _toc_typst(
             default_font_family=default_font_family,
         ),
         "",
+        "#block[",
+        "#set par(justify: false)",
+        "",
     ]
     chapter_n = 0
     for entry in entries:
@@ -906,6 +922,7 @@ def _toc_typst(
             lines.append(")")
         else:
             lines.append(f"{prefix}{title}\\")
+    lines.append("]")
     lines.append("")
     return "\n".join(lines)
 

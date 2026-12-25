@@ -31,7 +31,11 @@ from app.compile.ir import (
     base_placeholder_values,
     build_compile_ir,
 )
-from app.compile.placeholders import expand_placeholders, normalize_var_spans_to_tokens
+from app.compile.placeholders import (
+    adapt_role_paragraph_html,
+    expand_placeholders,
+    normalize_var_spans_to_tokens,
+)
 from app.compile.semantic_mono import ensure_semantic_mono_html
 from app.compile.xrefs import rewrite_xrefs
 from app.compile.seed import ensure_export_layout, project_epub_templates_dir
@@ -318,6 +322,7 @@ def _render_role_front_page(
         expanded = _EMPTY_COPYRIGHT_LINE_RE.sub("", expanded)
     if role == "title":
         expanded = _EMPTY_SUBTITLE_RE.sub("", expanded)
+    expanded = adapt_role_paragraph_html(expanded, role)
     expanded = ensure_semantic_mono_html(expanded)
     return _wrap_epub_role_xhtml(
         page_label=page_label,

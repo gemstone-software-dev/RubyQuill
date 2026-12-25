@@ -61,11 +61,18 @@ body.rq-epub-centered {
 }
 
 .rq-content-note,
-.rq-dedication {
+.rq-dedication,
+.rq-content-note p,
+.rq-dedication p {
   font-style: italic;
   color: var(--rq-muted);
   text-align: center;
   margin: 0;
+}
+
+.rq-content-note p + p,
+.rq-dedication p + p {
+  margin-top: 0.85em;
 }
 
 .rq-colophon {
