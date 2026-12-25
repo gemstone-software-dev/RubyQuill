@@ -221,7 +221,14 @@ def rewrite_xrefs(
             href = _scene_href(info, mode=mode)
         if not fmt:
             fmt = "label" if kind == "anchor" else ("title" if kind == "scene" else "both")
-        label = _label_for(kind, info, fmt)
+        if mode == "print" and kind != "chapter":
+            label = str(
+                info.get("section_label")
+                or info.get("title")
+                or _label_for(kind, info, fmt)
+            )
+        else:
+            label = _label_for(kind, info, fmt)
         attrs = _upsert_attr(attrs, "href", href)
         return f"<a{attrs}>{html.escape(label)}</a>"
 

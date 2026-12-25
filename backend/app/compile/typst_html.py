@@ -634,6 +634,8 @@ class TypstHtmlConverter:
             return inner
         if href.startswith("#"):
             lab = typst_label(href[1:])
+            if node.attrs.get("data-rq-xref"):
+                return f"#rq-print-xref(<{lab}>)[{inner}]"
             return f"#link(<{lab}>)[{inner}]"
         if href:
             safe = href.replace("\\", "\\\\").replace('"', '\\"')

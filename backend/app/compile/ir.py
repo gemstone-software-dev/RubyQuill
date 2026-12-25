@@ -581,6 +581,7 @@ def build_compile_ir(
             "title": child.title or "Front Matter",
             "fragment": f"rq-scene-{child.id}",
             "placement": "front",
+            "section_label": child.title or "Front Matter",
         }
         ir.front_pages.append(
             CompilePage(
@@ -749,6 +750,7 @@ def build_compile_ir(
                     "title": scene.title or "Scene",
                     "fragment": f"rq-scene-{scene.id}",
                     "placement": "chapter",
+                    "section_label": both_label,
                 }
 
             header_zip = _map_asset_image(
@@ -806,6 +808,7 @@ def build_compile_ir(
             "title": child.title or "Back Matter",
             "fragment": f"rq-scene-{child.id}",
             "placement": "back",
+            "section_label": child.title or "Back Matter",
         }
         page = CompilePage(
             kind="back",
