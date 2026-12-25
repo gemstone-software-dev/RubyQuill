@@ -59,6 +59,20 @@ _OLD_TITLE_STOCK = (
     "</div>"
 )
 
+_OLD_DEDICATION_STOCK = (
+    '<p class="rq-dedication" data-rq-epub-role="dedication"><$dedication></p>'
+)
+_OLD_CONTENT_NOTE_STOCK = (
+    '<p class="rq-content-note" data-rq-epub-role="content_note"><$content_note></p>'
+)
+
+_OLD_STOCK_BODIES: dict[str, str] = {
+    "copyright": _OLD_COPYRIGHT_STOCK,
+    "title": _OLD_TITLE_STOCK,
+    "dedication": _OLD_DEDICATION_STOCK,
+    "content_note": _OLD_CONTENT_NOTE_STOCK,
+}
+
 # TipTap-friendly bodies with <$placeholders> (Export fields inject at compile).
 EPUB_FRONT_ROLE_BODIES: dict[str, str] = {
     "title": (
@@ -81,10 +95,11 @@ EPUB_FRONT_ROLE_BODIES: dict[str, str] = {
         "</div>\n"
     ),
     "dedication": (
-        '<p class="rq-dedication" data-rq-epub-role="dedication"><$dedication></p>\n'
+        '<div class="rq-dedication" data-rq-epub-role="dedication"><$dedication></div>\n'
     ),
     "content_note": (
-        '<p class="rq-content-note" data-rq-epub-role="content_note"><$content_note></p>\n'
+        '<div class="rq-content-note" data-rq-epub-role="content_note">'
+        "<$content_note></div>\n"
     ),
 }
 
@@ -258,24 +273,22 @@ def _ensure_role_scenes(folder: Path, fmt: str) -> bool:
         role = sm.get("epub_role")
         if isinstance(role, str) and role in EPUB_ROLE_KEYS:
             role_to_id[role] = sid
-            if role in {"copyright", "title"}:
+            old_stock = _OLD_STOCK_BODIES.get(str(role))
+            if old_stock:
                 html_path = folder / f"{sid}.html"
                 if html_path.is_file():
                     raw = html_path.read_text(encoding="utf-8")
                     from app.compile.placeholders import strip_scene_header
 
                     body = strip_scene_header(raw).strip()
-                    old_stock = (
-                        _OLD_COPYRIGHT_STOCK if role == "copyright" else _OLD_TITLE_STOCK
-                    )
                     if body == old_stock:
                         title = str(
                             sm.get("title")
-                            or ("Copyright" if role == "copyright" else "Title")
+                            or dict(EPUB_FRONT_ROLES).get(str(role), role)
                         )
                         atomic_write_text(
                             html_path,
-                            scene_header(sid, title) + stock_body_for_role(role),
+                            scene_header(sid, title) + stock_body_for_role(str(role)),
                         )
                         changed = True
 

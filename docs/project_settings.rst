@@ -45,9 +45,11 @@ Configure book export metadata used by HTML, EPUB, and print PDF compile:
 * **Major break ornament** — optional project image for binder major breaks
   at compile (default: stock triple-quill SVG). See :ref:`help_binder`.
 * **Content note** — HTML index, EPUB centered page, and print content-note
-  page
+  page. Blank lines start a new paragraph; a single line break stays
+  inside the paragraph
 * **Dedication** — EPUB and print dedication pages (HTML index does not
-  use this)
+  use this). Blank lines start a new paragraph; a single line break stays
+  inside the paragraph
 * **Copyright holder** — holder name only; templates add © and year
 * **Imprint name** and optional **imprint logo**
 * **ISBNs** — optional copyright-page rows for HTML, EPUB, and print PDF.

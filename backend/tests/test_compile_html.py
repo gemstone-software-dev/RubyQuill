@@ -20,8 +20,10 @@ from app.compile.ir import (
     join_scene_bodies,
 )
 from app.compile.placeholders import (
+    adapt_role_paragraph_html,
     expand_placeholders,
     normalize_var_spans_to_tokens,
+    plain_text_to_role_paragraphs,
     strip_comments,
     strip_scene_header,
 )
@@ -684,3 +686,82 @@ def test_html_compile_ignores_large_print_override(
     after = svc.get(slug)
     assert after["custom_styles"] == before
     assert "large_print" not in after["print"]
+
+
+def _write_default_role_body(root: Path, role: str, body: str) -> None:
+    folder = root / "front_matter" / "variations" / "default"
+    meta = json.loads((folder / "_folder.json").read_text(encoding="utf-8"))
+    for sid in meta.get("order") or []:
+        sm = json.loads((folder / f"{sid}.json").read_text(encoding="utf-8"))
+        if sm.get("epub_role") == role:
+            html_path = folder / f"{sid}.html"
+            raw = html_path.read_text(encoding="utf-8")
+            header, _, _rest = raw.partition("-->")
+            html_path.write_text(f"{header}-->\n{body}", encoding="utf-8")
+            return
+    raise AssertionError(f"{role} role scene missing")
+
+
+def test_plain_front_matter_paragraphs_and_breaks() -> None:
+    html = plain_text_to_role_paragraphs(
+        "First line\nstill first\n\nSecond paragraph",
+        css_class="rq-content-note",
+        role="content_note",
+    )
+    assert html.count("<p ") == 2
+    assert "First line<br />still first" in html
+    assert "Second paragraph" in html
+    wrapped = (
+        '<p class="rq-content-note" data-rq-epub-role="content_note">'
+        f"{html}</p>"
+    )
+    unwrapped = adapt_role_paragraph_html(wrapped, "content_note")
+    assert unwrapped.count("<p ") == 2
+    nested = adapt_role_paragraph_html(
+        f'<p class="custom">Note: {html}</p>',
+        "content_note",
+    )
+    assert nested.startswith('<p class="custom">Note: ')
+    assert "<br /><br />" in nested
+    assert nested.count("<p ") == 1
+
+
+def test_html_content_note_keeps_paragraphs(project, settings, monkeypatch):
+    _patch_settings(settings, monkeypatch)
+    slug = project["slug"]
+    svc = ProjectService(settings)
+    root = Path(svc.get(slug)["path"])
+    svc.update(
+        slug,
+        {"content_note": "Watch for dragons.\nKeep a torch handy.\n\nNo refunds."},
+    )
+    job_id = uuid7_str()
+    (root / "_exports" / job_id).mkdir(parents=True, exist_ok=True)
+    zip_path = render_html_book_zip(slug, job_id=job_id, settings=settings)
+    with zipfile.ZipFile(zip_path) as zf:
+        index = zf.read("index.html").decode("utf-8")
+    assert "Watch for dragons.<br />Keep a torch handy." in index
+    assert "No refunds." in index
+    assert index.count('class="rq-content-note"') >= 2
+
+
+def test_html_old_stock_content_note_unwraps(project, settings, monkeypatch):
+    _patch_settings(settings, monkeypatch)
+    slug = project["slug"]
+    svc = ProjectService(settings)
+    root = Path(svc.get(slug)["path"])
+    svc.update(slug, {"content_note": "First warning.\n\nSecond warning."})
+    _write_default_role_body(
+        root,
+        "content_note",
+        '<p class="rq-content-note" data-rq-epub-role="content_note"> <$content_note> </p>\n',
+    )
+    job_id = uuid7_str()
+    (root / "_exports" / job_id).mkdir(parents=True, exist_ok=True)
+    zip_path = render_html_book_zip(slug, job_id=job_id, settings=settings)
+    with zipfile.ZipFile(zip_path) as zf:
+        index = zf.read("index.html").decode("utf-8")
+    assert "First warning." in index
+    assert "Second warning." in index
+    assert "<p class=\"rq-content-note\"" in index
+    assert index.count("rq-content-note") >= 2

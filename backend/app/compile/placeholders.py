@@ -87,6 +87,114 @@ def escape_plain(text: str | None) -> str:
     return html.escape((text or "").strip())
 
 
+_BLANK_LINE_RE = re.compile(r"\n[ \t]*\n+")
+_ROLE_PARAGRAPH_META: dict[str, tuple[str, str]] = {
+    "content_note": ("rq-content-note", "content_note"),
+    "dedication": ("rq-dedication", "dedication"),
+}
+_P_TAG_RE = re.compile(r"</?p\b[^>]*>", re.I)
+
+
+def normalize_plain_newlines(text: str | None) -> str:
+    return (text or "").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def split_plain_paragraphs(text: str | None) -> list[str]:
+    """Split plain export text on blank lines, keeping single line breaks."""
+    raw = normalize_plain_newlines(text).strip()
+    if not raw:
+        return []
+    parts: list[str] = []
+    for chunk in _BLANK_LINE_RE.split(raw):
+        cleaned = chunk.strip()
+        if cleaned:
+            parts.append(cleaned)
+    return parts
+
+
+def plain_paragraph_inner_html(paragraph: str) -> str:
+    lines = [html.escape(line) for line in paragraph.split("\n")]
+    return "<br />".join(lines)
+
+
+def plain_text_to_role_paragraphs(
+    text: str | None,
+    *,
+    css_class: str,
+    role: str,
+) -> str:
+    """Expand plain front-matter text to one or more role paragraphs."""
+    paragraphs = split_plain_paragraphs(text)
+    if not paragraphs:
+        return ""
+    attrs = f' class="{html.escape(css_class)}" data-rq-epub-role="{html.escape(role)}"'
+    return "\n".join(
+        f"<p{attrs}>{plain_paragraph_inner_html(part)}</p>" for part in paragraphs
+    )
+
+
+def _generated_paragraph_re(css_class: str) -> re.Pattern[str]:
+    return re.compile(
+        rf'<p\b[^>]*\bclass="[^"]*\b{re.escape(css_class)}\b[^"]*"[^>]*>'
+        rf"(.*?)</p>",
+        re.I | re.S,
+    )
+
+
+def _p_depth_at(html_text: str, index: int) -> int:
+    depth = 0
+    for match in _P_TAG_RE.finditer(html_text[:index]):
+        token = match.group(0)
+        if token.startswith("</"):
+            depth = max(0, depth - 1)
+        elif not token.endswith("/>"):
+            depth += 1
+    return depth
+
+
+def adapt_role_paragraph_html(html_text: str, role: str) -> str:
+    """Unwrap stock single-p role bodies, or flatten nested generated paragraphs."""
+    meta = _ROLE_PARAGRAPH_META.get(role)
+    if not meta:
+        return html_text
+    css_class, _role_key = meta
+    text = html_text or ""
+    generated_re = _generated_paragraph_re(css_class)
+    wrapper = re.match(
+        rf"^\s*<p\b[^>]*>\s*(?P<inner>(?:{generated_re.pattern}\s*)+)\s*</p>\s*$",
+        text,
+        re.I | re.S,
+    )
+    if wrapper:
+        return wrapper.group("inner").strip() + "\n"
+
+    matches = list(generated_re.finditer(text))
+    nested = [m for m in matches if _p_depth_at(text, m.start()) > 0]
+    if not nested:
+        return text
+
+    pieces: list[str] = []
+    cursor = 0
+    index = 0
+    while index < len(nested):
+        start = nested[index]
+        end_index = index
+        while end_index + 1 < len(nested):
+            between = text[nested[end_index].end() : nested[end_index + 1].start()]
+            if between.strip():
+                break
+            end_index += 1
+        pieces.append(text[cursor : start.start()])
+        inners = [
+            nested[i].group(1).strip() for i in range(index, end_index + 1)
+        ]
+        pieces.append("<br /><br />".join(inners))
+        cursor = nested[end_index].end()
+        index = end_index + 1
+    pieces.append(text[cursor:])
+    return "".join(pieces)
+
+
 def build_glossary_html(cards: list[dict[str, Any]], category: str) -> str:
     items = [
         c

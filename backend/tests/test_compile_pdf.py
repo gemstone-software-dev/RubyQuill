@@ -625,3 +625,37 @@ def test_print_title_page_styles_and_mono(project, settings, monkeypatch) -> Non
     assert "hyphenate: false" in typ
     assert "#set text(" in typ
     assert "#raw(block: true," in typ.split("#set text(", 1)[-1]
+
+
+def test_print_toc_entries_are_ragged(cinder_crown_project, settings, monkeypatch) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    render_print_pdf(slug, job_id="pdf-toc-ragged", settings=settings)
+    source = _print_source(slug, settings, "pdf-toc-ragged")
+    contents_at = source.index("Contents")
+    toc = source[contents_at:]
+    assert "#block[" in toc
+    assert "#set par(justify: false)" in toc.split("#block[", 1)[1][:80]
+    assert "columns: (1fr, auto)" in toc
+
+
+def test_print_content_note_and_dedication_paragraphs(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    ProjectService(settings).update(
+        slug,
+        {
+            "content_note": "Watch for dragons.\nKeep a torch handy.\n\nNo refunds.",
+            "dedication": "For the night shift\nand the day shift.\n\nAnd the editor.",
+        },
+    )
+    render_print_pdf(slug, job_id="pdf-front-paragraphs", settings=settings)
+    source = _print_source(slug, settings, "pdf-front-paragraphs")
+    assert "Watch for dragons." in source
+    assert "Keep a torch handy." in source
+    assert "No refunds." in source
+    assert "#linebreak()" in source
+    assert "For the night shift" in source
+    assert "And the editor." in source

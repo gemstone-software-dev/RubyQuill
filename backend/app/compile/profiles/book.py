@@ -19,7 +19,11 @@ from app.compile.emoji_export import collect_emoji_clusters, resolve_emoji_fonts
 from app.compile.fonts_export import copy_fonts_for_export
 from app.compile.ir import CompileIR, CompilePage, base_placeholder_values, build_compile_ir
 from app.compile.xrefs import rewrite_xrefs
-from app.compile.placeholders import expand_placeholders, normalize_var_spans_to_tokens
+from app.compile.placeholders import (
+    adapt_role_paragraph_html,
+    expand_placeholders,
+    normalize_var_spans_to_tokens,
+)
 from app.compile.semantic_mono import ensure_semantic_mono_html
 from app.compile.seed import ensure_export_layout, project_book_templates_dir
 from app.config import Settings, get_settings
@@ -103,10 +107,14 @@ def _visible_text(html_text: str) -> str:
     return html.unescape(_TAG_RE.sub("", html_text or "")).strip()
 
 
-def _expand_role_html(body: str, values: dict[str, str]) -> str:
+def _expand_role_html(
+    body: str, values: dict[str, str], *, role: str | None = None
+) -> str:
     expanded = _apply(normalize_var_spans_to_tokens(body or ""), values)
     expanded = _EMPTY_SUBTITLE_RE.sub("", expanded)
     expanded = _EMPTY_COPYRIGHT_LINE_RE.sub("", expanded)
+    if role:
+        expanded = adapt_role_paragraph_html(expanded, role)
     return ensure_semantic_mono_html(expanded)
 
 
@@ -270,12 +278,16 @@ def render_html_book_zip(
 
     report(55, "Rendering index")
     if "<$title_page>" in index_tpl:
-        title_html = _expand_role_html(ir.html_front_templates.get("title") or "", base)
+        title_html = _expand_role_html(
+            ir.html_front_templates.get("title") or "", base, role="title"
+        )
         note_html = _expand_role_html(
-            ir.html_front_templates.get("content_note") or "", base
+            ir.html_front_templates.get("content_note") or "",
+            base,
+            role="content_note",
         )
         copyright_html = _expand_role_html(
-            ir.html_front_templates.get("copyright") or "", base
+            ir.html_front_templates.get("copyright") or "", base, role="copyright"
         )
         if not _visible_text(note_html):
             note_html = ""

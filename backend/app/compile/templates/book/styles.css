@@ -51,11 +51,23 @@ body.rq-book {
   margin: 0;
 }
 
-.rq-content-note {
-  margin: 1.5rem 0;
+.rq-content-note,
+.rq-content-note p {
   font-style: italic;
   color: var(--rq-muted);
   text-align: center;
+}
+
+.rq-content-note {
+  margin: 1.5rem 0;
+}
+
+.rq-content-note p {
+  margin: 0 0 0.85em;
+}
+
+.rq-content-note p:last-child {
+  margin-bottom: 0;
 }
 
 .rq-front-matter {

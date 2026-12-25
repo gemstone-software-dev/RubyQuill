@@ -16,6 +16,7 @@ from app.compile.profiles.pdf import render_print_pdf
 from app.compile.seed import ensure_export_layout, reset_front_matter_templates
 from app.config import Settings
 from app.fs.epub_matter import (
+    EPUB_FRONT_ROLE_BODIES,
     create_format_folder,
     delete_format_folder,
     ensure_front_matter_formats,
@@ -249,3 +250,30 @@ def test_format_folder_api(project, settings, monkeypatch):
     assert reset.status_code == 200, reset.text
     alias = client.post(f"/api/projects/{slug}/compile/reset-epub-front-matter")
     assert alias.status_code == 200, alias.text
+
+
+def test_old_stock_note_and_dedication_rewrite_on_open(
+    project, settings, monkeypatch
+):
+    _patch_settings(settings, monkeypatch)
+    slug = project["slug"]
+    root = Path(ProjectService(settings).get(slug)["path"])
+    note_path = _role_html_path(root, "default", "content_note")
+    dedic_path = _role_html_path(root, "default", "dedication")
+    note_path.write_text(
+        note_path.read_text(encoding="utf-8").split("-->", 1)[0]
+        + "-->\n"
+        + '<p class="rq-content-note" data-rq-epub-role="content_note"><$content_note></p>\n',
+        encoding="utf-8",
+    )
+    dedic_path.write_text(
+        dedic_path.read_text(encoding="utf-8").split("-->", 1)[0]
+        + "-->\n"
+        + '<p class="rq-dedication" data-rq-epub-role="dedication"><$dedication></p>\n',
+        encoding="utf-8",
+    )
+    ensure_front_matter_formats(slug, settings=settings)
+    bodies = load_format_role_bodies(slug, "default", settings=settings)
+    assert bodies is not None
+    assert bodies["content_note"] == EPUB_FRONT_ROLE_BODIES["content_note"].strip()
+    assert bodies["dedication"] == EPUB_FRONT_ROLE_BODIES["dedication"].strip()

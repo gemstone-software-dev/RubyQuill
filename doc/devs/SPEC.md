@@ -322,8 +322,8 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `html_profile` | `"book"` (default). Reserved: `"blog"`. |
 | `book_title` | Export title; empty → project `title`. |
 | `book_subtitle` | Optional title-page subtitle (`<$subtitle>`). Empty omits the line on HTML, EPUB, and print title pages. Running headers, document `<title>`, and the PDF filename stay on the main title. |
-| `content_note` | Plain text (HTML index + EPUB centered page). |
-| `dedication` | Plain text for EPUB dedication page (HTML ignores). |
+| `content_note` | Plain text with paragraph breaks (HTML index + EPUB centered page + print). Blank lines start a new paragraph; a single newline is a line break. |
+| `dedication` | Plain text with paragraph breaks for EPUB and print dedication pages (HTML ignores). Blank lines start a new paragraph; a single newline is a line break. |
 | `copyright` | Copyright **holder** only; template adds `©` and year. |
 | `imprint_name` | Imprint / publisher label. |
 | `isbn` | Compatibility alias: first ISBN number. Prefer `isbns`. |

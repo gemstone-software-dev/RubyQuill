@@ -22,6 +22,7 @@ from app.compile.placeholders import (
     escape_plain,
     imprint_logo_html,
     normalize_var_spans_to_tokens,
+    plain_text_to_role_paragraphs,
     strip_comments,
     strip_scene_header,
 )
@@ -890,8 +891,12 @@ def base_placeholder_values(ir: CompileIR) -> dict[str, str]:
         "subtitle": escape_plain(meta.subtitle),
         "projecttitle": escape_plain(meta.project_title),
         "author": escape_plain(meta.author),
-        "content_note": escape_plain(meta.content_note),
-        "dedication": escape_plain(meta.dedication).replace("\n", "<br />\n"),
+        "content_note": plain_text_to_role_paragraphs(
+            meta.content_note, css_class="rq-content-note", role="content_note"
+        ),
+        "dedication": plain_text_to_role_paragraphs(
+            meta.dedication, css_class="rq-dedication", role="dedication"
+        ),
         "copyright": escape_plain(meta.copyright),
         "year": escape_plain(meta.year),
         "imprint": escape_plain(meta.imprint_name),
