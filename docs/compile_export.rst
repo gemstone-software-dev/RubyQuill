@@ -147,7 +147,8 @@ chapters, sections, and the table of contents can start on a right-hand
 page, which inserts a blank left-hand page when needed. The chapter
 setting controls chapters, sections, and contents. The contents list shows each chapter’s
 page number. Contents lines are ragged-right, including wrapped titles and
-section names. Body text is justified with English hyphenation. Headings
+section names. When chapter headings are title-only, Contents numbers sit
+in a right-aligned column so ``1.`` and ``10.`` share a left edge. Body text is justified with English hyphenation. Headings
 are not hyphenated. Content-note and dedication pages keep blank-line
 paragraphs and single line breaks. The PDF can pad to an even page count. **Scale type
 for trim size** is on by default and applies only to the print PDF:
