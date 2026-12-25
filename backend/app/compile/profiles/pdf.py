@@ -856,6 +856,8 @@ def _toc_typst(
     entries = [*ir.toc_entries, *(extra_entries or [])]
     if not entries:
         return ""
+    chapter_count = sum(1 for entry in entries if entry.kind == "chapter")
+    ordered = bool(ir.toc_ordered and chapter_count)
     lines = [
         _styled_heading(
             "Contents",
@@ -869,6 +871,14 @@ def _toc_typst(
         "#set par(justify: false)",
         "",
     ]
+    if ordered:
+        lines.extend(
+            [
+                "#context [",
+                f"  #let ord-w = measure([{chapter_count}.]).width",
+                "",
+            ]
+        )
     chapter_n = 0
     for entry in entries:
         title = _plain(entry.title)
@@ -895,7 +905,8 @@ def _toc_typst(
                     continue
                 label = _chapter_label(page)
                 break
-        prefix = f"{chapter_n}. " if ir.toc_ordered and entry.kind == "chapter" else ""
+        ordered_chapter = ordered and entry.kind == "chapter"
+        ordinal = f"{chapter_n}." if ordered_chapter else ""
         if href == "urls.html":
             title_markup = apply_text_style(
                 title,
@@ -905,12 +916,20 @@ def _toc_typst(
                 default_font_family=default_font_family,
             )
         else:
-            title_markup = f"{prefix}{title}"
+            title_markup = title
         if label:
-            lines.append("#grid(")
-            lines.append("  columns: (1fr, auto),")
-            lines.append("  column-gutter: 0.6em,")
-            lines.append(f"  [#link(<{label}>)[{title_markup}]],")
+            if ordered_chapter:
+                lines.append("#grid(")
+                lines.append("  columns: (ord-w, 1fr, auto),")
+                lines.append("  column-gutter: 0.6em,")
+                lines.append("  align: (right, left, auto),")
+                lines.append(f"  [#link(<{label}>)[{ordinal}]],")
+                lines.append(f"  [#link(<{label}>)[{title_markup}]],")
+            else:
+                lines.append("#grid(")
+                lines.append("  columns: (1fr, auto),")
+                lines.append("  column-gutter: 0.6em,")
+                lines.append(f"  [#link(<{label}>)[{title_markup}]],")
             lines.append("  context {")
             lines.append(f"    let found = query(<{label}>)")
             lines.append("    if found.len() > 0 {")
@@ -920,8 +939,18 @@ def _toc_typst(
             lines.append("    }")
             lines.append("  },")
             lines.append(")")
+        elif ordered_chapter:
+            lines.append("#grid(")
+            lines.append("  columns: (ord-w, 1fr),")
+            lines.append("  column-gutter: 0.6em,")
+            lines.append("  align: (right, left),")
+            lines.append(f"  [{ordinal}],")
+            lines.append(f"  [{title_markup}],")
+            lines.append(")")
         else:
-            lines.append(f"{prefix}{title}\\")
+            lines.append(f"{title}\\")
+    if ordered:
+        lines.append("]")
     lines.append("]")
     lines.append("")
     return "\n".join(lines)

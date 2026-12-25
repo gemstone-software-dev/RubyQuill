@@ -639,6 +639,30 @@ def test_print_toc_entries_are_ragged(cinder_crown_project, settings, monkeypatc
     assert "columns: (1fr, auto)" in toc
 
 
+def test_print_toc_ordered_ordinals_align(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    render_print_pdf(
+        slug,
+        job_id="pdf-toc-ordinals",
+        settings=settings,
+        config_override={"chapter_heading_format": "title"},
+    )
+    source = _print_source(slug, settings, "pdf-toc-ordinals")
+    contents_at = source.index("Contents")
+    toc = source[contents_at:]
+    chapter_count = toc.count("columns: (ord-w, 1fr, auto)")
+    assert chapter_count == 4
+    assert f"measure([{chapter_count}.]).width" in toc
+    assert "align: (right, left, auto)" in toc
+    assert "[#link(" in toc and "[1.]" in toc
+    assert "[4.]" in toc
+    assert "1. Smoke on the Ridge" not in toc
+    assert "Smoke on the Ridge" in toc
+
+
 def test_print_content_note_and_dedication_paragraphs(
     cinder_crown_project, settings, monkeypatch
 ) -> None:
