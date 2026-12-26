@@ -109,6 +109,12 @@ class BookMeta:
     cover_image_src: str | None
     project_slug: str
     year: str
+    manuscript_legal_name: str = ""
+    manuscript_address: str = ""
+    manuscript_phone: str = ""
+    manuscript_email: str = ""
+    manuscript_pronouns: str = ""
+    manuscript_affiliations: str = ""
 
 
 @dataclass
@@ -514,6 +520,12 @@ def build_compile_ir(
         subtitle=book_subtitle,
         project_title=project_title,
         author=str(config.get("author") or ""),
+        manuscript_legal_name=str(config.get("manuscript_legal_name") or ""),
+        manuscript_address=str(config.get("manuscript_address") or ""),
+        manuscript_phone=str(config.get("manuscript_phone") or ""),
+        manuscript_email=str(config.get("manuscript_email") or ""),
+        manuscript_pronouns=str(config.get("manuscript_pronouns") or ""),
+        manuscript_affiliations=str(config.get("manuscript_affiliations") or ""),
         content_note=str(config.get("content_note") or ""),
         dedication=str(config.get("dedication") or ""),
         copyright=str(config.get("copyright") or ""),

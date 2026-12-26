@@ -122,6 +122,10 @@ for one run.
   Builder. See :ref:`help_compile`.
 * **Manuscript font** — Times New Roman or Courier New. Unused and
   greyed when the mode is Book import.
+* **Manuscript details** — legal name, address, phone, email, and
+  optional pronouns or affiliations for the Manuscript title page.
+  Unused and greyed when the mode is Book import. Compile → **MS Word**
+  can override these values for one run.
 * **Scene-break import style** — Vellum centered ``***`` or Atticus
   left-aligned ``***``. Unused and greyed when the mode is Manuscript.
 * **Include font colors in DOCX** — the same project flag as the Export

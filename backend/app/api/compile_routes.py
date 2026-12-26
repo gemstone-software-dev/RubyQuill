@@ -53,6 +53,12 @@ class CompileOverrides(BaseModel):
     docx_mode: Optional[str] = None
     docx_manuscript_font: Optional[str] = None
     docx_scene_break: Optional[str] = None
+    manuscript_legal_name: Optional[str] = None
+    manuscript_address: Optional[str] = None
+    manuscript_phone: Optional[str] = None
+    manuscript_email: Optional[str] = None
+    manuscript_pronouns: Optional[str] = None
+    manuscript_affiliations: Optional[str] = None
 
 
 class CompileStartBody(BaseModel):

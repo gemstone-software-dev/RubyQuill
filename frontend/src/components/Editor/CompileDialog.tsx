@@ -25,6 +25,7 @@ import {
   docxFontFromConfig,
   docxModeFromConfig,
   docxSceneBreakFromConfig,
+  manuscriptContactFromConfig,
   type DocxManuscriptFont,
   type DocxMode,
   type DocxSceneBreak,
@@ -89,6 +90,12 @@ type CompileOverrides = {
   docx_mode: DocxMode;
   docx_manuscript_font: DocxManuscriptFont;
   docx_scene_break: DocxSceneBreak;
+  manuscript_legal_name: string;
+  manuscript_address: string;
+  manuscript_phone: string;
+  manuscript_email: string;
+  manuscript_pronouns: string;
+  manuscript_affiliations: string;
   major_break_ornament: string | null;
   default_chapter_header_image: string | null;
   print: PrintSettings;
@@ -153,6 +160,7 @@ function overridesFromConfig(
     docx_mode: docxModeFromConfig(config),
     docx_manuscript_font: docxFontFromConfig(config),
     docx_scene_break: docxSceneBreakFromConfig(config),
+    ...manuscriptContactFromConfig(config),
     major_break_ornament:
       (config?.major_break_ornament as string | null | undefined) ?? null,
     default_chapter_header_image:
@@ -665,6 +673,14 @@ export function CompileDialog({
                     manuscriptFont={overrides.docx_manuscript_font}
                     sceneBreak={overrides.docx_scene_break}
                     exportFontColors={overrides.export_font_colors}
+                    contact={{
+                      manuscript_legal_name: overrides.manuscript_legal_name,
+                      manuscript_address: overrides.manuscript_address,
+                      manuscript_phone: overrides.manuscript_phone,
+                      manuscript_email: overrides.manuscript_email,
+                      manuscript_pronouns: overrides.manuscript_pronouns,
+                      manuscript_affiliations: overrides.manuscript_affiliations,
+                    }}
                     disabled={!targetDocx}
                     fieldClass={fieldClass}
                     onMode={(docx_mode) =>
@@ -684,6 +700,9 @@ export function CompileDialog({
                         ...prev,
                         export_font_colors,
                       }))
+                    }
+                    onContact={(contact) =>
+                      setOverrides((prev) => ({ ...prev, ...contact }))
                     }
                   />
                 </div>

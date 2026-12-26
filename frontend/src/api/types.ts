@@ -147,6 +147,13 @@ export type ProjectConfig = {
   docx_manuscript_font?: "times" | "courier";
   /** Book import scene-break alignment for Vellum or Atticus. */
   docx_scene_break?: "vellum" | "atticus";
+  /** Shunn manuscript title-page contact block. */
+  manuscript_legal_name?: string;
+  manuscript_address?: string;
+  manuscript_phone?: string;
+  manuscript_email?: string;
+  manuscript_pronouns?: string;
+  manuscript_affiliations?: string;
   html_profile?: "book" | "blog";
   /** Mono emoji fallback (print / B&W). */
   emoji_font_mono?: string;

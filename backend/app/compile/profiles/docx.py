@@ -81,6 +81,31 @@ def _flow_text(value: str) -> str:
     return value.replace("\r\n", "\n").replace("\r", "\n").replace("\n", " ")
 
 
+def _manuscript_contact_lines(meta: Any) -> list[str]:
+    """Shunn contact block: skip blanks; split a multiline address."""
+    lines: list[str] = []
+    for value in (
+        getattr(meta, "manuscript_legal_name", ""),
+        getattr(meta, "manuscript_pronouns", ""),
+    ):
+        text = str(value or "").strip()
+        if text:
+            lines.append(text)
+    for raw in str(getattr(meta, "manuscript_address", "") or "").splitlines():
+        text = raw.strip()
+        if text:
+            lines.append(text)
+    for value in (
+        getattr(meta, "manuscript_phone", ""),
+        getattr(meta, "manuscript_email", ""),
+        getattr(meta, "manuscript_affiliations", ""),
+    ):
+        text = str(value or "").strip()
+        if text:
+            lines.append(text)
+    return lines
+
+
 def _ol_start(node: HtmlNode) -> int:
     raw = str(node.attrs.get("start") or "1").strip()
     try:
@@ -802,14 +827,28 @@ class DocxWriter:
             )
         return self.document
 
+    def _emit_contact_paragraph(self, text: str) -> Any:
+        paragraph = self._emit_plain_paragraph(
+            text, align="left", no_indent=True
+        )
+        paragraph.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
+        paragraph.paragraph_format.space_before = Pt(0)
+        paragraph.paragraph_format.space_after = Pt(0)
+        return paragraph
+
     def _write_manuscript_title(self) -> None:
         meta = self.ir.meta
-        self._emit_plain_paragraph(
+        contact_lines = _manuscript_contact_lines(meta)
+        for line in contact_lines:
+            self._emit_contact_paragraph(line)
+        title = self._emit_plain_paragraph(
             meta.title or "Untitled",
             style=self._word_para_style("book_title"),
             align="center",
             no_indent=True,
         )
+        if contact_lines:
+            title.paragraph_format.space_before = Pt(72)
         if meta.subtitle:
             subtitle = self._emit_plain_paragraph(
                 meta.subtitle,

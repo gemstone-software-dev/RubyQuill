@@ -806,6 +806,12 @@ export const api = {
       docx_mode?: "manuscript" | "book_import";
       docx_manuscript_font?: "times" | "courier";
       docx_scene_break?: "vellum" | "atticus";
+      manuscript_legal_name?: string;
+      manuscript_address?: string;
+      manuscript_phone?: string;
+      manuscript_email?: string;
+      manuscript_pronouns?: string;
+      manuscript_affiliations?: string;
       html_profile?: "book" | "blog";
       emoji_font_mono?: string;
       emoji_font_color?: string;
@@ -886,6 +892,12 @@ export const api = {
         docx_mode?: "manuscript" | "book_import";
         docx_manuscript_font?: "times" | "courier";
         docx_scene_break?: "vellum" | "atticus";
+        manuscript_legal_name?: string;
+        manuscript_address?: string;
+        manuscript_phone?: string;
+        manuscript_email?: string;
+        manuscript_pronouns?: string;
+        manuscript_affiliations?: string;
         major_break_ornament?: string | null;
         default_chapter_header_image?: string | null;
         print?: {

@@ -171,6 +171,12 @@ class ProjectConfigPatch(BaseModel):
     docx_mode: Optional[Literal["manuscript", "book_import"]] = None
     docx_manuscript_font: Optional[Literal["times", "courier"]] = None
     docx_scene_break: Optional[Literal["vellum", "atticus"]] = None
+    manuscript_legal_name: Optional[str] = None
+    manuscript_address: Optional[str] = None
+    manuscript_phone: Optional[str] = None
+    manuscript_email: Optional[str] = None
+    manuscript_pronouns: Optional[str] = None
+    manuscript_affiliations: Optional[str] = None
     html_profile: Optional[Literal["book", "blog"]] = None
     emoji_font_mono: Optional[str] = None
     emoji_font_color: Optional[str] = None

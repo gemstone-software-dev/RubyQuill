@@ -156,6 +156,7 @@ def test_docx_manuscript_fixture(cinder_crown_project, settings, monkeypatch):
     ]
     assert title_paras[0] == TITLE
     assert title_paras[1] == BOOK_SUBTITLE
+    assert "Courier Place" not in text
     subtitle_before = body_paras[1].find("./w:pPr/w:spacing", W_NS)
     assert subtitle_before is not None
     assert int(subtitle_before.get(f"{{{W_NS['w']}}}before") or "0") > 0
@@ -253,6 +254,80 @@ def test_docx_manuscript_fixture(cinder_crown_project, settings, monkeypatch):
         for node in styles_root.findall(".//w:spacing", W_NS)
     }
     assert "480" in spacing_vals
+
+
+def test_docx_manuscript_contact_lines(cinder_crown_project, settings, monkeypatch):
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    ProjectService(settings).update(
+        slug,
+        {
+            "docx_mode": "manuscript",
+            "manuscript_legal_name": "Jane Q. Writer",
+            "manuscript_pronouns": "she/her",
+            "manuscript_address": "12 Courier Place\nPica's Font, NY 12012",
+            "manuscript_phone": "212-555-0100",
+            "manuscript_email": "jane@example.com",
+            "manuscript_affiliations": "",
+        },
+    )
+    path = render_docx(slug, job_id="docx-contact", settings=settings)
+    parts = _unzip_docx(path)
+    document = _xml(parts, "word/document.xml")
+    body_paras = document.findall("./w:body/w:p", W_NS)
+    lines = [
+        "".join(node.text or "" for node in para.findall(".//w:t", W_NS))
+        for para in body_paras
+    ]
+    assert lines[:6] == [
+        "Jane Q. Writer",
+        "she/her",
+        "12 Courier Place",
+        "Pica's Font, NY 12012",
+        "212-555-0100",
+        "jane@example.com",
+    ]
+    assert lines[6] == TITLE
+    assert "Active member" not in "".join(lines)
+    first = body_paras[0]
+    jc = first.find("./w:pPr/w:jc", W_NS)
+    assert jc is None or jc.get(f"{{{W_NS['w']}}}val") == "left"
+    spacing = first.find("./w:pPr/w:spacing", W_NS)
+    assert spacing is not None
+    assert spacing.get(f"{{{W_NS['w']}}}line") == "240"
+    override_path = render_docx(
+        slug,
+        job_id="docx-contact-override",
+        settings=settings,
+        config_override={"manuscript_legal_name": "Override Name"},
+    )
+    override_doc = _xml(_unzip_docx(override_path), "word/document.xml")
+    override_first = "".join(
+        node.text or ""
+        for node in override_doc.findall("./w:body/w:p", W_NS)[0].findall(
+            ".//w:t", W_NS
+        )
+    )
+    assert override_first == "Override Name"
+
+
+def test_docx_book_import_omits_contact_lines(
+    cinder_crown_project, settings, monkeypatch
+):
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    ProjectService(settings).update(
+        slug,
+        {
+            "docx_mode": "book_import",
+            "manuscript_legal_name": "Jane Q. Writer",
+            "manuscript_email": "jane@example.com",
+        },
+    )
+    path = render_docx(slug, job_id="docx-import-contact", settings=settings)
+    text = _texts(_xml(_unzip_docx(path), "word/document.xml"))
+    assert "Jane Q. Writer" not in text
+    assert "jane@example.com" not in text
 
 
 def test_docx_book_import_fixture(cinder_crown_project, settings, monkeypatch):
@@ -353,14 +428,32 @@ def test_docx_project_defaults_migrate(project, settings, monkeypatch):
     assert cfg["docx_mode"] == "manuscript"
     assert cfg["docx_manuscript_font"] == "times"
     assert cfg["docx_scene_break"] == "vellum"
+    assert cfg["manuscript_legal_name"] == ""
+    assert cfg["manuscript_address"] == ""
+    assert cfg["manuscript_phone"] == ""
+    assert cfg["manuscript_email"] == ""
+    assert cfg["manuscript_pronouns"] == ""
+    assert cfg["manuscript_affiliations"] == ""
     root = Path(cfg["path"])
     pj = root / "rq.project_config.json"
     data = __import__("json").loads(pj.read_text(encoding="utf-8"))
     data.pop("docx_mode", None)
     data.pop("docx_manuscript_font", None)
     data.pop("docx_scene_break", None)
+    data.pop("manuscript_legal_name", None)
+    data.pop("manuscript_address", None)
+    data.pop("manuscript_phone", None)
+    data.pop("manuscript_email", None)
+    data.pop("manuscript_pronouns", None)
+    data.pop("manuscript_affiliations", None)
     pj.write_text(__import__("json").dumps(data, indent=2) + "\n", encoding="utf-8")
     migrated = ProjectService(settings).get(slug)
     assert migrated["docx_mode"] == "manuscript"
     assert migrated["docx_manuscript_font"] == "times"
     assert migrated["docx_scene_break"] == "vellum"
+    assert migrated["manuscript_legal_name"] == ""
+    assert migrated["manuscript_address"] == ""
+    assert migrated["manuscript_phone"] == ""
+    assert migrated["manuscript_email"] == ""
+    assert migrated["manuscript_pronouns"] == ""
+    assert migrated["manuscript_affiliations"] == ""

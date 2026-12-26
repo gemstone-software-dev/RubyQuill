@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { api } from "@/api/client";
 import type { ProjectConfig } from "@/api/types";
 import { Button } from "@/components/ui/button";
@@ -6,6 +7,15 @@ import { Button } from "@/components/ui/button";
 export type DocxMode = "manuscript" | "book_import";
 export type DocxManuscriptFont = "times" | "courier";
 export type DocxSceneBreak = "vellum" | "atticus";
+
+export type ManuscriptContact = {
+  manuscript_legal_name: string;
+  manuscript_address: string;
+  manuscript_phone: string;
+  manuscript_email: string;
+  manuscript_pronouns: string;
+  manuscript_affiliations: string;
+};
 
 export function docxModeFromConfig(
   config: ProjectConfig | null | undefined
@@ -25,33 +35,170 @@ export function docxSceneBreakFromConfig(
   return config?.docx_scene_break === "atticus" ? "atticus" : "vellum";
 }
 
+export function manuscriptContactFromConfig(
+  config: ProjectConfig | null | undefined
+): ManuscriptContact {
+  return {
+    manuscript_legal_name: String(config?.manuscript_legal_name || ""),
+    manuscript_address: String(config?.manuscript_address || ""),
+    manuscript_phone: String(config?.manuscript_phone || ""),
+    manuscript_email: String(config?.manuscript_email || ""),
+    manuscript_pronouns: String(config?.manuscript_pronouns || ""),
+    manuscript_affiliations: String(config?.manuscript_affiliations || ""),
+  };
+}
+
 type FieldsProps = {
   mode: DocxMode;
   manuscriptFont: DocxManuscriptFont;
   sceneBreak: DocxSceneBreak;
   exportFontColors: boolean;
+  contact: ManuscriptContact;
   disabled?: boolean;
   fieldClass?: string;
   onMode: (mode: DocxMode) => void;
   onManuscriptFont: (font: DocxManuscriptFont) => void;
   onSceneBreak: (style: DocxSceneBreak) => void;
   onExportFontColors: (value: boolean) => void;
+  onContact: (contact: ManuscriptContact) => void;
 };
+
+function ManuscriptDetailsDialog({
+  open,
+  contact,
+  fieldClass,
+  onOpenChange,
+  onSave,
+}: {
+  open: boolean;
+  contact: ManuscriptContact;
+  fieldClass: string;
+  onOpenChange: (open: boolean) => void;
+  onSave: (contact: ManuscriptContact) => void;
+}) {
+  const [draft, setDraft] = useState<ManuscriptContact>(contact);
+
+  useEffect(() => {
+    if (open) setDraft(contact);
+  }, [open, contact]);
+
+  const setField = (key: keyof ManuscriptContact, value: string) => {
+    setDraft((prev) => ({ ...prev, [key]: value }));
+  };
+
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[70] bg-ink-900/40" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-[70] flex w-[min(28rem,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-ink-200 bg-paper shadow-lg">
+          <div className="flex items-center justify-between border-b border-ink-200 px-4 py-3">
+            <Dialog.Title className="font-display text-lg text-ink-900">
+              Manuscript details
+            </Dialog.Title>
+            <Dialog.Close asChild>
+              <Button type="button" size="sm" variant="ghost">
+                Close
+              </Button>
+            </Dialog.Close>
+          </div>
+          <Dialog.Description className="border-b border-ink-200 px-4 py-2 text-sm text-ink-600">
+            These lines appear in the upper-left of the Manuscript title page.
+            Leave a field blank to omit it.
+          </Dialog.Description>
+          <div className="flex max-h-[min(28rem,70vh)] flex-col gap-3 overflow-y-auto p-4 text-sm">
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">Legal name</span>
+              <input
+                className={fieldClass}
+                value={draft.manuscript_legal_name}
+                onChange={(e) =>
+                  setField("manuscript_legal_name", e.target.value)
+                }
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">Pronouns</span>
+              <input
+                className={fieldClass}
+                value={draft.manuscript_pronouns}
+                onChange={(e) => setField("manuscript_pronouns", e.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">Address</span>
+              <textarea
+                className={`${fieldClass} min-h-[5.5rem] resize-y`}
+                value={draft.manuscript_address}
+                onChange={(e) => setField("manuscript_address", e.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">Phone</span>
+              <input
+                className={fieldClass}
+                value={draft.manuscript_phone}
+                onChange={(e) => setField("manuscript_phone", e.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">Email</span>
+              <input
+                className={fieldClass}
+                value={draft.manuscript_email}
+                onChange={(e) => setField("manuscript_email", e.target.value)}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">Affiliations</span>
+              <input
+                className={fieldClass}
+                value={draft.manuscript_affiliations}
+                onChange={(e) =>
+                  setField("manuscript_affiliations", e.target.value)
+                }
+              />
+            </label>
+          </div>
+          <div className="flex justify-end gap-2 border-t border-ink-200 px-4 py-3">
+            <Dialog.Close asChild>
+              <Button type="button" size="sm" variant="ghost">
+                Cancel
+              </Button>
+            </Dialog.Close>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                onSave(draft);
+                onOpenChange(false);
+              }}
+            >
+              OK
+            </Button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
 
 export function MsWordFields({
   mode,
   manuscriptFont,
   sceneBreak,
   exportFontColors,
+  contact,
   disabled = false,
   fieldClass = "rounded border border-ink-200 bg-paper px-2 py-1.5",
   onMode,
   onManuscriptFont,
   onSceneBreak,
   onExportFontColors,
+  onContact,
 }: FieldsProps) {
   const manuscriptOff = disabled || mode !== "manuscript";
   const importOff = disabled || mode !== "book_import";
+  const [detailsOpen, setDetailsOpen] = useState(false);
   return (
     <fieldset disabled={disabled} className="space-y-3 disabled:opacity-60">
       <label className="flex flex-col gap-1">
@@ -91,6 +238,34 @@ export function MsWordFields({
           <option value="courier">Courier New</option>
         </select>
       </label>
+      <div
+        className={`flex flex-col gap-1 ${manuscriptOff ? "text-ink-400" : ""}`}
+      >
+        <span className={manuscriptOff ? "text-ink-400" : "text-ink-700"}>
+          Manuscript details
+        </span>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="self-start"
+          disabled={manuscriptOff}
+          onClick={() => setDetailsOpen(true)}
+        >
+          Manuscript details…
+        </Button>
+        <span className="text-xs text-ink-500">
+          Legal name, address, phone, email, and optional pronouns or
+          affiliations for the Manuscript title page.
+        </span>
+      </div>
+      <ManuscriptDetailsDialog
+        open={detailsOpen && !manuscriptOff}
+        contact={contact}
+        fieldClass={fieldClass}
+        onOpenChange={setDetailsOpen}
+        onSave={onContact}
+      />
       <label className={`flex flex-col gap-1 ${importOff ? "text-ink-400" : ""}`}>
         <span className={importOff ? "text-ink-400" : "text-ink-700"}>
           Scene-break import style
@@ -150,6 +325,9 @@ export function MsWordPanel({
   const [exportFontColors, setExportFontColors] = useState(
     Boolean(config.export_font_colors)
   );
+  const [contact, setContact] = useState<ManuscriptContact>(() =>
+    manuscriptContactFromConfig(config)
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -159,6 +337,7 @@ export function MsWordPanel({
     setManuscriptFont(docxFontFromConfig(config));
     setSceneBreak(docxSceneBreakFromConfig(config));
     setExportFontColors(Boolean(config.export_font_colors));
+    setContact(manuscriptContactFromConfig(config));
     setError(null);
   }, [active, config]);
 
@@ -171,6 +350,7 @@ export function MsWordPanel({
         docx_manuscript_font: manuscriptFont,
         docx_scene_break: sceneBreak,
         export_font_colors: exportFontColors,
+        ...contact,
       });
       onSaved(res.project);
     } catch (e) {
@@ -189,10 +369,12 @@ export function MsWordPanel({
             manuscriptFont={manuscriptFont}
             sceneBreak={sceneBreak}
             exportFontColors={exportFontColors}
+            contact={contact}
             onMode={setMode}
             onManuscriptFont={setManuscriptFont}
             onSceneBreak={setSceneBreak}
             onExportFontColors={setExportFontColors}
+            onContact={setContact}
           />
           {error && <p className="text-sm text-red-700">{error}</p>}
         </div>

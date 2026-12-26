@@ -57,8 +57,10 @@ or Project settings → **MS Word**.
 * **Manuscript** is for agents, editors, and commenting betas. It uses
   US Letter, 1 inch margins, 12 pt Times New Roman or Courier New,
   double spacing, and a 0.5 inch first-line indent. The file opens with
-  a title page (title, optional subtitle, author, and word count), then
-  dedication and binder front/back scenes. Chapters start on a new page.
+  a title page. Optional Shunn contact lines (legal name, pronouns,
+  address, phone, email, affiliations) sit upper left, single-spaced.
+  Title, optional subtitle, author byline, and word count stay centered.
+  Then dedication and binder front/back scenes. Chapters start on a new page.
   Scene and major breaks become a centered ``#``. In-scene page breaks
   stay page breaks. The running header is author surname / short title /
   page number. Generated copyright, ISBN, and TOC pages are omitted.
