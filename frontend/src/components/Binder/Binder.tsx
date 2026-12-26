@@ -2202,6 +2202,13 @@ export function Binder({
                     );
                     return;
                   }
+                  if (
+                    !window.confirm(
+                      `Replace ${target.name}? ${REPLACE_CONFIRM}`
+                    )
+                  ) {
+                    return;
+                  }
                   void replaceProjectImage(
                     projectSlug,
                     target.name,
@@ -2303,13 +2310,6 @@ export function Binder({
                           <ContextMenu.Item
                             className={menuItemClass()}
                             onSelect={() => {
-                              if (
-                                !window.confirm(
-                                  `Replace ${img.name}? ${REPLACE_CONFIRM}`
-                                )
-                              ) {
-                                return;
-                              }
                               replaceTargetRef.current = img;
                               imageReplaceRef.current?.click();
                             }}
@@ -2474,13 +2474,6 @@ export function Binder({
         }}
         onReplace={() => {
           if (!previewImage || readOnly) return;
-          if (
-            !window.confirm(
-              `Replace ${previewImage.name}? ${REPLACE_CONFIRM}`
-            )
-          ) {
-            return;
-          }
           replaceTargetRef.current = previewImage;
           imageReplaceRef.current?.click();
         }}
