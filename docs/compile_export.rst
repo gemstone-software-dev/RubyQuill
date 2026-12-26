@@ -72,6 +72,12 @@ When it is checked, that PDF job:
   UK B-Format and A5 become royal. A custom size already at least 6×9
   stays. If the trim moved, Compile notes the change. You can still pick
   another trim.
+* Collects URL notes on a back-matter **Links** page, even if the project
+  uses chapter-end notes. Compile notes the change. You can still pick
+  chapter-end notes for that job.
+* Places footnotes at the end of the chapter, even if the project uses
+  bottom-of-page notes. Compile notes the change. You can still pick
+  bottom of page for that job.
 
 Italics and dual-upload margins stay as in the normal print compile. An
 author whose book is large print from the start sets Atkinson, 18 pt,
@@ -136,15 +142,18 @@ on a right-hand page, with a blank left-hand page inserted when needed.
 The cover wrap is a separate file.
 
 Front matter can omit page numbers or use lowercase roman numerals.
-Arabic **1** starts on the first chapter. Page numbers sit at the bottom
+When roman numbers are on, they appear on every front-matter page except
+blank versos, including title, copyright, dedication, content note, binder
+front matter, and every Contents page. Front matter has no running
+headers. Arabic **1** starts on the first chapter. Page numbers sit at the bottom
 center or in the upper outer corners. Outer page numbers follow the
 printed page: odd pages are right-hand pages, even pages are left-hand
-pages. Running headers, when enabled, put the book title on left-hand
-pages and the author on right-hand pages.
-Title, copyright, dedication, content note, blank versos, and chapter or
-section openers omit headers and page numbers. Dedication, content note,
-chapters, sections, and the table of contents can start on a right-hand
-page, which inserts a blank left-hand page when needed. The chapter
+pages. Running headers, when enabled, appear on body pages and put the
+book title on left-hand pages and the author on right-hand pages.
+Blank versos and chapter or section openers omit headers and page numbers.
+Dedication, content note, chapters, sections, and the table of contents
+can start on a right-hand page, which inserts a blank left-hand page when
+needed. The chapter
 setting controls chapters, sections, and contents. The contents list shows each chapter’s
 page number. Contents lines are ragged-right, including wrapped titles and
 section names. When chapter headings are title-only, Contents numbers sit

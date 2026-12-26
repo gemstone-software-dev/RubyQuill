@@ -275,7 +275,7 @@ def _typst_preamble(
             "    } else {",
             "      let folio = rq-folio-text()",
             '      let outer-folio = rq-folio-placement == "upper-outer" and folio != none',
-            "      let show-head = rq-running-headers and rq-region.get() != \"plain\"",
+            "      let show-head = rq-running-headers and rq-region.get() == \"body\"",
             "      if not outer-folio and not show-head {",
             "        none",
             "      } else {",
@@ -429,8 +429,7 @@ def _role_plain_page(
     opener = "#rq-open-recto()\n" if recto else ""
     return (
         f"{opener}"
-        '#rq-region.update("plain")\n'
-        "#rq-plain-page()\n"
+        '#rq-region.update("front")\n'
         f"#align(center + horizon)[\n#set par(justify: false)\n{converted}\n]\n"
         "#pagebreak()\n\n"
     )
@@ -448,8 +447,7 @@ def _title_page(
     subtitle = (ir.meta.subtitle or "").strip()
     author = _plain(ir.meta.author)
     parts = [
-        '#rq-region.update("plain")',
-        "#rq-plain-page()",
+        '#rq-region.update("front")',
         "#align(center + horizon)[",
         _styled_title_line(
             title,
@@ -519,8 +517,7 @@ def _copyright_page(ir: CompileIR, image_hrefs: dict[str, str]) -> str:
     if not _copyright_present(ir):
         return ""
     parts = [
-        '#rq-region.update("plain")',
-        "#rq-plain-page()",
+        '#rq-region.update("front")',
         "#align(center + horizon)[",
     ]
     if holder:
@@ -649,8 +646,7 @@ def _centered_page(text: str) -> str:
     joined = "\n".join(blocks)
     return (
         "#rq-open-recto()\n"
-        '#rq-region.update("plain")\n'
-        "#rq-plain-page()\n"
+        '#rq-region.update("front")\n'
         f"#align(center + horizon)[\n#set par(justify: false)\n{joined}\n]\n"
         "#pagebreak()\n\n"
     )
