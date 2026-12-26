@@ -5,6 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 from app.compile.chapter_heading import normalize_chapter_heading_format
+from app.compile.docx_settings import (
+    normalize_docx_manuscript_font,
+    normalize_docx_mode,
+    normalize_docx_scene_break,
+)
 from app.compile.isbns import (
     apply_isbn_patch,
     normalize_isbn_rows,
@@ -74,6 +79,15 @@ def validate_compile_overrides(overrides: dict[str, Any] | None) -> None:
     if "export_font_colors" in overrides and overrides["export_font_colors"] is not None:
         if not isinstance(overrides["export_font_colors"], bool):
             raise ValueError("export_font_colors must be a boolean")
+    if "docx_mode" in overrides and overrides["docx_mode"] is not None:
+        normalize_docx_mode(overrides["docx_mode"], strict=True)
+    if (
+        "docx_manuscript_font" in overrides
+        and overrides["docx_manuscript_font"] is not None
+    ):
+        normalize_docx_manuscript_font(overrides["docx_manuscript_font"], strict=True)
+    if "docx_scene_break" in overrides and overrides["docx_scene_break"] is not None:
+        normalize_docx_scene_break(overrides["docx_scene_break"], strict=True)
     if "isbns" in overrides and overrides["isbns"] is not None:
         if not isinstance(overrides["isbns"], list):
             raise ValueError("isbns override must be a list")

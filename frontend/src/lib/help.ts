@@ -19,6 +19,7 @@ export type HelpTopic =
   | "settings"
   | "settings_general"
   | "settings_export"
+  | "settings_msword"
   | "settings_chapter"
   | "settings_styles"
   | "settings_fonts"
@@ -49,6 +50,7 @@ const HELP_MAP: Record<HelpTopic, string> = {
   settings: "/help/project_settings.html#help-settings",
   settings_general: "/help/project_settings.html#help-settings-general",
   settings_export: "/help/project_settings.html#help-settings-export",
+  settings_msword: "/help/project_settings.html#help-settings-msword",
   settings_chapter: "/help/project_settings.html#help-settings-chapter",
   settings_styles: "/help/project_settings.html#help-settings-styles",
   settings_fonts: "/help/project_settings.html#help-settings-fonts",
@@ -68,6 +70,7 @@ const HELP_MAP: Record<HelpTopic, string> = {
 const SETTINGS_TAB_TOPICS = {
   general: "settings_general",
   export: "settings_export",
+  msword: "settings_msword",
   chapter: "settings_chapter",
   styles: "settings_styles",
   fonts: "settings_fonts",

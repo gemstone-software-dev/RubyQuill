@@ -168,6 +168,9 @@ class ProjectConfigPatch(BaseModel):
     ] = None
     compile_targets: Optional[list[str]] = None
     export_font_colors: Optional[bool] = None
+    docx_mode: Optional[Literal["manuscript", "book_import"]] = None
+    docx_manuscript_font: Optional[Literal["times", "courier"]] = None
+    docx_scene_break: Optional[Literal["vellum", "atticus"]] = None
     html_profile: Optional[Literal["book", "blog"]] = None
     emoji_font_mono: Optional[str] = None
     emoji_font_color: Optional[str] = None

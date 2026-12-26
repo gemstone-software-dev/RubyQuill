@@ -50,6 +50,9 @@ class CompileOverrides(BaseModel):
     emoji_font_mono: Optional[str] = None
     emoji_font_color: Optional[str] = None
     chapter_heading_format: Optional[str] = None
+    docx_mode: Optional[str] = None
+    docx_manuscript_font: Optional[str] = None
+    docx_scene_break: Optional[str] = None
 
 
 class CompileStartBody(BaseModel):
@@ -160,6 +163,10 @@ def compile_job_download(slug: str, job_id: str) -> FileResponse:
         media = "application/epub+zip"
     elif lower.endswith(".pdf"):
         media = "application/pdf"
+    elif lower.endswith(".docx"):
+        media = (
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        )
     else:
         media = "application/zip"
     return FileResponse(path, filename=name, media_type=media)

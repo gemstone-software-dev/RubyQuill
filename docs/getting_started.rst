@@ -69,7 +69,7 @@ Typical first session
    (see :ref:`help_story_bible`). Names and aliases highlight in the
    editor.
 5. When you want a reader-facing package, use **Compile** for an HTML
-   site zip, EPUB, and/or print PDF (:ref:`help_compile`). Set cover,
+   site zip, DOCX, EPUB, and/or print PDF (:ref:`help_compile`). Set cover,
    dedication, imprint, and ISBNs under Project Settings → Export, and
    trim size under Print, first if you need them.
 6. Close the project cleanly when you are done so the write lock is

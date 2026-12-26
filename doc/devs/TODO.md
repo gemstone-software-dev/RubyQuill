@@ -4,7 +4,7 @@
 - [x] **Chapter Edit (manuscript):** Continuous edit of one manuscript chapter with scene dividers, lineage write-back, and Insert Break as a real split. Section and front/back matter stay single-scene.
 - [x] **Insert major break and page break:** Major break splits at the caret and inserts a binder leaf (Chapter Edit: major divider). Page break stays in-scene (`hr data-rq-break="page"`); compile uses CSS `break-before: page`.
 - [x] **Chrome polish:** Table tab groups Add table / Set header / Delete, then row, column, and merge/split, with separators. Header uses Scene and Chapter icons, a Light page on/off switch, and Match system / Light / Dark icons. Revision Compare uses the difference icon.
-- [ ] **Milestone 4 Compiler & Export:** HTML book zip + EPUB (done in slice) → `.docx` later; blog HTML profile; polished backup/restore UX. (Image greyscale/bw for EPUB deferred — leave conversion to the reading system until RS support improves; print image transforms live under **Print PDF** below.)
+- [ ] **Milestone 4 Compiler & Export:** HTML book zip + EPUB + DOCX (done in slice); blog HTML profile; polished backup/restore UX. (Image greyscale/bw for EPUB deferred — leave conversion to the reading system until RS support improves; print image transforms live under **Print PDF** below.)
 - [x] **EPUB color emoji (blackrenderer):** Used clusters render from the COLRv1 master to 1em SVGs. The image `alt` is the cluster.
 - [x] **Restore Points + Revision Compare (scene):** RP index on Save/Close/Compare; document-level del/ins decorations with linked one-click revert.
 - [ ] **Project-wide / multi-scene restore & compare:** Roll back binder structure or compare across many scenes from one RP.
@@ -76,7 +76,7 @@ Default for typical novels (&lt;500 pp): `inside: 0.625in`, `outside/y: 0.5in`. 
 
 ## Packaging & v1.0 Prep
 **1.0 gate:** DOCX export + local Windows installer (desktop wrapper). HTML/EPUB and container/browser distribution ship in 0.5.x.
-- [ ] `.docx` writer (Milestone 4 remainder; no ODT).
+- [x] `.docx` writer (Milestone 4 remainder; no ODT). Names fonts; subset-and-embed is later.
 - [x] Single-container image (`Containerfile`) + FastAPI static `frontend/dist` mount.
 - [ ] Tauri (or equivalent) desktop wrapper — Windows installer required for 1.0; macOS nice-to-have.
 - [ ] Code audit & cleanup pass (simplify vibe-coded route handlers, path-traversal assertions).

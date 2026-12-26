@@ -98,7 +98,7 @@ def _drop_attr(attrs: str, name: str) -> str:
 
 
 def _file_href(filename: str, fragment: str, *, mode: str, placement: str) -> str:
-    if mode == "print":
+    if mode in {"print", "docx"}:
         return f"#{fragment}" if fragment else "#"
     if mode == "html" and placement == "front":
         name = "index.html"

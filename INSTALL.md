@@ -20,7 +20,7 @@ Optional:
 - **Cloud / shared folders** — create or link a project with a custom path, then enable **Shared** in Project Settings → General for multi-machine or multi-collaborator *handoff* (still one writer at a time; history syncs via `_meta/rq-git.bundle`). Each machine still needs local space under `projects_dir` for `_wal/` and git. User manual: [Cloud drives and shared projects](https://docs.rubyquill.org/cloud_shared.html).
 - **Docker** (or Podman) — single-container deploy via [`Containerfile`](./Containerfile)
 
-HTML manuscript export, EPUB 3 compile, and print PDF compile are built into the backend (no Pandoc, no EbookLib). DOCX comes later. CI validates fixture EPUBs with EPUBCheck (BSD-3-Clause; not a runtime dependency).
+HTML manuscript export, EPUB 3 compile, print PDF compile, and DOCX compile are built into the backend (no Pandoc, no EbookLib). DOCX uses python-docx-ng (`import docx`); do not install stock `python-docx` beside it. CI validates fixture EPUBs with EPUBCheck (BSD-3-Clause; not a runtime dependency).
 
 **Spellcheck (Milestone 3):** the backend uses [`spylls`](https://github.com/zverok/spylls) with its bundled `en_US` Hunspell dictionary (no system Hunspell install required). Project-specific words live in `_spell/project.dic`; character/location/lore names and aliases are accepted automatically.
 

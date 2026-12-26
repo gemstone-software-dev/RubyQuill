@@ -34,7 +34,7 @@ General
 Export
 ------
 
-Configure book export metadata used by HTML, EPUB, and print PDF compile:
+Configure book export metadata used by HTML, DOCX, EPUB, and print PDF compile:
 
 * **Book title** — export title; leave blank to use the project title
 * **Book subtitle** — optional title-page line; leave blank to omit it.
@@ -47,9 +47,9 @@ Configure book export metadata used by HTML, EPUB, and print PDF compile:
 * **Content note** — HTML index, EPUB centered page, and print content-note
   page. Blank lines start a new paragraph; a single line break stays
   inside the paragraph
-* **Dedication** — EPUB and print dedication pages (HTML index does not
-  use this). Blank lines start a new paragraph; a single line break stays
-  inside the paragraph
+* **Dedication** — EPUB, print, and DOCX dedication pages (HTML index does
+  not use this). Blank lines start a new paragraph; a single line break
+  stays inside the paragraph
 * **Copyright holder** — holder name only; templates add © and year
 * **Imprint name** and optional **imprint logo**
 * **ISBNs** — optional copyright-page rows for HTML, EPUB, and print PDF.
@@ -64,7 +64,8 @@ Configure book export metadata used by HTML, EPUB, and print PDF compile:
   Print PDF links use body text color and a dotted underline; color
   interiors still print manuscript font colors outside links
 * **Compile targets** — preferred defaults (HTML / DOCX / EPUB / PDF); the
-  Compile dialog still lets you choose HTML, EPUB, and Print PDF per run
+  Compile dialog still lets you choose HTML, DOCX, EPUB, and Print PDF
+  per run
 * **Trim size** — print interior size. Named sizes: Pocket 4.25×7,
   Compact 5×8, Digest 5.5×8.5, Trade 6×9 (default), B-Format 5.06×7.81,
   A5 5.83×8.27, Royal 6.14×9.21. Custom asks for width, height, and
@@ -107,6 +108,27 @@ These values feed the packages described in :ref:`help_compile`. Compile
 tabs can override these fields for a single job without saving here.
 **Large print** is a Compile Print overlay only; it is not stored in
 project settings. See :ref:`help_compile_large_print`.
+
+.. _help_settings_msword:
+
+MS Word
+-------
+
+DOCX options live on this tab. Compile → **MS Word** can override them
+for one run.
+
+* **Mode** — **Manuscript** (default) is for people who comment or
+  submit. **Book import** is for Vellum, Atticus, and IngramSpark Book
+  Builder. See :ref:`help_compile`.
+* **Manuscript font** — Times New Roman or Courier New. Unused and
+  greyed when the mode is Book import.
+* **Scene-break import style** — Vellum centered ``***`` or Atticus
+  left-aligned ``***``. Unused and greyed when the mode is Manuscript.
+* **Include font colors in DOCX** — the same project flag as the Export
+  EPUB checkbox.
+* **Embed fonts in DOCX** — reserved. This compile names fonts only.
+
+Print interiors stay on the PDF path.
 
 .. _help_settings_chapter:
 

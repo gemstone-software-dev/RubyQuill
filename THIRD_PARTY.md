@@ -1,6 +1,6 @@
 # Third-party licenses (MPL-2.0 compatibility)
 
-**Audit date:** 2026-12-23  
+**Audit date:** 2026-12-26  
 **Project license:** [Mozilla Public License 2.0](./LICENSE)  
 **Verdict:** All reviewed runtime and build dependencies, plus bundled fonts,
 the CRPC1 print ICC profile, and the spellcheck dictionary shipped via Spylls,
@@ -43,6 +43,8 @@ LICENSE files in the local venv used for this audit):
 | blackrenderer | Apache-2.0 | EPUB emoji → SVG. Transitive `uharfbuzz` is Apache-2.0 |
 | resvg_py | MIT | Print-path SVG → PNG rasterizer (`resvg_py`) |
 | typst | Apache-2.0 | typst-py bindings; print PDF 1.4 compile (`import typst`) |
+| python-docx-ng | MIT | DOCX writer (`import docx`). Do not install stock `python-docx` beside it; both provide the `docx` package. |
+| lxml | BSD-3-Clause | Required by python-docx-ng. Bundled libxml2 / libxslt notices ship with the wheel. |
 
 Notable transitive licenses (also compatible): Starlette (BSD-3-Clause),
 httpcore2 (BSD-3-Clause), truststore (MIT), certifi (MPL-2.0),

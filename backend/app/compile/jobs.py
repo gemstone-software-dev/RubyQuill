@@ -14,6 +14,7 @@ from typing import Any
 from app.compile.hub import publish_threadsafe
 from app.compile.ir import build_compile_ir
 from app.compile.profiles.book import compile_html_to_zip
+from app.compile.profiles.docx import compile_docx
 from app.compile.profiles.epub import compile_epub
 from app.compile.profiles.pdf import compile_pdf
 from app.compile.seed import ensure_export_layout
@@ -30,7 +31,7 @@ _active_lock = threading.Lock()
 _active_jobs: dict[str, str] = {}  # slug -> job_id
 _threads: dict[str, threading.Thread] = {}
 
-SUPPORTED_TARGETS = frozenset({"html", "epub", "pdf"})
+SUPPORTED_TARGETS = frozenset({"html", "epub", "pdf", "docx"})
 COMPILE_JOB_KEEP = 3
 _RESERVED_EXPORT_DIRS = frozenset({"jobs", "asset_optimize"})
 _LIVE_STATUSES = frozenset({"queued", "running"})
@@ -275,6 +276,16 @@ def run_compile_job(
                 )
             elif target == "pdf":
                 result = compile_pdf(
+                    project_slug,
+                    job_id,
+                    settings=settings,
+                    progress=target_progress,
+                    include_ids=include_ids,
+                    config_override=overrides,
+                    ir=ir,
+                )
+            elif target == "docx":
+                result = compile_docx(
                     project_slug,
                     job_id,
                     settings=settings,

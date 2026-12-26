@@ -222,7 +222,7 @@ Select text in the scene, then use **Insert → Comment** (or right-click
 hover it to read the note. Place the caret in a comment (or select any part of
 it) and choose **Remove Comment** to delete that annotation. Comments are
 stored beside each scene as ``<scene_id>.annotations/`` files (not in scene
-HTML) and do not appear in compile output (HTML zip, EPUB, or print PDF).
+HTML) and do not appear in compile output (HTML zip, DOCX, EPUB, or print PDF).
 
 Images
 ------

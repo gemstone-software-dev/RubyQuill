@@ -141,6 +141,12 @@ export type ProjectConfig = {
     | "chapter-number-title";
   /** When true, docx/epub include font colors (HTML always does). */
   export_font_colors?: boolean;
+  /** DOCX writer mode. */
+  docx_mode?: "manuscript" | "book_import";
+  /** Manuscript body face: Times New Roman or Courier New. */
+  docx_manuscript_font?: "times" | "courier";
+  /** Book import scene-break alignment for Vellum or Atticus. */
+  docx_scene_break?: "vellum" | "atticus";
   html_profile?: "book" | "blog";
   /** Mono emoji fallback (print / B&W). */
   emoji_font_mono?: string;

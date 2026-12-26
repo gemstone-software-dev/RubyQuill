@@ -21,6 +21,15 @@ import { AssetPicker } from "./AssetPicker";
 import { IsbnListFields } from "./IsbnListFields";
 import { PrintUrlFields } from "./PrintUrlFields";
 import {
+  MsWordFields,
+  docxFontFromConfig,
+  docxModeFromConfig,
+  docxSceneBreakFromConfig,
+  type DocxManuscriptFont,
+  type DocxMode,
+  type DocxSceneBreak,
+} from "./settings/MsWordPanel";
+import {
   cleanedIsbnRows,
   isbnRowsError,
   isbnsFromConfig,
@@ -47,6 +56,7 @@ import { cn } from "@/lib/utils";
 type CompileTab =
   | "targets"
   | "export"
+  | "msword"
   | "print"
   | "footnotes"
   | "emoji"
@@ -55,6 +65,7 @@ type CompileTab =
 const TABS: { id: CompileTab; label: string }[] = [
   { id: "targets", label: "Targets" },
   { id: "export", label: "Export" },
+  { id: "msword", label: "MS Word" },
   { id: "print", label: "Print" },
   { id: "footnotes", label: "Footnotes" },
   { id: "emoji", label: "Emoji" },
@@ -75,6 +86,9 @@ type CompileOverrides = {
   cover_image: string | null;
   html_profile: "book" | "blog";
   export_font_colors: boolean;
+  docx_mode: DocxMode;
+  docx_manuscript_font: DocxManuscriptFont;
+  docx_scene_break: DocxSceneBreak;
   major_break_ornament: string | null;
   default_chapter_header_image: string | null;
   print: PrintSettings;
@@ -136,6 +150,9 @@ function overridesFromConfig(
     cover_image: (config?.cover_image as string | null | undefined) ?? null,
     html_profile: config?.html_profile === "blog" ? "blog" : "book",
     export_font_colors: Boolean(config?.export_font_colors),
+    docx_mode: docxModeFromConfig(config),
+    docx_manuscript_font: docxFontFromConfig(config),
+    docx_scene_break: docxSceneBreakFromConfig(config),
     major_break_ornament:
       (config?.major_break_ornament as string | null | undefined) ?? null,
     default_chapter_header_image:
@@ -173,6 +190,7 @@ export function CompileDialog({
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<CompileTab>("targets");
   const [targetHtml, setTargetHtml] = useState(true);
+  const [targetDocx, setTargetDocx] = useState(false);
   const [targetEpub, setTargetEpub] = useState(true);
   const [targetPdf, setTargetPdf] = useState(false);
   const [overrides, setOverrides] = useState<CompileOverrides>(() =>
@@ -222,6 +240,7 @@ export function CompileDialog({
       ? projectConfig.compile_targets
       : ["html", "epub"];
     setTargetHtml(targets.includes("html"));
+    setTargetDocx(targets.includes("docx"));
     setTargetEpub(targets.includes("epub"));
     setTargetPdf(targets.includes("pdf"));
     setOverrides(overridesFromConfig(projectConfig));
@@ -264,6 +283,7 @@ export function CompileDialog({
   const start = async () => {
     const targets: string[] = [];
     if (targetHtml) targets.push("html");
+    if (targetDocx) targets.push("docx");
     if (targetEpub) targets.push("epub");
     if (targetPdf) targets.push("pdf");
     if (!targets.length) {
@@ -332,6 +352,7 @@ export function CompileDialog({
     const name = job?.artifact_name || "";
     if (name.endsWith(".epub")) return "Download EPUB";
     if (name.endsWith(".pdf")) return "Download PDF";
+    if (name.endsWith(".docx")) return "Download DOCX";
     if (name.includes("compile.zip") || (job?.targets?.length ?? 0) > 1) {
       return "Download zip";
     }
@@ -400,9 +421,9 @@ export function CompileDialog({
             </div>
           </div>
           <Dialog.Description className="border-b border-ink-200 px-4 py-2 text-sm text-ink-600">
-            Build HTML site zip, EPUB, and/or print PDF. Use binder checkboxes
-            to choose content. Tab fields override project settings for this
-            run only.
+            Build HTML site zip, DOCX, EPUB, and/or print PDF. Use binder
+            checkboxes to choose content. Tab fields override project settings
+            for this run only.
           </Dialog.Description>
           <div className="grid min-h-0 flex-1 grid-cols-[10rem_1fr]">
             <nav className="overflow-y-auto border-r border-ink-200 bg-ink-50 p-2">
@@ -444,9 +465,13 @@ export function CompileDialog({
                     />
                     <span>EPUB</span>
                   </label>
-                  <label className="flex items-center gap-2 text-ink-400">
-                    <input type="checkbox" disabled />
-                    <span>DOCX (soon)</span>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={targetDocx}
+                      onChange={(e) => setTargetDocx(e.target.checked)}
+                    />
+                    <span>DOCX</span>
                   </label>
                   <label className="flex items-center gap-2">
                     <input
@@ -624,6 +649,43 @@ export function CompileDialog({
                       <code className="text-[11px]">{exportTemplatesPath}</code>
                     </p>
                   )}
+                </div>
+              )}
+
+              {tab === "msword" && (
+                <div className="space-y-3">
+                  {!targetDocx && (
+                    <p className="text-xs text-ink-500">
+                      This run is not writing a Word file. Check DOCX on
+                      Targets to enable these options.
+                    </p>
+                  )}
+                  <MsWordFields
+                    mode={overrides.docx_mode}
+                    manuscriptFont={overrides.docx_manuscript_font}
+                    sceneBreak={overrides.docx_scene_break}
+                    exportFontColors={overrides.export_font_colors}
+                    disabled={!targetDocx}
+                    fieldClass={fieldClass}
+                    onMode={(docx_mode) =>
+                      setOverrides((prev) => ({ ...prev, docx_mode }))
+                    }
+                    onManuscriptFont={(docx_manuscript_font) =>
+                      setOverrides((prev) => ({
+                        ...prev,
+                        docx_manuscript_font,
+                      }))
+                    }
+                    onSceneBreak={(docx_scene_break) =>
+                      setOverrides((prev) => ({ ...prev, docx_scene_break }))
+                    }
+                    onExportFontColors={(export_font_colors) =>
+                      setOverrides((prev) => ({
+                        ...prev,
+                        export_font_colors,
+                      }))
+                    }
+                  />
                 </div>
               )}
 

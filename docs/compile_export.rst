@@ -3,11 +3,11 @@
 Compile and export
 ==================
 
-Compile builds a downloadable **HTML site zip**, **EPUB 3** book, and/or
-print interior **PDF** from the current manuscript using the **book**
-profile. DOCX is planned but not enabled yet. HTML and EPUB keep clickable
-links. Print PDF keeps body text plain and can collect external web, mail,
-phone, and SMS destinations as URL notes.
+Compile builds a downloadable **HTML site zip**, **DOCX** Word file,
+**EPUB 3** book, and/or print interior **PDF** from the current manuscript
+using the **book** profile. HTML, DOCX, and EPUB keep clickable links.
+Print PDF keeps body text plain and can collect external web, mail, phone,
+and SMS destinations as URL notes. Print interiors stay on the PDF path.
 
 Open Compile
 ------------
@@ -15,10 +15,11 @@ Open Compile
 From the Project ribbon, choose **Compile**.
 
 * The Compile dialog uses the same sidebar tabs as Project settings:
-  **Targets**, **Export**, **Print**, **Footnotes**, **Emoji**, and
-  **Chapter**.
-* Check **HTML site zip**, **EPUB**, and/or **Print PDF**. Default runs
-  keep HTML and EPUB; Print PDF is opt-in.
+  **Targets**, **Export**, **MS Word**, **Print**, **Footnotes**,
+  **Emoji**, and **Chapter**.
+* Check **HTML site zip**, **DOCX**, **EPUB**, and/or **Print PDF**.
+  The dialog prefills from the project **Compile targets**. Print PDF
+  stays opt-in unless that preference already includes PDF.
 * While the dialog is open, the binder shows **include checkboxes** on
   sections, chapters, scenes, and front/back matter. Everything starts
   selected; uncheck items to omit them from this run.
@@ -26,8 +27,9 @@ From the Project ribbon, choose **Compile**.
   only** and are not written back unless you save them in Project
   settings. Overrides cover export metadata (including book subtitle and
   the ISBN list), print trim/bleed/interior and layout, footnote
-  placement and markers, emoji fonts and export, and chapter heading
-  format. Each ISBN row can carry a freeform description such as
+  placement and markers, emoji fonts and export, chapter heading
+  format, and MS Word mode / fonts / scene-break import style. Each
+  ISBN row can carry a freeform description such as
   Paperback or Hardcover; every filled row prints on the copyright page.
   ISBN-10 and ISBN-13 check digits are validated before the job starts.
   On **Export**, choose cover, imprint logo,
@@ -41,10 +43,42 @@ From the Project ribbon, choose **Compile**.
   the cover template (after confirm).
 
 Start the job; progress updates until it finishes, then download the
-artifact. One target downloads that file (HTML zip, ``.epub``, or
-``.pdf``); mixed targets download a wrapper zip. RubyQuill keeps the
-newest three finished compile packages for the project and deletes older
-ones.
+artifact. One target downloads that file (HTML zip, ``.docx``,
+``.epub``, or ``.pdf``); mixed targets download a wrapper zip.
+RubyQuill keeps the newest three finished compile packages for the
+project and deletes older ones.
+
+What the DOCX contains
+----------------------
+
+DOCX compile writes a Word file. Choose the mode on Compile → **MS Word**
+or Project settings → **MS Word**.
+
+* **Manuscript** is for agents, editors, and commenting betas. It uses
+  US Letter, 1 inch margins, 12 pt Times New Roman or Courier New,
+  double spacing, and a 0.5 inch first-line indent. The file opens with
+  a title page (title, optional subtitle, author, and word count), then
+  dedication and binder front/back scenes. Chapters start on a new page.
+  Scene and major breaks become a centered ``#``. In-scene page breaks
+  stay page breaks. The running header is author surname / short title /
+  page number. Generated copyright, ISBN, and TOC pages are omitted.
+* **Book import** is for Vellum, Atticus, and IngramSpark Book Builder.
+  Those tools split on **Heading 1** and generate title, copyright, and
+  TOC, so this file omits those generated pages. Chapter and section
+  titles use Heading 1. Sections become ``Part N`` or ``Part N: Title``
+  unless the section title already starts with Part. Each chapter and
+  section starts on a new page. Scene and major breaks become a ``***``
+  paragraph: centered for Vellum (default) or left-aligned for Atticus.
+  Dedication and binder front/back scenes stay, each titled with
+  Heading 1. Italic, bold, underline, and small caps are direct run
+  formatting. Word footnotes stay. Images stay; Atticus often prefers
+  images added after import.
+
+Both modes keep lists, tables, figures, and links, map built-in styles
+through each style’s Word name, and turn user styles into custom Word
+styles. This compile **names** fonts; it does not embed them. Color emoji
+stay as Unicode. Include font colors follows the same project flag as
+EPUB. Print interiors stay on the PDF path.
 
 .. _help_compile_large_print:
 

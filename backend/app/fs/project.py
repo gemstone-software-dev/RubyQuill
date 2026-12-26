@@ -55,6 +55,9 @@ DEFAULT_PROJECT = {
     "footnote_marker_style": "ordinal",
     "compile_targets": list(DEFAULT_COMPILE_TARGETS),
     "export_font_colors": False,
+    "docx_mode": "manuscript",
+    "docx_manuscript_font": "times",
+    "docx_scene_break": "vellum",
     "html_profile": "book",
     "emoji_font_mono": DEFAULT_EMOJI_FONT_MONO,
     "emoji_font_color": DEFAULT_EMOJI_FONT_COLOR,
@@ -470,6 +473,24 @@ class ProjectService:
         if not isinstance(data.get("export_font_colors"), bool):
             data["export_font_colors"] = False
             dirty = True
+        from app.compile.docx_settings import (
+            normalize_docx_manuscript_font,
+            normalize_docx_mode,
+            normalize_docx_scene_break,
+        )
+
+        docx_mode = normalize_docx_mode(data.get("docx_mode"))
+        if data.get("docx_mode") != docx_mode:
+            data["docx_mode"] = docx_mode
+            dirty = True
+        docx_font = normalize_docx_manuscript_font(data.get("docx_manuscript_font"))
+        if data.get("docx_manuscript_font") != docx_font:
+            data["docx_manuscript_font"] = docx_font
+            dirty = True
+        docx_break = normalize_docx_scene_break(data.get("docx_scene_break"))
+        if data.get("docx_scene_break") != docx_break:
+            data["docx_scene_break"] = docx_break
+            dirty = True
         if data.get("html_profile") not in ("book", "blog"):
             data["html_profile"] = "book"
             dirty = True
@@ -598,6 +619,9 @@ class ProjectService:
             "chapter_heading_format",
             "compile_targets",
             "export_font_colors",
+            "docx_mode",
+            "docx_manuscript_font",
+            "docx_scene_break",
             "html_profile",
             "emoji_font_mono",
             "emoji_font_color",
@@ -643,6 +667,22 @@ class ProjectService:
         if "chapter_heading_format" in patch:
             data["chapter_heading_format"] = normalize_chapter_heading_format(
                 patch.get("chapter_heading_format"), strict=True
+            )
+        if "docx_mode" in patch:
+            from app.compile.docx_settings import normalize_docx_mode
+
+            data["docx_mode"] = normalize_docx_mode(patch.get("docx_mode"), strict=True)
+        if "docx_manuscript_font" in patch:
+            from app.compile.docx_settings import normalize_docx_manuscript_font
+
+            data["docx_manuscript_font"] = normalize_docx_manuscript_font(
+                patch.get("docx_manuscript_font"), strict=True
+            )
+        if "docx_scene_break" in patch:
+            from app.compile.docx_settings import normalize_docx_scene_break
+
+            data["docx_scene_break"] = normalize_docx_scene_break(
+                patch.get("docx_scene_break"), strict=True
             )
         if "shared" in patch:
             if data.get("shared") and not has_custom_path(slug, self.settings):

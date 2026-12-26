@@ -15,12 +15,14 @@ import { ExportPanel } from "./settings/ExportPanel";
 import { FontsPanel } from "./settings/FontsPanel";
 import { FootnotesPanel } from "./settings/FootnotesPanel";
 import { GeneralPanel } from "./settings/GeneralPanel";
+import { MsWordPanel } from "./settings/MsWordPanel";
 import { StylesPanel } from "./settings/StylesPanel";
 import { SubstitutionsPanel } from "./settings/SubstitutionsPanel";
 
 export type SettingsTab =
   | "general"
   | "export"
+  | "msword"
   | "chapter"
   | "styles"
   | "fonts"
@@ -31,6 +33,7 @@ export type SettingsTab =
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "general", label: "General" },
   { id: "export", label: "Export" },
+  { id: "msword", label: "MS Word" },
   { id: "chapter", label: "Chapter Template" },
   { id: "styles", label: "Styles" },
   { id: "fonts", label: "Fonts" },
@@ -131,6 +134,14 @@ export function ProjectSettingsDialog({
               {tab === "export" && (
                 <ExportPanel
                   active={open && tab === "export"}
+                  projectSlug={projectSlug}
+                  config={config}
+                  onSaved={onSaved}
+                />
+              )}
+              {tab === "msword" && (
+                <MsWordPanel
+                  active={open && tab === "msword"}
                   projectSlug={projectSlug}
                   config={config}
                   onSaved={onSaved}
