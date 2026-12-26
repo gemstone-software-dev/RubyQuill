@@ -77,7 +77,8 @@ No copyleft-strong npm packages were present in the lockfile.
 Core manuscript/UI fonts and emoji fallbacks under `frontend/public/fonts/core/`
 are **SIL Open Font License 1.1**. See that directory’s `NOTICE` and
 `OFL-1.1.txt`. Manuscript families are full roman/italic masters from
-google/fonts, including **Literata** and **Courier Prime** (named in
+google/fonts, including **Literata**, **Courier Prime**, **Atkinson
+Hyperlegible Next**, and **Atkinson Hyperlegible Mono** (named in
 `NOTICE`). Includes monochrome **Noto Emoji** and COLRv1 **Noto Color
 Emoji** (from googlefonts/noto-emoji). Project fonts from Google Fonts or
 bring-your-own upload may be **OFL-1.1**, **Apache-2.0**, or **UFL-1.0**

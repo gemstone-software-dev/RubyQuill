@@ -1,3 +1,45 @@
+# RubyQuill 0.7.0b1 — Feature beta
+
+**Date:** 2026-12-26  
+**Channel:** GitHub **pre-release** → GHCR `devel` + `0.7.0b1` (not `:latest`)
+
+Beta for authors testing print interiors after **0.7.0a1**. Prefer a
+project backup before upgrading.
+
+Container: `ghcr.io/gemstone-software-dev/rubyquill:0.7.0b1` or `:devel`  
+Preflight: Actions → **CI** → Run workflow on `v0.7.0` (*build edge* off)
+before tagging.  
+Image runtime: **Python 3.13-slim** (pyoxipng has no cp314 wheels).
+
+### Highlights since 0.7.0a1
+
+- **Large print** — Compile → Print overlay for one PDF job. Body 18 pt
+  Atkinson Hyperlegible Next, notes 18 pt, no hyphenation, no first-line
+  indent, no small caps, trim type scaling off, small trims raised toward
+  6×9 / royal, URL notes on a back-matter Links page, footnotes at
+  chapter end. Project settings, HTML, and EPUB stay unchanged
+- **Atkinson Hyperlegible Next and Mono** — bundled core roman/italic
+  families for manuscript and large-print use
+- **Print cross-references** — print PDF cites the target page
+  (`label, page N`)
+- **Contents** — ordered chapter numbers align in a right-hand column
+- **Front matter** — content notes and dedications keep blank-line
+  paragraphs and single line breaks in HTML, EPUB, and print
+
+### Upgrade notes
+
+Back up the project before the first open. Projects from **0.7.0a1**
+open without a format migration.
+
+### Still deferred
+
+- Project-wide restore/compare, DOCX, PDF/X, illustration plates,
+  Windows installer
+- Cover wrap remains a separate file from the print interior
+- EPUB images stay RGB; greyscale/CMYK conversion is print-only
+
+---
+
 # RubyQuill 0.7.0a1 — Feature alpha
 
 **Date:** 2026-12-23  

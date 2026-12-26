@@ -69,7 +69,7 @@ cd backend && source .venv/bin/activate && pytest -q
 ## Docs
 
 - **User manual** — public: [docs.rubyquill.org](https://docs.rubyquill.org); sources in [`docs/`](./docs/) (see [`docs/README.md`](./docs/README.md)). Running instances also serve it at **`/help/`**.
-- [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) — public release notes (latest tag: **0.6.0rc1**; `main`: **0.7.0a1**)
+- [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) — public release notes (latest tag: **0.7.0a1**; `v0.7.0`: **0.7.0b1**)
 - [`INSTALL.md`](./INSTALL.md) — from-source / contributor install and troubleshooting
 - [`doc/devs/ARCHITECTURE.md`](./doc/devs/ARCHITECTURE.md) — design, pipelines, milestones
 - [`doc/devs/SPEC.md`](./doc/devs/SPEC.md) — on-disk layout and file formats

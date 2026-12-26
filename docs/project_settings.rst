@@ -100,8 +100,9 @@ Trim, bleed, interior color, and print layout feed the print PDF compile.
 Dual KDP / IngramSpark margins are 0.5 in on the outside, top, and bottom.
 The inside (bind) margin is the larger of 0.625 in and the KDP gutter for
 the page count. Print links use body text color and a dotted underline.
-Headings are not hyphenated. Footnotes and cross-references stay as
-labels. HTML and EPUB keep the original color images and clickable links.
+Headings are not hyphenated. Footnotes stay as labels. Print
+cross-references keep the citation text and add the target page.
+HTML and EPUB keep the original color images and clickable links.
 
 These values feed the packages described in :ref:`help_compile`. Compile
 tabs can override these fields for a single job without saving here.

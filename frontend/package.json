@@ -1,7 +1,7 @@
 {
   "name": "rubyquill-frontend",
   "private": true,
-  "version": "0.7.0a1",
+  "version": "0.7.0b1",
   "type": "module",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

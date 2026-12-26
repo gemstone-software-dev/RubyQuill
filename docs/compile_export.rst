@@ -190,7 +190,8 @@ the URL. If the visible text already is the destination, no marker is
 added. Footnotes sit at the bottom of the page when Footnotes placement
 is **Bottom of page**, or at the end of the chapter when placement is
 **End of chapter**. Chapter-end notes are not indented, and each note
-stays on one page. PDF/X and illustration plates are not in this
+stays on one page. Cross-references print the citation label and the
+target page. PDF/X and illustration plates are not in this
 compile yet.
 
 Comments and placeholders
