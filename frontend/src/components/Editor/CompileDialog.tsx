@@ -181,12 +181,16 @@ export function CompileDialog({
   const [largePrintTrimNoteText, setLargePrintTrimNoteText] = useState<
     string | null
   >(null);
+  const [largePrintPlacementNoteText, setLargePrintPlacementNoteText] =
+    useState<string | null>(null);
   const largePrintRestore = useRef<{
     trim_id: TrimId;
     custom_width: number;
     custom_height: number;
     custom_unit: PrintSettings["custom_unit"];
     scale_type_for_trim: boolean;
+    url_placement: PrintSettings["url_placement"];
+    footnote_placement: string;
     applied_trim_id: TrimId;
     applied_custom_width: number;
     applied_custom_height: number;
@@ -222,6 +226,7 @@ export function CompileDialog({
     setTargetPdf(targets.includes("pdf"));
     setOverrides(overridesFromConfig(projectConfig));
     setLargePrintTrimNoteText(null);
+    setLargePrintPlacementNoteText(null);
     largePrintRestore.current = null;
     // Prefill once when the dialog opens. Later projectConfig refreshes
     // must not wipe in-progress compile overrides.
@@ -631,38 +636,62 @@ export function CompileDialog({
                         checked={Boolean(overrides.print.large_print)}
                         onChange={(e) => {
                           const checked = e.target.checked;
-                          setOverrides((prev) => {
-                            if (checked) {
-                              const upgraded = upgradeTrimForLargePrint(
-                                prev.print
+                          if (checked) {
+                            const upgraded = upgradeTrimForLargePrint(
+                              overrides.print
+                            );
+                            largePrintRestore.current = {
+                              trim_id: overrides.print.trim_id,
+                              custom_width: overrides.print.custom_width,
+                              custom_height: overrides.print.custom_height,
+                              custom_unit: overrides.print.custom_unit,
+                              scale_type_for_trim:
+                                overrides.print.scale_type_for_trim,
+                              url_placement: overrides.print.url_placement,
+                              footnote_placement: overrides.footnote_placement,
+                              applied_trim_id: upgraded.trim_id,
+                              applied_custom_width: upgraded.custom_width,
+                              applied_custom_height: upgraded.custom_height,
+                              applied_custom_unit: upgraded.custom_unit,
+                            };
+                            setLargePrintTrimNoteText(
+                              largePrintTrimNote(overrides.print, upgraded)
+                            );
+                            const placementNotes: string[] = [];
+                            if (
+                              overrides.print.url_placement !== "back-matter"
+                            ) {
+                              placementNotes.push(
+                                "URL notes have been moved to a back-matter Links page. Adjust if desired."
                               );
-                              largePrintRestore.current = {
-                                trim_id: prev.print.trim_id,
-                                custom_width: prev.print.custom_width,
-                                custom_height: prev.print.custom_height,
-                                custom_unit: prev.print.custom_unit,
-                                scale_type_for_trim:
-                                  prev.print.scale_type_for_trim,
-                                applied_trim_id: upgraded.trim_id,
-                                applied_custom_width: upgraded.custom_width,
-                                applied_custom_height: upgraded.custom_height,
-                                applied_custom_unit: upgraded.custom_unit,
-                              };
-                              setLargePrintTrimNoteText(
-                                largePrintTrimNote(prev.print, upgraded)
-                              );
-                              return {
-                                ...prev,
-                                print: {
-                                  ...upgraded,
-                                  large_print: true,
-                                  scale_type_for_trim: false,
-                                },
-                              };
                             }
-                            const restore = largePrintRestore.current;
-                            largePrintRestore.current = null;
-                            setLargePrintTrimNoteText(null);
+                            if (
+                              overrides.footnote_placement !== "end-of-chapter"
+                            ) {
+                              placementNotes.push(
+                                "Footnotes have been moved to the end of the chapter. Adjust if desired."
+                              );
+                            }
+                            setLargePrintPlacementNoteText(
+                              placementNotes.join(" ") || null
+                            );
+                            setOverrides({
+                              ...overrides,
+                              footnote_placement: "end-of-chapter",
+                              print: {
+                                ...upgraded,
+                                large_print: true,
+                                scale_type_for_trim: false,
+                                url_placement: "back-matter",
+                              },
+                            });
+                            return;
+                          }
+                          const restore = largePrintRestore.current;
+                          largePrintRestore.current = null;
+                          setLargePrintTrimNoteText(null);
+                          setLargePrintPlacementNoteText(null);
+                          setOverrides((prev) => {
                             const trimUnchanged =
                               restore &&
                               prev.print.trim_id === restore.applied_trim_id &&
@@ -675,8 +704,17 @@ export function CompileDialog({
                             const scaleUnchanged =
                               restore &&
                               prev.print.scale_type_for_trim === false;
+                            const urlUnchanged =
+                              restore &&
+                              prev.print.url_placement === "back-matter";
+                            const footnoteUnchanged =
+                              restore &&
+                              prev.footnote_placement === "end-of-chapter";
                             return {
                               ...prev,
+                              footnote_placement: footnoteUnchanged
+                                ? restore.footnote_placement
+                                : prev.footnote_placement,
                               print: {
                                 ...prev.print,
                                 large_print: false,
@@ -695,6 +733,9 @@ export function CompileDialog({
                                 scale_type_for_trim: scaleUnchanged
                                   ? restore.scale_type_for_trim
                                   : prev.print.scale_type_for_trim,
+                                url_placement: urlUnchanged
+                                  ? restore.url_placement
+                                  : prev.print.url_placement,
                               },
                             };
                           });
@@ -710,6 +751,11 @@ export function CompileDialog({
                   {largePrintTrimNoteText && (
                     <p className="text-xs text-ink-500">
                       {largePrintTrimNoteText}
+                    </p>
+                  )}
+                  {largePrintPlacementNoteText && (
+                    <p className="text-xs text-ink-500">
+                      {largePrintPlacementNoteText}
                     </p>
                   )}
                   <label className="flex flex-col gap-1">
@@ -960,9 +1006,12 @@ export function CompileDialog({
                   <PrintUrlFields
                     print={overrides.print}
                     fieldClass={fieldClass}
-                    onChange={(print) =>
-                      setOverrides((prev) => ({ ...prev, print }))
-                    }
+                    onChange={(print) => {
+                      if (print.url_placement !== overrides.print.url_placement) {
+                        setLargePrintPlacementNoteText(null);
+                      }
+                      setOverrides((prev) => ({ ...prev, print }));
+                    }}
                   />
                 </div>
               )}
@@ -992,12 +1041,13 @@ export function CompileDialog({
                     <select
                       className={fieldClass}
                       value={overrides.footnote_placement}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        setLargePrintPlacementNoteText(null);
                         setOverrides((prev) => ({
                           ...prev,
                           footnote_placement: e.target.value,
-                        }))
-                      }
+                        }));
+                      }}
                     >
                       <option value="bottom-of-page">Bottom of page</option>
                       <option value="end-of-chapter">End of chapter</option>

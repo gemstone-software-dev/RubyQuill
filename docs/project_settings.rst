@@ -75,11 +75,13 @@ Configure book export metadata used by HTML, EPUB, and print PDF compile:
   (CMYK images, plus a subset of Noto Color Emoji). Black & white is the
   default.
 * **Front-matter page numbers** — **None** (default) or **Lowercase
-  roman**. Arabic 1 starts on the first chapter.
+  roman**. Roman numbers appear on every front-matter page except blanks,
+  including Contents. Arabic 1 starts on the first chapter.
 * **Page number placement** — **Bottom center** (default) or **Upper
   outer corners**
-* **Running headers** — title on left-hand pages, author on right-hand
-  pages (on by default)
+* **Running headers** — title on left-hand body pages, author on
+  right-hand body pages (on by default). Front matter has no running
+  headers.
 * **Start chapters, sections, and contents on a right-hand page** — on
   by default; inserts a blank left-hand page when needed
 * **Pad to an even page count** — on by default

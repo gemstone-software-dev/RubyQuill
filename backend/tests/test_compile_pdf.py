@@ -374,6 +374,10 @@ def test_print_layout_default_source_and_even_pages(
     assert "first-line-indent: 0em" in source
     assert "rq-end-page" in source
     assert "calc.odd(rq-end-page.get())" in source
+    before_body = source.split('#rq-region.update("body")', 1)[0]
+    assert "Contents" in before_body
+    assert '#rq-region.update("front")' in before_body
+    assert 'rq-region.get() == "body"' in source
     assert pdf_page_count(pdf_path) % 2 == 0
     assert 'numbering: "1"' not in source.split("#set page(", 1)[-1][:400]
 
@@ -399,6 +403,13 @@ def test_print_layout_roman_folios_and_upper_outer(
     assert 'rq-front-folios = "roman"' in source
     assert 'rq-folio-placement = "upper-outer"' in source
     assert 'numbering("i", n)' in source
+    assert 'rq-region.get() == "body"' in source
+    assert "#rq-plain-page()" not in source.split("#set page(", 1)[-1]
+    contents_at = source.index("Contents")
+    before_body = source.split('#rq-region.update("body")', 1)[0]
+    assert '#rq-region.update("front")' in before_body
+    assert "Contents" in before_body
+    assert contents_at < source.index('#rq-region.update("body")')
     stored = ProjectService(settings).get(slug)["print"]
     assert stored["front_matter_folios"] == "none"
     assert stored["folio_placement"] == "bottom-center"
@@ -423,7 +434,7 @@ def test_print_layout_headers_recto_and_even_pad_can_disable(
     )
     source = _print_source(slug, settings, "pdf-layout-plain")
     assert "#let rq-running-headers = false" in source
-    assert "#rq-open-recto()" not in source.split("#rq-region.update(\"front\")", 1)[-1]
+    assert "#rq-open-recto()" not in source.split("#rq-region.update(\"body\")", 1)[-1]
     assert "#rq-open-page()" in source
     assert "rq-end-page" not in source
 
@@ -637,6 +648,10 @@ def test_print_toc_entries_are_ragged(cinder_crown_project, settings, monkeypatc
     assert "#block[" in toc
     assert "#set par(justify: false)" in toc.split("#block[", 1)[1][:80]
     assert "columns: (1fr, auto)" in toc
+    before_body = source.split('#rq-region.update("body")', 1)[0]
+    assert "Contents" in before_body
+    assert "#rq-plain-page()" not in source
+    assert 'rq-region.get() == "body"' in source
 
 
 def test_print_toc_ordered_ordinals_align(
@@ -661,6 +676,53 @@ def test_print_toc_ordered_ordinals_align(
     assert "[4.]" in toc
     assert "1. Smoke on the Ridge" not in toc
     assert "Smoke on the Ridge" in toc
+
+
+def test_print_large_print_honors_url_and_footnote_overrides(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    _seed_print_footnote(slug, settings)
+    scene = _first_scene(slug)
+    scenes = SceneService(settings)
+    current = scenes.load("local_admin", slug, scene.id)
+    scenes.checkpoint(
+        "local_admin",
+        slug,
+        scene.id,
+        body_html=current.body_html
+        + '<p data-rq-style="normal">See the '
+        '<a href="https://example.com/guide">style guide</a>.</p>',
+        title=scene.title,
+    )
+    ProjectService(settings).update(
+        slug,
+        {
+            "footnote_placement": "bottom-of-page",
+            "print": {"url_placement": "end-of-chapter"},
+        },
+    )
+    render_print_pdf(
+        slug,
+        job_id="pdf-large-print-placement",
+        settings=settings,
+        config_override={
+            "print": {
+                "large_print": True,
+                "url_placement": "back-matter",
+            },
+            "footnote_placement": "end-of-chapter",
+        },
+    )
+    source = _print_source(slug, settings, "pdf-large-print-placement")
+    assert "#[] <rq-urls>" in source
+    assert "https://example.com/guide" in source
+    assert "#footnote[" not in source
+    assert "A print footnote." in source
+    stored = ProjectService(settings).get(slug)
+    assert stored["footnote_placement"] == "bottom-of-page"
+    assert stored["print"]["url_placement"] == "end-of-chapter"
 
 
 def test_print_content_note_and_dedication_paragraphs(
