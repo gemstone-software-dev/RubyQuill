@@ -194,7 +194,7 @@ docker run --rm -p 127.0.0.1:8000:8000 \
 - App: http://127.0.0.1:8000  
 - User manual: http://127.0.0.1:8000/help/  
 - API docs (OpenAPI): http://127.0.0.1:8000/docs  
-- Persist `/data` for projects (`$XDG_DATA_HOME`) and config (`$XDG_CONFIG_HOME`)
+- Persist `/data` for projects (`$XDG_DATA_HOME`), config (`$XDG_CONFIG_HOME`), and the derived-font cache (`$XDG_CACHE_HOME=/data/cache`)
 
 Mount a host cloud folder when testing Shared / custom paths (example Dropbox):
 
@@ -245,6 +245,7 @@ App-wide settings live in TOML (created automatically on first backend start):
 |------|---------|
 | `$XDG_CONFIG_HOME/RubyQuill/config.toml` | App config (fallback `~/.config/RubyQuill/config.toml`) |
 | `$XDG_DATA_HOME/RubyQuill/` | Default projects directory (fallback `~/.local/share/RubyQuill/`) |
+| `$XDG_CACHE_HOME/RubyQuill/fonts/` | Derived embed-font cache (fallback `~/.cache/RubyQuill/fonts/`) |
 
 Example first-run `config.toml` (duration defaults are commented out — uncomment to override):
 
@@ -280,6 +281,9 @@ projects_dir = "/home/you/.local/share/RubyQuill"
 
 # Keep Typst print workdirs after PDF compile (debugging)
 # keep_print_workdir = false
+
+# App-wide derived-font cache (0 disables). Suffixes: 128m / 1g
+# font_cache_max = "128m"
 ```
 
 Credentials are set in **App Config → Cloud backup settings… → Set credentials…**. The app writes `$XDG_CONFIG_HOME/RubyQuill/cloud_backup.credentials.toml` (`chmod 600`):
@@ -314,6 +318,7 @@ secret_access_key = "YOUR_SECRET"
 | `cloud_backup.credentials_file` | managed default | Advanced path override; UI does not expose this — use Set credentials |
 | `cloud_backup.path_style` | `true` | Retained for compatibility; MinIO SDK uses virtual-hosted for AWS and path-style for custom endpoints |
 | `keep_print_workdir` | `false` | Keep the Typst print workdir under `_exports/{job_id}/print/` after PDF compile (debugging) |
+| `font_cache_max` | `128m` | App-wide LRU cap for derived embed fonts. Integer bytes or `128m` / `1g`. `0` disables |
 
 Durations accept bare seconds or `s` / `m` / `h` / `d` / `w` / `1y` (365d max) and are **round-tripped** to TOML in that suffixed form. Legacy `*_seconds` integer keys are still read, then rewritten as human keys on save. Change via **App Config** in the UI or `GET` / `PUT` `/api/config`. End-user prose: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html).
 

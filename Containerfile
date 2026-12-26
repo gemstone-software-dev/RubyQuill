@@ -29,6 +29,7 @@ COPY --from=frontend /src/frontend/dist ./static
 COPY --from=docs /src/docs/_build/html ./static/help
 ENV XDG_CONFIG_HOME=/data/config \
     XDG_DATA_HOME=/data \
+    XDG_CACHE_HOME=/data/cache \
     RUBYQUILL_STATIC_DIR=/app/static \
     PYTHONUNBUFFERED=1
 EXPOSE 8000

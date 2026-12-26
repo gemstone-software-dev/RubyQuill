@@ -115,6 +115,7 @@ def test_default_toml_comments_out_durations():
     assert "# [cloud_backup]" in text
     assert '# frequency = "6h"' in text
     assert "# keep_print_workdir = false" in text
+    assert '# font_cache_max = "128m"' in text
     live = [
         line
         for line in text.splitlines()

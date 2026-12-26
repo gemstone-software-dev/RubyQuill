@@ -36,8 +36,9 @@ Bind the published port to **localhost only**
 
 * App: http://127.0.0.1:8000
 * User manual: http://127.0.0.1:8000/help/
-* Persist ``/data`` for projects (``$XDG_DATA_HOME``) and config
-  (``$XDG_CONFIG_HOME``)
+* Persist ``/data`` for projects (``$XDG_DATA_HOME``), config
+  (``$XDG_CONFIG_HOME``), and the derived-font cache
+  (``$XDG_CACHE_HOME=/data/cache``)
 
 Cloud / Dropbox folder (optional)
 ---------------------------------

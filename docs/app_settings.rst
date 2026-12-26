@@ -87,6 +87,7 @@ and **Save**. Prefer the suffixed duration keys:
    # wal_max_flush = "3m"
    # lock_request_timeout = "45s"
    # keep_print_workdir = false
+   # font_cache_max = "128m"
 
 Legacy ``*_seconds`` integer keys are still read, then rewritten as human
 duration keys on the next save.
@@ -96,6 +97,14 @@ duration keys on the next save.
 downloadable PDF is written. Set it to ``true`` in ``config.toml`` to keep
 ``_exports/{job_id}/print/`` for retained jobs. App Config does not show
 this key; **Save** preserves a hand-edited ``true``.
+
+``font_cache_max`` caps the application-wide cache of derived embed fonts
+(instanced print/DOCX TTFs and color-emoji subsets) under
+``$XDG_CACHE_HOME/RubyQuill/fonts/`` (fallback ``~/.cache/RubyQuill/fonts/``).
+The default is ``128m``. Use integer bytes or a size such as ``128m`` /
+``1g``. Set ``0`` to disable the cache. App Config does not show this key;
+**Save** preserves a hand-edited value. Change it in ``config.toml`` or via
+``PUT /api/config``.
 
 Cloud backup
 ------------

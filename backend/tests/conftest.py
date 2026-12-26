@@ -19,18 +19,29 @@ from app.fs.paths import PROJECT_CONFIG_NAME  # noqa: E402
 from app.fs.project import create_project_layout  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def isolate_xdg_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep derived-font cache writes out of the developer cache directory."""
+    xdg_cache = tmp_path / "cache"
+    xdg_cache.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("XDG_CACHE_HOME", str(xdg_cache))
+
+
 @pytest.fixture
 def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
     get_settings.cache_clear()
 
     xdg_config = tmp_path / "config"
     xdg_data = tmp_path / "data"
+    xdg_cache = tmp_path / "cache"
     projects = xdg_data / "RubyQuill"
     projects.mkdir(parents=True)
     xdg_config.mkdir(parents=True)
+    xdg_cache.mkdir(parents=True, exist_ok=True)
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg_config))
     monkeypatch.setenv("XDG_DATA_HOME", str(xdg_data))
+    monkeypatch.setenv("XDG_CACHE_HOME", str(xdg_cache))
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     (tmp_path / "home").mkdir(exist_ok=True)
 

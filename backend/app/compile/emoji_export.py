@@ -151,20 +151,14 @@ def resolve_emoji_export_mode(
     return "mono"
 
 
-def subset_colrv1_to_woff2(
+def _subset_colrv1_to_woff2_uncached(
     *,
     master_ttf_or_woff2: Path,
     text: str,
     dest_woff2: Path,
 ) -> Path:
-    """Subset a COLRv1 master to ``text`` and write WOFF2 to ``dest_woff2``."""
     from fontTools.subset import Options, Subsetter
     from fontTools.ttLib import TTFont
-
-    if not master_ttf_or_woff2.is_file():
-        raise FileNotFoundError(master_ttf_or_woff2)
-    if not text:
-        raise ValueError("subset text is empty")
 
     options = Options()
     options.layout_features = ["*"]
@@ -183,6 +177,34 @@ def subset_colrv1_to_woff2(
     font.save(str(dest_woff2))
     font.close()
     return dest_woff2
+
+
+def subset_colrv1_to_woff2(
+    *,
+    master_ttf_or_woff2: Path,
+    text: str,
+    dest_woff2: Path,
+) -> Path:
+    """Subset a COLRv1 master to ``text`` and write WOFF2 to ``dest_woff2``."""
+    from app.compile.font_cache import get_or_build_cached
+
+    if not master_ttf_or_woff2.is_file():
+        raise FileNotFoundError(master_ttf_or_woff2)
+    if not text:
+        raise ValueError("subset text is empty")
+
+    return get_or_build_cached(
+        kind="subset",
+        sources=[master_ttf_or_woff2],
+        dest=dest_woff2,
+        suffix="woff2",
+        extra={"text": text, "flavor": "woff2"},
+        builder=lambda out: _subset_colrv1_to_woff2_uncached(
+            master_ttf_or_woff2=master_ttf_or_woff2,
+            text=text,
+            dest_woff2=out,
+        ),
+    )
 
 
 # Tags whose text is metadata, not visible chapter text.

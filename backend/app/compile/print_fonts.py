@@ -13,6 +13,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 from app.compile.css_export import collect_used_font_families
 from app.compile.emoji_export import resolve_colrv1_master
+from app.compile.font_cache import get_or_build_cached
 from app.compile.fonts_export import (
     _family_dir_name,
     resolve_core_fonts_root,
@@ -49,7 +50,7 @@ def _axis_location(font: TTFont, weight: int) -> dict[str, float]:
     return location
 
 
-def decompress_woff2_to_ttf(src: Path, dest: Path, *, weight: int = 400) -> Path:
+def _decompress_woff2_to_ttf_uncached(src: Path, dest: Path, *, weight: int = 400) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     font = TTFont(str(src))
     font.flavor = None
@@ -63,6 +64,20 @@ def decompress_woff2_to_ttf(src: Path, dest: Path, *, weight: int = 400) -> Path
     font.save(str(dest))
     font.close()
     return dest
+
+
+def decompress_woff2_to_ttf(
+    src: Path, dest: Path, *, weight: int = 400, style: str = "normal"
+) -> Path:
+    """Decompress / instance a master into ``dest``, reusing the app font cache."""
+    return get_or_build_cached(
+        kind="instance",
+        sources=[src],
+        dest=dest,
+        suffix="ttf",
+        extra={"weight": int(weight), "style": str(style)},
+        builder=lambda out: _decompress_woff2_to_ttf_uncached(src, out, weight=weight),
+    )
 
 
 def _name_unicode(font: TTFont, name_id: int) -> str | None:
@@ -141,7 +156,7 @@ def font_has_layout_feature(path: Path, tag: str) -> bool:
         font.close()
 
 
-def _write_face(
+def _write_face_uncached(
     slices: list[Path],
     dest: Path,
     work: Path,
@@ -149,6 +164,7 @@ def _write_face(
     weight: int = 400,
 ) -> Path:
     ttf_slices: list[Path] = []
+    work.mkdir(parents=True, exist_ok=True)
     for i, src in enumerate(slices):
         ttf = work / f"{dest.stem}-{i}.ttf"
         decompress_woff2_to_ttf(src, ttf, weight=weight)
@@ -164,19 +180,30 @@ def _write_face(
         return dest
 
 
-def subset_colrv1_to_ttf(
+def _write_face(
+    slices: list[Path],
+    dest: Path,
+    work: Path,
+    *,
+    weight: int = 400,
+) -> Path:
+    return get_or_build_cached(
+        kind="merge",
+        sources=slices,
+        dest=dest,
+        suffix="ttf",
+        extra={"weight": int(weight), "style": "normal"},
+        builder=lambda out: _write_face_uncached(slices, out, work, weight=weight),
+    )
+
+
+def _subset_colrv1_to_ttf_uncached(
     *,
     master_ttf_or_woff2: Path,
     text: str,
     dest_ttf: Path,
 ) -> Path:
-    """Subset a COLRv1 master to ``text`` and write a Typst-ready TTF."""
     from fontTools.subset import Options, Subsetter
-
-    if not master_ttf_or_woff2.is_file():
-        raise PrintFontError(f"Color emoji master missing: {master_ttf_or_woff2}")
-    if not text:
-        raise PrintFontError("Color emoji subset text is empty")
 
     options = Options()
     options.layout_features = ["*"]
@@ -195,6 +222,32 @@ def subset_colrv1_to_ttf(
     font.save(str(dest_ttf))
     font.close()
     return dest_ttf
+
+
+def subset_colrv1_to_ttf(
+    *,
+    master_ttf_or_woff2: Path,
+    text: str,
+    dest_ttf: Path,
+) -> Path:
+    """Subset a COLRv1 master to ``text`` and write a Typst-ready TTF."""
+    if not master_ttf_or_woff2.is_file():
+        raise PrintFontError(f"Color emoji master missing: {master_ttf_or_woff2}")
+    if not text:
+        raise PrintFontError("Color emoji subset text is empty")
+
+    return get_or_build_cached(
+        kind="subset",
+        sources=[master_ttf_or_woff2],
+        dest=dest_ttf,
+        suffix="ttf",
+        extra={"text": text, "flavor": "ttf"},
+        builder=lambda out: _subset_colrv1_to_ttf_uncached(
+            master_ttf_or_woff2=master_ttf_or_woff2,
+            text=text,
+            dest_ttf=out,
+        ),
+    )
 
 
 def collect_print_faces(
@@ -325,7 +378,9 @@ def _prepare_family_faces(
             if src is None:
                 continue
             dest = out_dir / f"{weight}-{style}.ttf"
-            written.append(decompress_woff2_to_ttf(src, dest, weight=weight))
+            written.append(
+                decompress_woff2_to_ttf(src, dest, weight=weight, style=style)
+            )
         return written
     if kind == "static":
         faces: dict[tuple[int, str], Path] = classified["faces"]
@@ -334,7 +389,9 @@ def _prepare_family_faces(
             if src is None:
                 continue
             dest = out_dir / f"{weight}-{style}.ttf"
-            written.append(decompress_woff2_to_ttf(src, dest, weight=weight))
+            written.append(
+                decompress_woff2_to_ttf(src, dest, weight=weight, style=style)
+            )
         return written
     if kind == "slices":
         dest = out_dir / "400-normal.ttf"

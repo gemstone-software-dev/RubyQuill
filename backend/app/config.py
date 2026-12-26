@@ -13,6 +13,7 @@ from app.app_config import (
     DEFAULT_CLOUD_BACKUP_KEEP,
     DEFAULT_CLOUD_BACKUP_PREFIX,
     DEFAULT_CLOUD_BACKUP_REGION,
+    DEFAULT_FONT_CACHE_MAX_BYTES,
     DEFAULT_GIT_AUTO_COMMIT_SECONDS,
     DEFAULT_KEEP_PRINT_WORKDIR,
     DEFAULT_LOCK_HEARTBEAT_DISK_SECONDS,
@@ -67,6 +68,7 @@ class Settings(BaseModel):
     session_cookie_max_age_seconds: int = DEFAULT_SESSION_COOKIE_MAX_AGE_SECONDS
     session_store_ttl_seconds: int = DEFAULT_SESSION_STORE_TTL_SECONDS
     keep_print_workdir: bool = DEFAULT_KEEP_PRINT_WORKDIR
+    font_cache_max_bytes: int = DEFAULT_FONT_CACHE_MAX_BYTES
     cloud_backup: CloudBackupSettings = Field(default_factory=CloudBackupSettings)
     cors_origins: list[str] = Field(
         default_factory=lambda: [
@@ -99,6 +101,9 @@ def settings_from_app_config(*, create_if_missing: bool = True) -> Settings:
         session_cookie_max_age_seconds=int(cfg["session_cookie_max_age_seconds"]),
         session_store_ttl_seconds=int(cfg["session_store_ttl_seconds"]),
         keep_print_workdir=bool(cfg.get("keep_print_workdir", DEFAULT_KEEP_PRINT_WORKDIR)),
+        font_cache_max_bytes=int(
+            cfg.get("font_cache_max_bytes", DEFAULT_FONT_CACHE_MAX_BYTES)
+        ),
         cloud_backup=CloudBackupSettings(
             enabled=bool(cb.get("enabled", False)),
             endpoint=str(cb.get("endpoint") or ""),

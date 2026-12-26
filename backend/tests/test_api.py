@@ -25,6 +25,8 @@ def test_config_get_put(settings: Settings, monkeypatch):
     assert got.status_code == 200
     assert got.json()["config"]["lock_stale_seconds"] == 1800
     assert "keep_print_workdir" not in got.json()["config"]
+    assert got.json()["config"]["font_cache_max"] == "128m"
+    assert got.json()["config"]["font_cache_max_bytes"] == 128 * 1024 * 1024
 
     put = client.put(
         "/api/config",

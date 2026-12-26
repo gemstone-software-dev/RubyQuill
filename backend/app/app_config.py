@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import getpass
 import os
+import re
 import socket
 import tomllib
 from pathlib import Path
-from typing import Any
+from typing import Any, Union
 
 import tomli_w
 
@@ -44,6 +45,69 @@ DEFAULT_CLOUD_BACKUP_KEEP = 14
 DEFAULT_CLOUD_BACKUP_PREFIX = "rubyquill/"
 DEFAULT_CLOUD_BACKUP_REGION = "us-east-1"
 DEFAULT_KEEP_PRINT_WORKDIR = False
+DEFAULT_FONT_CACHE_MAX = "128m"
+DEFAULT_FONT_CACHE_MAX_BYTES = 128 * 1024 * 1024
+
+ByteSizeInput = Union[str, int, float]
+
+_BYTE_SIZE_RE = re.compile(
+    r"^\s*([0-9]+(?:\.[0-9]+)?)\s*(b|k|kb|kib|m|mb|mib|g|gb|gib)?\s*$",
+    re.IGNORECASE,
+)
+_BYTE_UNITS = {
+    "": 1,
+    "b": 1,
+    "k": 1024,
+    "kb": 1024,
+    "kib": 1024,
+    "m": 1024**2,
+    "mb": 1024**2,
+    "mib": 1024**2,
+    "g": 1024**3,
+    "gb": 1024**3,
+    "gib": 1024**3,
+}
+
+
+class ByteSizeError(ValueError):
+    """Invalid byte-size value."""
+
+
+def parse_byte_size(value: ByteSizeInput) -> int:
+    """Return whole bytes. Accepts int bytes or ``128m`` / ``1g`` / ``512k``.
+
+    ``0`` disables a size-limited cache. Suffixes are binary (``m`` = 1024²).
+    """
+    if isinstance(value, bool):
+        raise ByteSizeError("byte size must not be a boolean")
+    if isinstance(value, (int, float)):
+        if value < 0:
+            raise ByteSizeError("byte size must be >= 0")
+        return int(value)
+    text = str(value).strip()
+    if not text:
+        raise ByteSizeError("byte size must not be empty")
+    match = _BYTE_SIZE_RE.match(text)
+    if not match:
+        raise ByteSizeError(
+            "byte size must be an integer number of bytes or a size like 128m or 1g"
+        )
+    amount = float(match.group(1))
+    unit = (match.group(2) or "").lower()
+    size = int(amount * _BYTE_UNITS[unit])
+    if size < 0:
+        raise ByteSizeError("byte size must be >= 0")
+    return size
+
+
+def format_byte_size(size: int) -> str:
+    """Compact display form for a byte count."""
+    if size <= 0:
+        return "0"
+    for suffix, unit in (("g", 1024**3), ("m", 1024**2), ("k", 1024)):
+        if size % unit == 0:
+            return f"{size // unit}{suffix}"
+    return str(size)
 
 # Human TOML key → (legacy *_seconds key, default display, default seconds)
 _DURATION_SPECS: dict[str, tuple[str, str, int]] = {
@@ -128,6 +192,17 @@ def xdg_data_home() -> Path:
     if raw:
         return Path(raw).expanduser()
     return Path.home() / ".local" / "share"
+
+
+def xdg_cache_home() -> Path:
+    raw = os.environ.get("XDG_CACHE_HOME")
+    if raw:
+        return Path(raw).expanduser()
+    return Path.home() / ".cache"
+
+
+def font_cache_dir() -> Path:
+    return xdg_cache_home() / APP_NAME / "fonts"
 
 
 def default_projects_dir() -> Path:
@@ -314,6 +389,15 @@ def resolve_app_config(raw: dict[str, Any]) -> dict[str, Any]:
         key="keep_print_workdir",
         default=DEFAULT_KEEP_PRINT_WORKDIR,
     )
+    cache_raw = raw.get("font_cache_max", DEFAULT_FONT_CACHE_MAX)
+    if cache_raw is None:
+        cache_raw = DEFAULT_FONT_CACHE_MAX
+    cache_bytes = parse_byte_size(cache_raw)
+    if isinstance(cache_raw, str) and cache_raw.strip():
+        out["font_cache_max"] = cache_raw.strip()
+    else:
+        out["font_cache_max"] = format_byte_size(cache_bytes)
+    out["font_cache_max_bytes"] = cache_bytes
     return out
 
 
@@ -357,6 +441,9 @@ def default_config_toml_text(projects_dir: str | None = None) -> str:
         "\n"
         "# Keep Typst print workdirs after PDF compile (debugging)\n"
         f"# keep_print_workdir = {str(DEFAULT_KEEP_PRINT_WORKDIR).lower()}\n"
+        "\n"
+        "# App-wide derived-font cache (0 disables). Suffixes: 128m / 1g\n"
+        f'# font_cache_max = "{DEFAULT_FONT_CACHE_MAX}"\n'
     )
 
 
@@ -409,6 +496,13 @@ def _normalize_updates(updates: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(value, dict):
                 raise ValueError("cloud_backup must be a table/object")
             raw[key] = value
+        elif key in ("font_cache_max", "font_cache_max_bytes"):
+            size = parse_byte_size(value)
+            if key == "font_cache_max" and isinstance(value, str) and value.strip():
+                raw["font_cache_max"] = value.strip()
+            else:
+                raw["font_cache_max"] = format_byte_size(size)
+            raw.pop("font_cache_max_bytes", None)
         else:
             raw[key] = value
     return raw
@@ -430,6 +524,8 @@ def save_app_config(config: dict[str, Any]) -> Path:
     payload["cloud_backup"] = cloud_backup_toml_payload(resolved["cloud_backup"])
     if resolved.get("keep_print_workdir"):
         payload["keep_print_workdir"] = True
+    if resolved.get("font_cache_max") != DEFAULT_FONT_CACHE_MAX:
+        payload["font_cache_max"] = resolved["font_cache_max"]
 
     # Validate before write
     resolve_app_config(payload)
@@ -464,7 +560,7 @@ def update_app_config(updates: dict[str, Any]) -> dict[str, Any]:
 
     try:
         save_app_config(raw)
-    except DurationError:
+    except (DurationError, ByteSizeError):
         raise
     return load_app_config(create_if_missing=False)
 

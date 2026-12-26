@@ -8,7 +8,7 @@ from typing import Any, Optional, Union
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from app.app_config import load_app_config, update_app_config
+from app.app_config import ByteSizeError, load_app_config, update_app_config
 from app.config import get_settings, reload_settings
 from app.duration import DurationError
 from app.fs.cloud_backup import (
@@ -60,6 +60,7 @@ class UpdateConfigBody(BaseModel):
     lock_sync_wait: Optional[DurationValue] = None
     lock_heartbeat_disk: Optional[DurationValue] = None
     cloud_backup: Optional[CloudBackupUpdate] = None
+    font_cache_max: Optional[Union[str, int]] = None
     # Legacy aliases (still accepted; stored as human duration keys)
     lock_stale_seconds: Optional[DurationValue] = None
     git_auto_commit_interval_seconds: Optional[DurationValue] = None
@@ -119,6 +120,8 @@ def put_config(body: UpdateConfigBody) -> dict[str, Any]:
     try:
         cfg = update_app_config(updates)
     except DurationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ByteSizeError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
