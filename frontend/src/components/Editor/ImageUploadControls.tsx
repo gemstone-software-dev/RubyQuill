@@ -1,11 +1,15 @@
 import { useState } from "react";
 import {
+  existingImageName,
   readOptimizePref,
+  imageSuffixesCompatible,
+  replaceProjectImage,
   uploadProjectImage,
   writeOptimizePref,
   type UploadProgress,
 } from "@/lib/imageUpload";
 import { cn } from "@/lib/utils";
+import { ImageNameCollisionDialog } from "./ImageNameCollisionDialog";
 
 type Props = {
   projectSlug: string;
@@ -13,6 +17,7 @@ type Props = {
   className?: string;
   /** Compact binder-style layout */
   compact?: boolean;
+  existingNames?: string[];
   onUploaded?: () => void;
 };
 
@@ -21,14 +26,16 @@ export function ImageUploadControls({
   disabled,
   className,
   compact,
+  existingNames = [],
   onUploaded,
 }: Props) {
   const [optimize, setOptimize] = useState(() => readOptimizePref(true));
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [collisionName, setCollisionName] = useState<string | null>(null);
 
-  const onFile = (file: File | undefined) => {
-    if (!file || disabled || busy) return;
+  const runUpload = (file: File, replaceName: string | null) => {
     setBusy(true);
     setProgress({
       jobId: null,
@@ -37,7 +44,10 @@ export function ImageUploadControls({
       doneSummary: null,
       error: null,
     });
-    void uploadProjectImage(projectSlug, file, optimize, setProgress)
+    const work = replaceName
+      ? replaceProjectImage(projectSlug, replaceName, file, optimize, setProgress)
+      : uploadProjectImage(projectSlug, file, optimize, setProgress);
+    void work
       .then(() => {
         onUploaded?.();
       })
@@ -51,6 +61,22 @@ export function ImageUploadControls({
         }));
       })
       .finally(() => setBusy(false));
+  };
+
+  const onFile = (file: File | undefined) => {
+    if (!file || disabled || busy) return;
+    const hit = existingImageName(file.name, existingNames);
+    if (hit) {
+      setPendingFile(file);
+      setCollisionName(hit);
+      return;
+    }
+    runUpload(file, null);
+  };
+
+  const closeCollision = () => {
+    setPendingFile(null);
+    setCollisionName(null);
   };
 
   return (
@@ -120,6 +146,34 @@ export function ImageUploadControls({
           )}
         </div>
       )}
+      <ImageNameCollisionDialog
+        open={Boolean(collisionName && pendingFile)}
+        name={collisionName || ""}
+        onReplace={() => {
+          const file = pendingFile;
+          const name = collisionName;
+          closeCollision();
+          if (file && name) {
+            if (!imageSuffixesCompatible(file.name, name)) {
+              setProgress({
+                jobId: null,
+                percent: 0,
+                message: `Choose a matching image type to replace ${name}.`,
+                doneSummary: null,
+                error: `Choose a matching image type to replace ${name}.`,
+              });
+              return;
+            }
+            runUpload(file, name);
+          }
+        }}
+        onKeepBoth={() => {
+          const file = pendingFile;
+          closeCollision();
+          if (file) runUpload(file, null);
+        }}
+        onCancel={closeCollision}
+      />
     </div>
   );
 }

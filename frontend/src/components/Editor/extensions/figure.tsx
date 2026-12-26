@@ -7,6 +7,11 @@ import {
 } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
 import { encodeSlug } from "@/api/client";
+import {
+  imageDisplayUrl,
+  imageNameFromRef,
+  useImageDisplayMtimes,
+} from "@/lib/imageDisplay";
 
 export type FigureAlign = "left" | "center" | "right";
 
@@ -113,7 +118,10 @@ function FigureView({
   const { src, alt, caption, align, width } = node.attrs as FigureAttrs;
   const projectSlug =
     (extension.options as FigureOptions | undefined)?.projectSlug || "";
-  const displaySrc = resolveEditorFigureSrc(src, projectSlug);
+  const mtimes = useImageDisplayMtimes();
+  const resolved = resolveEditorFigureSrc(src, projectSlug);
+  const figureName = imageNameFromRef(src) || imageNameFromRef(resolved);
+  const displaySrc = imageDisplayUrl(resolved, mtimes[figureName], figureName);
   const figureAlign = normalizeFigureAlign(align);
   const figureWidth = normalizeFigureWidth(width);
   const requestEdit = (extension.options as FigureOptions | undefined)

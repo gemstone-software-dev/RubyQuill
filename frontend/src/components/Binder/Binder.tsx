@@ -26,12 +26,17 @@ import type {
   TreeNode,
 } from "@/api/types";
 import { AssetPicker } from "@/components/Editor/AssetPicker";
+import { ImageNameCollisionDialog } from "@/components/Editor/ImageNameCollisionDialog";
 import { ImageUploadControls } from "@/components/Editor/ImageUploadControls";
 import { deletedAtMs, trashItemLabel } from "@/lib/friendlyTime";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { setImageDragData } from "@/lib/binderImageDnD";
 import {
+  existingImageName,
+  imageSuffixesCompatible,
   readOptimizePref,
+  REPLACE_CONFIRM,
+  replaceProjectImage,
   uploadProjectImage,
 } from "@/lib/imageUpload";
 import { cn } from "@/lib/utils";
@@ -679,6 +684,10 @@ export function Binder({
   const [editing, setEditing] = useState<Editing | null>(null);
   const [headerPickerPath, setHeaderPickerPath] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<AssetImage | null>(null);
+  const imageReplaceRef = useRef<HTMLInputElement>(null);
+  const replaceTargetRef = useRef<AssetImage | null>(null);
+  const [pendingUpload, setPendingUpload] = useState<File | null>(null);
+  const [uploadCollision, setUploadCollision] = useState<string | null>(null);
   const [selection, setSelection] = useState<BinderSelection | null>(null);
   const [creating, setCreating] = useState(false);
   const sensors = useSensors(
@@ -2155,6 +2164,15 @@ export function Binder({
                   const file = e.target.files?.[0];
                   e.target.value = "";
                   if (!file || readOnly) return;
+                  const hit = existingImageName(
+                    file.name,
+                    assetImages.map((img) => img.name)
+                  );
+                  if (hit) {
+                    setPendingUpload(file);
+                    setUploadCollision(hit);
+                    return;
+                  }
                   void uploadProjectImage(
                     projectSlug,
                     file,
@@ -2166,11 +2184,44 @@ export function Binder({
                 }}
               />
             )}
+            {projectSlug && (
+              <input
+                ref={imageReplaceRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  const target = replaceTargetRef.current;
+                  replaceTargetRef.current = null;
+                  if (!file || !target || readOnly) return;
+                  if (!imageSuffixesCompatible(file.name, target.name)) {
+                    window.alert(
+                      `Choose a ${target.name.split(".").pop()} file to replace ${target.name}.`
+                    );
+                    return;
+                  }
+                  void replaceProjectImage(
+                    projectSlug,
+                    target.name,
+                    file,
+                    readOptimizePref(true),
+                    () => undefined
+                  )
+                    .then(() => onImagesChanged?.())
+                    .catch((err) =>
+                      window.alert(String(err?.message || err))
+                    );
+                }}
+              />
+            )}
             {isOpen("region:images", false) && projectSlug && !readOnly && (
               <div className="px-2 py-1" style={{ paddingLeft: 8 + 1 * 14 }}>
                 <ImageUploadControls
                   projectSlug={projectSlug}
                   compact
+                  existingNames={assetImages.map((img) => img.name)}
                   onUploaded={() => onImagesChanged?.()}
                 />
               </div>
@@ -2248,6 +2299,24 @@ export function Binder({
                         >
                           Preview…
                         </ContextMenu.Item>
+                        {!readOnly && (
+                          <ContextMenu.Item
+                            className={menuItemClass()}
+                            onSelect={() => {
+                              if (
+                                !window.confirm(
+                                  `Replace ${img.name}? ${REPLACE_CONFIRM}`
+                                )
+                              ) {
+                                return;
+                              }
+                              replaceTargetRef.current = img;
+                              imageReplaceRef.current?.click();
+                            }}
+                          >
+                            Replace…
+                          </ContextMenu.Item>
+                        )}
                         {!readOnly && (
                           <ContextMenu.Item
                             className={menuItemClass()}
@@ -2403,6 +2472,18 @@ export function Binder({
         onInsert={() => {
           if (previewImage) onInsertImage?.(previewImage);
         }}
+        onReplace={() => {
+          if (!previewImage || readOnly) return;
+          if (
+            !window.confirm(
+              `Replace ${previewImage.name}? ${REPLACE_CONFIRM}`
+            )
+          ) {
+            return;
+          }
+          replaceTargetRef.current = previewImage;
+          imageReplaceRef.current?.click();
+        }}
         onTrash={() => {
           if (previewImage && onDeleteImage) {
             const img = previewImage;
@@ -2412,6 +2493,50 @@ export function Binder({
               );
             });
           }
+        }}
+      />
+      <ImageNameCollisionDialog
+        open={Boolean(uploadCollision && pendingUpload)}
+        name={uploadCollision || ""}
+        onReplace={() => {
+          const file = pendingUpload;
+          const name = uploadCollision;
+          setPendingUpload(null);
+          setUploadCollision(null);
+          if (!file || !name || !projectSlug || readOnly) return;
+          if (!imageSuffixesCompatible(file.name, name)) {
+            window.alert(
+              `Choose a ${name.split(".").pop()} file to replace ${name}.`
+            );
+            return;
+          }
+          void replaceProjectImage(
+            projectSlug,
+            name,
+            file,
+            readOptimizePref(true),
+            () => undefined
+          )
+            .then(() => onImagesChanged?.())
+            .catch((err) => window.alert(String(err?.message || err)));
+        }}
+        onKeepBoth={() => {
+          const file = pendingUpload;
+          setPendingUpload(null);
+          setUploadCollision(null);
+          if (!file || !projectSlug || readOnly) return;
+          void uploadProjectImage(
+            projectSlug,
+            file,
+            readOptimizePref(true),
+            () => undefined
+          )
+            .then(() => onImagesChanged?.())
+            .catch(console.error);
+        }}
+        onCancel={() => {
+          setPendingUpload(null);
+          setUploadCollision(null);
         }}
       />
       {onOpenSettings && (

@@ -237,6 +237,8 @@ export type AssetImage = {
   path: string;
   size: number;
   url: string;
+  /** Unix mtime seconds; used as a display cache-bust query. */
+  mtime?: number;
 };
 
 export type AssetOptimizeStrategy =

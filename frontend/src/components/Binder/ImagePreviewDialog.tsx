@@ -1,6 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import type { AssetImage } from "@/api/types";
 import { Button } from "@/components/ui/button";
+import { imageDisplayUrl } from "@/lib/imageDisplay";
 
 type Props = {
   image: AssetImage | null;
@@ -9,6 +10,7 @@ type Props = {
   readOnly?: boolean;
   canInsert?: boolean;
   onInsert?: () => void;
+  onReplace?: () => void;
   onTrash?: () => void;
 };
 
@@ -19,6 +21,7 @@ export function ImagePreviewDialog({
   readOnly,
   canInsert,
   onInsert,
+  onReplace,
   onTrash,
 }: Props) {
   return (
@@ -39,7 +42,7 @@ export function ImagePreviewDialog({
           <div className="flex flex-1 items-center justify-center overflow-auto bg-ink-50 p-3">
             {image && (
               <img
-                src={image.url}
+                src={imageDisplayUrl(image.url, image.mtime, image.name)}
                 alt={image.name}
                 className="max-h-[70vh] max-w-full object-contain"
               />
@@ -58,6 +61,16 @@ export function ImagePreviewDialog({
                   }}
                 >
                   Insert into scene
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    onReplace?.();
+                    onOpenChange(false);
+                  }}
+                >
+                  Replace…
                 </Button>
                 <Button
                   size="sm"

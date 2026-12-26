@@ -235,8 +235,10 @@ pickers use the same library. The binder **Images** folder lists those
 assets. To place one in the open scene: **drag** it onto the editor (drop
 position) or use the binder row context menu **Insert into scene** (caret).
 A single click only selects the asset; double-click opens a preview where
-you can insert or move the file to trash. Soft-deleted images appear under
-binder **Trash** and can be restored. See :ref:`help_binder`.
+you can insert, replace, or move the file to trash. **Replace…** overwrites
+the library file and leaves chapter header images and scene figures pointed
+at the same name. Soft-deleted images appear under binder **Trash** and can
+be restored. See :ref:`help_binder`.
 
 Inserted figures default to centered at 90% of the text width. Double-click
 the image, or right-click it and choose **Image properties…**, to change
@@ -246,8 +248,10 @@ figure settings. Chapter header images still span the chapter opener width.
 
 When you upload, **Optimize file size** is checked by default (remembered
 for the browser session). Leave it on to shrink PNGs and suitable flat
-art; uncheck it to store the file exactly as chosen. While optimizing, a
-progress bar shows status (and a size summary when the file got smaller).
+art; uncheck it to store the file exactly as chosen. If that filename is
+already in the library, you can replace the existing file or keep both.
+While optimizing, a progress bar shows status (and a size summary when the
+file got smaller).
 Masters stay in color in the editor and in EPUB compile. Print PDF
 compile converts those masters to greyscale PNG or CMYK JPEG in the job
 workdir and leaves the library files unchanged.

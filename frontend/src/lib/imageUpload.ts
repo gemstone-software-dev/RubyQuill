@@ -28,6 +28,36 @@ function formatBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** Match backend ``sanitize_filename`` for collision checks. */
+export function sanitizeUploadFilename(name: string): string {
+  const base = name.replace(/^.*[/\\]/, "");
+  const cleaned = base.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^[._]+|[._]+$/g, "");
+  return cleaned;
+}
+
+export function existingImageName(
+  filename: string,
+  existingNames: Iterable<string>
+): string | null {
+  const safe = sanitizeUploadFilename(filename);
+  if (!safe) return null;
+  for (const name of existingNames) {
+    if (name === safe) return name;
+  }
+  return null;
+}
+
+export function imageSuffixesCompatible(incoming: string, stored: string): boolean {
+  const a = (incoming.split(".").pop() || "").toLowerCase();
+  const b = (stored.split(".").pop() || "").toLowerCase();
+  const left = a === "jpeg" ? "jpg" : a;
+  const right = b === "jpeg" ? "jpg" : b;
+  return Boolean(left) && left === right;
+}
+
+export const REPLACE_CONFIRM =
+  "Chapter headers and scene figures that use this file will show the new image.";
+
 export type UploadProgress = {
   jobId: string | null;
   percent: number;
@@ -36,22 +66,15 @@ export type UploadProgress = {
   error: string | null;
 };
 
-export async function uploadProjectImage(
+type UploadKindResult =
+  | { kind: "image"; image: AssetImage }
+  | { kind: "job"; job_id: string; job: AssetOptimizeJob };
+
+async function waitForUploadResult(
   projectSlug: string,
-  file: File,
-  optimize: boolean,
+  result: UploadKindResult,
   onProgress: (p: UploadProgress) => void
 ): Promise<AssetImage | null> {
-  onProgress({
-    jobId: null,
-    percent: optimize ? 1 : 100,
-    message: optimize ? "Uploading…" : "Saving…",
-    doneSummary: null,
-    error: null,
-  });
-
-  const result = await api.uploadImage(projectSlug, file, { optimize });
-
   if (result.kind === "image") {
     onProgress({
       jobId: null,
@@ -147,4 +170,41 @@ export async function uploadProjectImage(
         .catch(() => undefined);
     }, 400);
   });
+}
+
+export async function uploadProjectImage(
+  projectSlug: string,
+  file: File,
+  optimize: boolean,
+  onProgress: (p: UploadProgress) => void
+): Promise<AssetImage | null> {
+  onProgress({
+    jobId: null,
+    percent: optimize ? 1 : 100,
+    message: optimize ? "Uploading…" : "Saving…",
+    doneSummary: null,
+    error: null,
+  });
+
+  const result = await api.uploadImage(projectSlug, file, { optimize });
+  return waitForUploadResult(projectSlug, result, onProgress);
+}
+
+export async function replaceProjectImage(
+  projectSlug: string,
+  name: string,
+  file: File,
+  optimize: boolean,
+  onProgress: (p: UploadProgress) => void
+): Promise<AssetImage | null> {
+  onProgress({
+    jobId: null,
+    percent: optimize ? 1 : 100,
+    message: optimize ? "Uploading…" : "Saving…",
+    doneSummary: null,
+    error: null,
+  });
+
+  const result = await api.replaceImage(projectSlug, name, file, { optimize });
+  return waitForUploadResult(projectSlug, result, onProgress);
 }

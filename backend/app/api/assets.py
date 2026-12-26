@@ -68,6 +68,46 @@ async def upload_image(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.put("/{slug}/assets/images/{name}")
+async def replace_image(
+    slug: str,
+    name: str,
+    file: UploadFile = File(...),
+    optimize: str | None = Form(default=None),
+) -> Any:
+    """Overwrite an existing image, keeping its stored filename."""
+    project_slug = _slug_param(slug)
+    raw = await file.read()
+    do_optimize = image_optimize_fs.parse_optimize_flag(optimize)
+    incoming = file.filename or name
+    try:
+        assets_fs.resolve_image_file(project_slug, name)
+        if not do_optimize:
+            item = assets_fs.replace_image(
+                project_slug,
+                name,
+                raw,
+                incoming_filename=incoming,
+            )
+            return {"image": item}
+        job = image_optimize_fs.start_optimize(
+            project_slug,
+            incoming,
+            raw,
+            replace_name=name,
+        )
+        return JSONResponse(
+            status_code=202,
+            content={"job_id": job["id"], "job": job},
+        )
+    except image_optimize_fs.AssetOptimizeBusyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.get("/{slug}/assets/images/jobs/{job_id}")
 def image_optimize_job_status(slug: str, job_id: str) -> dict[str, Any]:
     project_slug = _slug_param(slug)

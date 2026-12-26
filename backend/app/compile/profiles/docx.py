@@ -302,6 +302,7 @@ def _image_fs_path(root: Path, ir: CompileIR, src: str) -> Path | None:
     src = html.unescape(src or "").strip()
     if not src:
         return None
+    src = src.split("?", 1)[0].split("#", 1)[0]
     name = src.rsplit("/", 1)[-1]
     for rel, zip_rel in ir.image_map.items():
         if zip_rel == src or Path(zip_rel).name == name:

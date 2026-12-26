@@ -4,6 +4,7 @@ import { api } from "@/api/client";
 import type { AssetImage } from "@/api/types";
 import { ImageUploadControls } from "@/components/Editor/ImageUploadControls";
 import { Button } from "@/components/ui/button";
+import { imageDisplayUrl, setImageDisplayMtimes } from "@/lib/imageDisplay";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -28,7 +29,10 @@ export function AssetPicker({
     setError(null);
     api
       .listImages(projectSlug)
-      .then((res) => setImages(res.images))
+      .then((res) => {
+        setImages(res.images);
+        setImageDisplayMtimes(res.images);
+      })
       .catch((e) => setError(String(e.message || e)))
       .finally(() => setLoading(false));
   };
@@ -55,6 +59,7 @@ export function AssetPicker({
           <div className="border-b border-ink-200 px-4 py-2">
             <ImageUploadControls
               projectSlug={projectSlug}
+              existingNames={images.map((img) => img.name)}
               onUploaded={refresh}
             />
             {loading && (
@@ -83,7 +88,7 @@ export function AssetPicker({
                 }}
               >
                 <img
-                  src={img.url}
+                  src={imageDisplayUrl(img.url, img.mtime, img.name)}
                   alt={img.name}
                   className="aspect-square w-full object-cover"
                 />

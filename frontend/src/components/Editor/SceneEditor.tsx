@@ -68,6 +68,7 @@ import {
   type FigureAttrs,
 } from "./extensions/figure";
 import { FigurePropertiesDialog } from "./FigurePropertiesDialog";
+import { imageDisplayUrl, imageNameFromRef, useImageDisplayMtimes } from "@/lib/imageDisplay";
 import { TemplateVar } from "./extensions/templateVar";
 import { CrossRef } from "./extensions/crossRef";
 import { RqAnchor } from "./extensions/anchorMark";
@@ -232,6 +233,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
   const [fonts, setFonts] = useState<ProjectFont[]>(projectFonts);
   const [docVersion, setDocVersion] = useState(0);
   const appliedChapterScroll = useRef<string | null>(null);
+  const imageMtimes = useImageDisplayMtimes();
 
   useEffect(() => {
     pendingRecovery.current = recoverySteps;
@@ -653,8 +655,12 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
           style={
             majorBreakOrnament && projectSlug
               ? ({
-                  ["--rq-major-break-ornament" as string]: `url("/api/projects/${encodeSlug(projectSlug)}/assets/images/${encodeURIComponent(
-                    majorBreakOrnament.split("/").pop() || ""
+                  ["--rq-major-break-ornament" as string]: `url("${imageDisplayUrl(
+                    `/api/projects/${encodeSlug(projectSlug)}/assets/images/${encodeURIComponent(
+                      majorBreakOrnament.split("/").pop() || ""
+                    )}`,
+                    imageMtimes[imageNameFromRef(majorBreakOrnament)],
+                    imageNameFromRef(majorBreakOrnament)
                   )}")`,
                 } as CSSProperties)
               : undefined
@@ -767,7 +773,11 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
         attrs={figureEdit?.attrs ?? null}
         previewSrc={
           figureEdit
-            ? resolveEditorFigureSrc(figureEdit.attrs.src, projectSlug || "")
+            ? imageDisplayUrl(
+                resolveEditorFigureSrc(figureEdit.attrs.src, projectSlug || ""),
+                imageMtimes[imageNameFromRef(figureEdit.attrs.src)],
+                imageNameFromRef(figureEdit.attrs.src)
+              )
             : ""
         }
         readOnly={!editable}

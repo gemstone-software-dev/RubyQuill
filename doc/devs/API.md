@@ -155,9 +155,10 @@ Prefix: `/api/projects/{slug}/lore`
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| GET/POST | `/api/projects/{slug}/assets/images` | List / upload images (`optimize` form field; see below) |
+| GET/POST | `/api/projects/{slug}/assets/images` | List / upload images (`optimize` form field; see below). List items include `mtime` (unix seconds) |
 | GET | `/api/projects/{slug}/assets/images/jobs/{job_id}` | Image optimize job status (`queued` / `running` / `done` / `error`) |
 | GET | `/api/projects/{slug}/assets/images/{name}` | Serve image |
+| PUT | `/api/projects/{slug}/assets/images/{name}` | Replace image bytes in place; stored filename stays `{name}` (`optimize` form field; same 200/202 shape as upload) |
 | DELETE | `/api/projects/{slug}/assets/images/{name}` | Soft-delete image into `_trash/` (binary under `_trash/assets/images/` + `{id}.image.json`) |
 | GET | `/api/projects/{slug}/assets/fonts/{path}` | Serve project font file |
 | GET | `/api/projects/{slug}/fonts` | Core + project font catalog |
@@ -174,8 +175,10 @@ Multipart form: `file` (required), `optimize` (optional; default **true** if omi
 
 | `optimize` | Response |
 |------------|----------|
-| `false` / `0` / `no` | **200** `{ "image": { name, path, size, url } }` — bytes stored as uploaded |
+| `false` / `0` / `no` | **200** `{ "image": { name, path, size, mtime, url } }` — bytes stored as uploaded |
 | `true` (default) | **202** `{ "job_id", "job" }` — async optimize; progress via WS + job GET |
+
+POST never overwrites: a colliding filename becomes `{stem}_1{suffix}`. **PUT** `…/assets/images/{name}` replaces that file in place (incoming type must match; `.jpg` and `.jpeg` are equivalent). Missing target → **404**. Type mismatch or empty body → **400**. Optimize on replace keeps the stored name even if a candidate would change extension.
 
 Job fields include `status`, `percent`, `message`, `name`, `bytes_in`, `bytes_out`, `strategy` (`raw_skip` \| `lossless_png` \| `palette_png` \| `unchanged`), `image` (on `done`), `error`.
 

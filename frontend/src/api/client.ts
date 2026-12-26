@@ -167,6 +167,48 @@ export async function tryRestoreProject(
   return { ok: false, error: message };
 }
 
+type ImageUploadResult =
+  | { kind: "image"; image: AssetImage }
+  | { kind: "job"; job_id: string; job: AssetOptimizeJob };
+
+async function uploadOrReplaceImage(
+  path: string,
+  method: "POST" | "PUT",
+  file: File,
+  opts?: { optimize?: boolean }
+): Promise<ImageUploadResult> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("optimize", opts?.optimize === false ? "false" : "true");
+  const res = await fetch(path, { method, body: form });
+  if (!res.ok && res.status !== 202) {
+    let detail = res.statusText;
+    try {
+      const body = await res.json();
+      detail =
+        typeof body.detail === "string"
+          ? body.detail
+          : JSON.stringify(body.detail ?? body);
+    } catch {
+      /* ignore */
+    }
+    throw new Error(detail || `HTTP ${res.status}`);
+  }
+  const body = (await res.json()) as {
+    image?: AssetImage;
+    job_id?: string;
+    job?: AssetOptimizeJob;
+  };
+  if (res.status === 202 || body.job_id) {
+    return {
+      kind: "job" as const,
+      job_id: String(body.job_id || body.job?.id || ""),
+      job: body.job as AssetOptimizeJob,
+    };
+  }
+  return { kind: "image" as const, image: body.image as AssetImage };
+}
+
 export const api = {
   health: () => request<{ status: string; version: string }>("/api/health"),
 
@@ -1005,39 +1047,26 @@ export const api = {
     file: File,
     opts?: { optimize?: boolean }
   ) => {
-    const form = new FormData();
-    form.append("file", file);
-    form.append("optimize", opts?.optimize === false ? "false" : "true");
-    const res = await fetch(
+    return uploadOrReplaceImage(
       `/api/projects/${encodeSlug(slug)}/assets/images`,
-      { method: "POST", body: form }
+      "POST",
+      file,
+      opts
     );
-    if (!res.ok && res.status !== 202) {
-      let detail = res.statusText;
-      try {
-        const body = await res.json();
-        detail =
-          typeof body.detail === "string"
-            ? body.detail
-            : JSON.stringify(body.detail ?? body);
-      } catch {
-        /* ignore */
-      }
-      throw new Error(detail || `HTTP ${res.status}`);
-    }
-    const body = (await res.json()) as {
-      image?: AssetImage;
-      job_id?: string;
-      job?: AssetOptimizeJob;
-    };
-    if (res.status === 202 || body.job_id) {
-      return {
-        kind: "job" as const,
-        job_id: String(body.job_id || body.job?.id || ""),
-        job: body.job as AssetOptimizeJob,
-      };
-    }
-    return { kind: "image" as const, image: body.image as AssetImage };
+  },
+
+  replaceImage: async (
+    slug: string,
+    name: string,
+    file: File,
+    opts?: { optimize?: boolean }
+  ) => {
+    return uploadOrReplaceImage(
+      `/api/projects/${encodeSlug(slug)}/assets/images/${encodeURIComponent(name)}`,
+      "PUT",
+      file,
+      opts
+    );
   },
 
   getImageOptimizeJob: (slug: string, jobId: string) =>

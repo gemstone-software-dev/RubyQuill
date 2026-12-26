@@ -46,6 +46,7 @@ import type {
 } from "@/api/types";
 import { formatFriendlyTime } from "@/lib/friendlyTime";
 import { publishAssetOptimizeProgress } from "@/lib/assetOptimizeEvents";
+import { setImageDisplayMtimes } from "@/lib/imageDisplay";
 import { AppConfigDialog } from "@/components/AppConfigDialog";
 import { CompileDialog } from "@/components/Editor/CompileDialog";
 import {
@@ -833,6 +834,7 @@ export function IdeShell({
   const refreshImages = useCallback(async () => {
     const res = await api.listImages(projectSlug);
     setAssetImages(res.images);
+    setImageDisplayMtimes(res.images);
   }, [projectSlug]);
 
   const refreshLore = useCallback(async () => {
@@ -2970,6 +2972,7 @@ export function IdeShell({
             defaultChapterHeaderImage={
               projectConfig?.default_chapter_header_image ?? null
             }
+            assetImages={assetImages}
             readOnly={readOnly}
             onSaveMeta={onSaveMeta}
             onSaveFolderMeta={onSaveFolderMeta}

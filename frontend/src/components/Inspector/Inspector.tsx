@@ -6,7 +6,9 @@ import type {
   SceneMeta,
 } from "@/api/types";
 import { encodeSlug } from "@/api/client";
+import type { AssetImage } from "@/api/types";
 import { AssetPicker } from "@/components/Editor/AssetPicker";
+import { imageDisplayUrl, imageNameFromRef } from "@/lib/imageDisplay";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
@@ -35,6 +37,7 @@ type Props = {
   chapterEdit?: boolean;
   projectSlug: string;
   defaultChapterHeaderImage?: string | null;
+  assetImages?: AssetImage[];
   readOnly: boolean;
   onSaveMeta: (patch: Partial<SceneMeta>) => Promise<void>;
   onSaveFolderMeta: (
@@ -82,6 +85,7 @@ export function Inspector({
   chapterEdit = false,
   projectSlug,
   defaultChapterHeaderImage = null,
+  assetImages = [],
   readOnly,
   onSaveMeta,
   onSaveFolderMeta,
@@ -212,9 +216,14 @@ export function Inspector({
 
   const assetUrl = (rel: string | null | undefined) => {
     if (!rel) return null;
-    const name = rel.split("/").pop();
+    const name = imageNameFromRef(rel);
     if (!name) return null;
-    return `/api/projects/${encodeSlug(projectSlug)}/assets/images/${encodeURIComponent(name)}`;
+    const listed = assetImages.find((img) => img.name === name);
+    return imageDisplayUrl(
+      `/api/projects/${encodeSlug(projectSlug)}/assets/images/${encodeURIComponent(name)}`,
+      listed?.mtime,
+      name
+    );
   };
 
   const chapterPreview =

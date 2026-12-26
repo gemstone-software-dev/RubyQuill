@@ -329,7 +329,29 @@ def run_optimize_job(
         out_data, out_name, strategy = optimize_image_bytes(
             data, filename, progress=progress
         )
-        item = assets_fs.save_image(project_slug, out_name, out_data, settings=settings)
+        replace_as_path = staging / "replace_as.txt"
+        replace_as = (
+            replace_as_path.read_text(encoding="utf-8").strip()
+            if replace_as_path.is_file()
+            else ""
+        )
+        if replace_as:
+            stored = assets_fs.sanitize_filename(replace_as)
+            if not assets_fs.image_suffixes_compatible(out_name, stored):
+                # Keep stored type (e.g. do not write palette PNG into a .jpg name).
+                out_data = data
+                strategy = "unchanged"
+            item = assets_fs.replace_image(
+                project_slug,
+                stored,
+                out_data,
+                incoming_filename=filename,
+                settings=settings,
+            )
+        else:
+            item = assets_fs.save_image(
+                project_slug, out_name, out_data, settings=settings
+            )
         _update_job(
             root,
             job,
@@ -374,6 +396,7 @@ def start_optimize(
     filename: str,
     data: bytes,
     *,
+    replace_name: str | None = None,
     settings: Settings | None = None,
 ) -> dict[str, Any]:
     if not data:
@@ -385,6 +408,15 @@ def start_optimize(
     suffix = Path(safe).suffix.lower()
     if suffix not in assets_fs.IMAGE_EXT:
         raise ValueError(f"Unsupported image type: {suffix}")
+    stored: str | None = None
+    if replace_name:
+        stored = assets_fs.sanitize_filename(replace_name)
+        assets_fs.resolve_image_file(project_slug, stored, settings=settings)
+        if not assets_fs.image_suffixes_compatible(safe, stored):
+            stored_suffix = Path(stored).suffix.lower()
+            raise ValueError(
+                f"Replacement type {suffix} does not match stored {stored_suffix}"
+            )
 
     with _active_lock:
         if _active_counts.get(project_slug, 0) >= _MAX_CONCURRENT:
@@ -393,13 +425,15 @@ def start_optimize(
         staging = _staging_dir(root, job_id)
         (staging / "incoming.bin").write_bytes(data)
         (staging / "filename.txt").write_text(safe, encoding="utf-8")
+        if stored:
+            (staging / "replace_as.txt").write_text(stored, encoding="utf-8")
         job = {
             "id": job_id,
             "project_slug": project_slug,
             "status": "queued",
             "percent": 0,
             "message": "Queued",
-            "name": safe,
+            "name": stored or safe,
             "bytes_in": len(data),
             "bytes_out": None,
             "strategy": None,

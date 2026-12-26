@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -49,21 +50,64 @@ def fonts_dir(slug: str, settings: Settings | None = None) -> Path:
     return path
 
 
+def _image_item(slug: str, path: Path) -> dict[str, Any]:
+    st = path.stat()
+    return {
+        "name": path.name,
+        "path": f"assets/images/{path.name}",
+        "size": st.st_size,
+        "mtime": st.st_mtime,
+        "url": f"/api/projects/{slug}/assets/images/{path.name}",
+    }
+
+
+def image_suffixes_compatible(incoming: str, stored: str) -> bool:
+    """True when replace may keep the stored filename (``.jpg`` ≡ ``.jpeg``)."""
+    a = Path(incoming).suffix.lower()
+    b = Path(stored).suffix.lower()
+    if a == b:
+        return True
+    return {a, b} <= {".jpg", ".jpeg"}
+
+
+def _atomic_write_bytes(path: Path, data: bytes) -> None:
+    """Write bytes via a sibling temp + ``os.replace``."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        dir=str(path.parent),
+    )
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    try:
+        dir_fd = os.open(str(path.parent), os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    except OSError:
+        pass
+
+
 def list_images(slug: str, settings: Settings | None = None) -> list[dict[str, Any]]:
     settings = settings or get_settings()
     directory = images_dir(slug, settings)
     items: list[dict[str, Any]] = []
     for child in sorted(directory.iterdir()):
         if child.is_file() and child.suffix.lower() in _IMAGE_EXT:
-            rel = f"assets/images/{child.name}"
-            items.append(
-                {
-                    "name": child.name,
-                    "path": rel,
-                    "size": child.stat().st_size,
-                    "url": f"/api/projects/{slug}/assets/images/{child.name}",
-                }
-            )
+            items.append(_image_item(slug, child))
     return items
 
 
@@ -98,12 +142,54 @@ def save_image(
             n += 1
         safe = dest.name
     dest.write_bytes(data)
-    return {
-        "name": safe,
-        "path": f"assets/images/{safe}",
-        "size": len(data),
-        "url": f"/api/projects/{slug}/assets/images/{safe}",
-    }
+    return _image_item(slug, dest)
+
+
+def replace_image(
+    slug: str,
+    name: str,
+    data: bytes,
+    *,
+    incoming_filename: str | None = None,
+    settings: Settings | None = None,
+    _ops: bool = True,
+) -> dict[str, Any]:
+    """Overwrite an existing library image, keeping its stored name."""
+    if not data:
+        raise ValueError("Empty upload")
+    settings = settings or get_settings()
+    safe = sanitize_filename(name)
+    suffix = Path(safe).suffix.lower()
+    if suffix not in _IMAGE_EXT:
+        raise ValueError(f"Unsupported image type: {suffix}")
+    if incoming_filename:
+        incoming = sanitize_filename(incoming_filename)
+        in_suffix = Path(incoming).suffix.lower()
+        if in_suffix not in _IMAGE_EXT:
+            raise ValueError(f"Unsupported image type: {in_suffix}")
+        if not image_suffixes_compatible(incoming, safe):
+            raise ValueError(
+                f"Replacement type {in_suffix} does not match stored {suffix}"
+            )
+
+    def _work() -> dict[str, Any]:
+        dest = images_dir(slug, settings) / safe
+        if not dest.is_file():
+            raise FileNotFoundError(f"Image not found: {safe}")
+        if dest.resolve().parent != images_dir(slug, settings).resolve():
+            raise ValueError("Invalid image path")
+        _atomic_write_bytes(dest, data)
+        return _image_item(slug, dest)
+
+    if not _ops:
+        return _work()
+    return run_ops_tx(
+        slug,
+        "replace_image",
+        {"name": safe},
+        _work,
+        settings=settings,
+    )
 
 
 def resolve_image_file(
@@ -275,14 +361,14 @@ def _restore_image_body(
     except OSError:
         pass
 
-    return {
-        "name": name,
-        "path": f"assets/images/{name}",
-        "size": dest.stat().st_size,
-        "url": f"/api/projects/{slug}/assets/images/{name}",
-        "id": item_id,
-        "trash_type": "image",
-    }
+    item = _image_item(slug, dest)
+    item.update(
+        {
+            "id": item_id,
+            "trash_type": "image",
+        }
+    )
+    return item
 
 
 def purge_trashed_image_binaries(root: Path) -> int:

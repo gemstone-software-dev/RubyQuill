@@ -55,6 +55,11 @@ _API_IMAGE_RE = re.compile(
     re.I,
 )
 
+
+def _strip_src_query(src: str) -> str:
+    """Drop display cache-bust ``?`` / ``#`` so compile maps the stored filename."""
+    return (src or "").split("?", 1)[0].split("#", 1)[0]
+
 _GENERIC_CHAPTER_RE = re.compile(
     r"^chapter\s+\d+\s*$",
     re.I,
@@ -192,10 +197,11 @@ def _rewrite_images(
 ) -> str:
     def _repl(match: re.Match[str]) -> str:
         prefix, src, suffix = match.group(1), match.group(2), match.group(3)
+        src = _strip_src_query(src)
         name: str | None = None
         api = _API_IMAGE_RE.match(src)
         if api:
-            name = unquote(api.group(1))
+            name = unquote(_strip_src_query(api.group(1)))
         elif src.startswith("assets/images/"):
             name = src.split("/", 2)[-1]
         elif "/assets/images/" in src:
@@ -446,11 +452,11 @@ def _map_asset_image(
 ) -> str | None:
     if not isinstance(cfg_path, str) or not cfg_path.strip():
         return None
-    rel = cfg_path.strip().lstrip("/")
+    rel = _strip_src_query(cfg_path.strip().lstrip("/"))
     if not rel.startswith("assets/images/"):
         name = Path(rel).name
         rel = f"assets/images/{name}"
-    name = Path(rel).name
+    name = Path(_strip_src_query(rel)).name
     zip_rel = f"images/{name}"
     image_map[rel] = zip_rel
     used_images.add(name)
