@@ -395,7 +395,8 @@ class DocxWriter:
         self._first_paragraph = True
         self._bookmark_ids = 1
         self._notes: dict[str, str] = {}
-        self._word_notes: dict[str, Any] = {}
+        self._fn_marks: dict[str, tuple[str, int]] = {}
+        self._next_fn_number = 1
         self._page_key = ""
         self._content_inches = 6.5
         self._saw_image = False
@@ -691,6 +692,47 @@ class DocxWriter:
             result.font.size = Pt(12)
         result._r.append(cached)
         end_run = paragraph.add_run()
+        end_run._r.append(fld_end)
+
+    def _style_footnote_run(self, run: Any) -> None:
+        _name_run_font(run, self._body_face())
+        try:
+            run.style = "Footnote Reference"
+        except (KeyError, ValueError):
+            run.font.superscript = True
+
+    def _bookmark_run(self, run: Any, name: str) -> None:
+        start = OxmlElement("w:bookmarkStart")
+        start.set(qn("w:id"), str(self._bookmark_ids))
+        start.set(qn("w:name"), name)
+        end = OxmlElement("w:bookmarkEnd")
+        end.set(qn("w:id"), str(self._bookmark_ids))
+        self._bookmark_ids += 1
+        run._r.addprevious(start)
+        run._r.addnext(end)
+
+    def _add_noteref_field(self, paragraph: Any, bookmark: str, number: int) -> None:
+        run = paragraph.add_run()
+        self._style_footnote_run(run)
+        fld_begin = OxmlElement("w:fldChar")
+        fld_begin.set(qn("w:fldCharType"), "begin")
+        instr = OxmlElement("w:instrText")
+        instr.set(qn("xml:space"), "preserve")
+        instr.text = f" NOTEREF {bookmark} \\h \\f "
+        fld_sep = OxmlElement("w:fldChar")
+        fld_sep.set(qn("w:fldCharType"), "separate")
+        cached = OxmlElement("w:t")
+        cached.text = str(number)
+        fld_end = OxmlElement("w:fldChar")
+        fld_end.set(qn("w:fldCharType"), "end")
+        run._r.append(fld_begin)
+        run._r.append(instr)
+        run._r.append(fld_sep)
+        result = paragraph.add_run()
+        self._style_footnote_run(result)
+        result._r.append(cached)
+        end_run = paragraph.add_run()
+        self._style_footnote_run(end_run)
         end_run._r.append(fld_end)
 
     def _paragraph(self, style: str | None = None) -> Any:
@@ -996,7 +1038,7 @@ class DocxWriter:
         body, notes = _extract_footnotes(page.body_html)
         body = rewrite_xrefs(body, self.ir, mode="docx", settings=self.settings)
         self._notes = notes
-        self._word_notes = {}
+        self._fn_marks = {}
         root = parse_html_fragment(body)
         self._emit_blocks(root)
 
@@ -1477,19 +1519,22 @@ class DocxWriter:
 
     def _emit_footnote_ref(self, paragraph: Any, fn_id: str) -> None:
         key = f"{self._page_key}:{fn_id}"
-        footnote = self._word_notes.get(key)
-        if footnote is None:
-            inner = self._notes.get(fn_id) or ""
-            footnote = self.document.footnotes.add_footnote("")
-            self._fill_footnote(footnote, inner)
-            self._word_notes[key] = footnote
+        mark = self._fn_marks.get(key)
+        if mark is not None:
+            bookmark, number = mark
+            self._add_noteref_field(paragraph, bookmark, number)
+            return
+        inner = self._notes.get(fn_id) or ""
+        footnote = self.document.footnotes.add_footnote("")
+        self._fill_footnote(footnote, inner)
+        number = self._next_fn_number
+        self._next_fn_number += 1
+        bookmark = word_bookmark(f"fnref_{self._page_key}_{fn_id}")
+        self._fn_marks[key] = (bookmark, number)
         run = paragraph.add_run()
-        _name_run_font(run, self._body_face())
-        try:
-            run.style = "Footnote Reference"
-        except (KeyError, ValueError):
-            run.font.superscript = True
+        self._style_footnote_run(run)
         run.add_footnote_reference(footnote)
+        self._bookmark_run(run, bookmark)
 
     def _prepare_footnote(self, footnote: Any) -> None:
         paragraph = footnote.paragraphs[0]

@@ -212,7 +212,9 @@ Footnotes
 Insert a footnote from the Insert tab. Markers appear inline; note bodies
 live at the end of the scene as rich text. Marker style
 (``ordinal``, ``symbol``, or ``id``) and placement preference are project
-settings — see :ref:`help_settings_footnotes`.
+settings — see :ref:`help_settings_footnotes`. DOCX compile writes Word
+footnotes. Citing the same note again in that file uses a ``NOTEREF``
+cross-reference so Word keeps a single note.
 
 Comments
 --------

@@ -94,6 +94,87 @@ def _hyperlink_labels(document: ET.Element) -> list[str]:
     ]
 
 
+def _authored_footnotes(footnotes: ET.Element) -> list[ET.Element]:
+    return [
+        node
+        for node in footnotes.findall("w:footnote", W_NS)
+        if node.get(f"{{{W_NS['w']}}}id") not in {None, "-1", "0"}
+    ]
+
+
+def _child_after(parent: ET.Element, node: ET.Element) -> ET.Element | None:
+    children = list(parent)
+    try:
+        index = children.index(node)
+    except ValueError:
+        return None
+    if index + 1 >= len(children):
+        return None
+    return children[index + 1]
+
+
+def _assert_repeated_footnote_noteref(
+    parts: dict[str, bytes], document: ET.Element
+) -> None:
+    footnotes = _xml(parts, "word/footnotes.xml")
+    authored = _authored_footnotes(footnotes)
+    assert len(authored) == 2
+    note_texts = [
+        "".join(node.text or "" for node in note.findall(".//w:t", W_NS)).strip()
+        for note in authored
+    ]
+    assert all(note_texts)
+    refs = document.findall(".//w:footnoteReference", W_NS)
+    ref_ids = [ref.get(f"{{{W_NS['w']}}}id") for ref in refs]
+    assert ref_ids == ["1", "2"]
+    instrs = [
+        (node.text or "").strip()
+        for node in document.findall(".//w:instrText", W_NS)
+        if "NOTEREF" in (node.text or "")
+    ]
+    assert len(instrs) == 1
+    assert instrs[0].startswith("NOTEREF ")
+    assert r"\h" in instrs[0]
+    assert r"\f" in instrs[0]
+    bookmark = instrs[0].split()[1]
+    starts = [
+        (para, node)
+        for para in document.findall(".//w:p", W_NS)
+        for node in list(para)
+        if node.tag == f"{{{W_NS['w']}}}bookmarkStart"
+        and node.get(f"{{{W_NS['w']}}}name") == bookmark
+    ]
+    assert len(starts) == 1
+    para, start = starts[0]
+    book_id = start.get(f"{{{W_NS['w']}}}id")
+    following = _child_after(para, start)
+    assert following is not None
+    ref = following.find("./w:footnoteReference", W_NS)
+    assert ref is not None
+    assert ref.get(f"{{{W_NS['w']}}}id") == "1"
+    end = _child_after(para, following)
+    assert end is not None
+    assert end.tag == f"{{{W_NS['w']}}}bookmarkEnd"
+    assert end.get(f"{{{W_NS['w']}}}id") == book_id
+    instr_node = next(
+        node
+        for node in document.findall(".//w:instrText", W_NS)
+        if "NOTEREF" in (node.text or "")
+    )
+    field_para = next(
+        para
+        for para in document.findall(".//w:p", W_NS)
+        if instr_node in list(para.iter())
+    )
+    field_run = next(
+        child for child in list(field_para) if instr_node in list(child)
+    )
+    cached_run = _child_after(field_para, field_run)
+    assert cached_run is not None
+    cached_text = "".join(node.text or "" for node in cached_run.findall("./w:t", W_NS))
+    assert cached_text == "1"
+
+
 def _add_user_style(slug: str, settings: Settings) -> None:
     svc = ProjectService(settings)
     cfg = svc.get(slug)
@@ -229,11 +310,7 @@ def test_docx_manuscript_fixture(cinder_crown_project, settings, monkeypatch):
     assert "superscript" in styles
     assert "w:footnoteRef" in footnotes_xml
     footnotes = _xml(parts, "word/footnotes.xml")
-    note = next(
-        node
-        for node in footnotes.findall("w:footnote", W_NS)
-        if node.get(f"{{{W_NS['w']}}}id") not in {None, "-1", "0"}
-    )
+    note = _authored_footnotes(footnotes)[0]
     note_text = "".join(t.text or "" for t in note.findall(".//w:t", W_NS))
     assert note_text.startswith(" ")
     assert note.find(".//w:footnoteRef", W_NS) is not None
@@ -242,6 +319,7 @@ def test_docx_manuscript_fixture(cinder_crown_project, settings, monkeypatch):
     ref_style = ref_run.find("./w:rPr/w:rStyle", W_NS)
     assert ref_style is not None
     assert ref_style.get(f"{{{W_NS['w']}}}val") == "FootnoteReference"
+    _assert_repeated_footnote_noteref(parts, document)
     sect = document.find(".//w:sectPr", W_NS)
     assert sect is not None
     pg_sz = sect.find("w:pgSz", W_NS)
@@ -367,6 +445,7 @@ def test_docx_book_import_fixture(cinder_crown_project, settings, monkeypatch):
     assert _first_scene(slug).title not in _hyperlink_labels(document)
     assert "PAGEREF" not in parts["word/document.xml"].decode("utf-8")
     assert "w:footnoteReference" in parts["word/document.xml"].decode("utf-8")
+    _assert_repeated_footnote_noteref(parts, document)
     styles = parts["word/styles.xml"].decode("utf-8")
     assert "Ledger Note" in styles or "LedgerNote" in styles
     assert "Vellum Monospace" in styles

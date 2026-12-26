@@ -79,11 +79,14 @@ or Project settings → **MS Word**.
 Both modes keep lists, tables, figures, and links, map built-in styles
 through each style’s Word name, and turn user styles into custom Word
 styles. Each ordered list restarts at 1 unless the list sets a start
-number. Named-anchor citations use the chapter label and stay linked to
-the bookmark. Manuscript citations also include a Word page-reference
-field. This compile **names** fonts; it does not embed them. Color emoji
-stay as Unicode. Include font colors follows the same project flag as
-EPUB. Print interiors stay on the PDF path.
+number. The first citation of a footnote is a Word footnote. A later
+citation of the same note is a Word ``NOTEREF`` cross-reference to that
+footnote mark, so Word keeps one note body. Named-anchor citations use
+the chapter label and stay linked to the bookmark. Manuscript citations
+also include a Word page-reference field. This compile **names** fonts;
+it does not embed them. Color emoji stay as Unicode. Include font colors
+follows the same project flag as EPUB. Print interiors stay on the PDF
+path.
 
 .. _help_compile_large_print:
 

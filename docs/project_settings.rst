@@ -214,7 +214,9 @@ Footnotes
   default to the bottom of the page. Print PDF honors this setting.
   Chapter-end notes are not indented, and each note stays on one page.
   HTML and EPUB still gather notes with the chapter. Editor storage
-  keeps note bodies with the scene.
+  keeps note bodies with the scene. DOCX compile uses Word’s own
+  footnote numbering. A second citation of the same note is a
+  ``NOTEREF`` field pointing at the first mark.
 
 See also :ref:`help_footnotes` for inserting notes while writing.
 
