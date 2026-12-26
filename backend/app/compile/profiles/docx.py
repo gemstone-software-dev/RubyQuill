@@ -81,6 +81,15 @@ def _flow_text(value: str) -> str:
     return value.replace("\r\n", "\n").replace("\r", "\n").replace("\n", " ")
 
 
+def _ol_start(node: HtmlNode) -> int:
+    raw = str(node.attrs.get("start") or "1").strip()
+    try:
+        value = int(raw)
+    except ValueError:
+        return 1
+    return value if value > 0 else 1
+
+
 def _word_count(ir: CompileIR) -> int:
     chunks = [page.body_html for page in ir.front_pages]
     chunks.extend(page.body_html for page in ir.pages)
@@ -1107,15 +1116,50 @@ class DocxWriter:
         if not emitted:
             self._emit_plain_paragraph("", style=self._word_para_style("block_quote"))
 
+    def _style_num_id(self, style_name: str) -> int | None:
+        try:
+            style = self.document.styles[style_name]
+        except KeyError:
+            return None
+        p_pr = style._element.pPr
+        if p_pr is None or p_pr.numPr is None or p_pr.numPr.numId is None:
+            return None
+        return int(p_pr.numPr.numId.val)
+
+    def _restart_numbering(self, style_name: str, start: int) -> int | None:
+        """Give this ordered list its own Word numbering sequence."""
+        base = self._style_num_id(style_name)
+        if base is None:
+            return None
+        try:
+            numbering = (
+                self.document.part.numbering_part.numbering_definitions._numbering
+            )
+            source = numbering.num_having_numId(base)
+            created = numbering.add_num(source.abstractNumId.val)
+            override = created.add_lvlOverride(0)
+            override.get_or_add_startOverride().val = start
+            return int(created.numId)
+        except Exception:
+            return None
+
+    def _apply_list_numbering(self, paragraph: Any, num_id: int) -> None:
+        num_pr = paragraph._p.get_or_add_pPr().get_or_add_numPr()
+        num_pr.get_or_add_ilvl().val = 0
+        num_pr.get_or_add_numId().val = num_id
+
     def _emit_list(self, node: HtmlNode, *, ordered: bool, level: int) -> None:
         style = "List Number" if ordered else "List Bullet"
         if level > 1:
             style = f"{style} {min(level, 3)}"
+        num_id = self._restart_numbering(style, _ol_start(node)) if ordered else None
         for child in node.children:
             if not isinstance(child, HtmlNode) or child.tag != "li":
                 continue
             paragraph = self._paragraph(style)
             paragraph.paragraph_format.first_line_indent = Inches(0)
+            if num_id is not None:
+                self._apply_list_numbering(paragraph, num_id)
             fmt = _RunFmt()
             fmt.family = self._body_face() if self.mode == "manuscript" else None
             nested: list[HtmlNode] = []

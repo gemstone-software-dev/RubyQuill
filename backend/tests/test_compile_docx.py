@@ -117,6 +117,11 @@ def _add_user_style(slug: str, settings: Settings) -> None:
         original
         + '<p data-rq-style="ledger_note">A ledger note in Courier Prime.</p>\n'
         + "<ul>\n<li>\n<p>Pretty list item stays on one line.</p>\n</li>\n</ul>\n"
+        + "<ol>\n<li>\n<p>First ordered list item A.</p>\n</li>\n"
+        + "<li>\n<p>First ordered list item B.</p>\n</li>\n</ol>\n"
+        + "<p>Between ordered lists.</p>\n"
+        + "<ol>\n<li>\n<p>Second ordered list starts again.</p>\n</li>\n</ol>\n"
+        + '<ol start="4">\n<li>\n<p>Ordered list starts at four.</p>\n</li>\n</ol>\n'
         + '<p>See <a data-rq-xref="anchor" data-rq-target="docx_anchor" '
         + 'data-rq-format="label">docx_anchor</a>.</p>\n'
         + '<p><span data-rq-anchor="docx_anchor" id="rq-docx_anchor"></span>'
@@ -170,6 +175,39 @@ def test_docx_manuscript_fixture(cinder_crown_project, settings, monkeypatch):
     ]
     assert pretty
     assert pretty[0].find(".//w:br", W_NS) is None
+    numbering = _xml(parts, "word/numbering.xml")
+    ordered = {
+        "".join(node.text or "" for node in para.findall(".//w:t", W_NS)): para
+        for para in list_paras
+        if para.find("./w:pPr/w:pStyle", W_NS) is not None
+        and para.find("./w:pPr/w:pStyle", W_NS).get(f"{{{W_NS['w']}}}val")
+        == "ListNumber"
+    }
+    first_a = ordered["First ordered list item A."]
+    first_b = ordered["First ordered list item B."]
+    second = ordered["Second ordered list starts again."]
+    started = ordered["Ordered list starts at four."]
+
+    def _num_id(para: ET.Element) -> str:
+        node = para.find("./w:pPr/w:numPr/w:numId", W_NS)
+        assert node is not None
+        return str(node.get(f"{{{W_NS['w']}}}val"))
+
+    def _start_override(num_id: str) -> str:
+        for num in numbering.findall("w:num", W_NS):
+            if num.get(f"{{{W_NS['w']}}}numId") != num_id:
+                continue
+            start = num.find("./w:lvlOverride/w:startOverride", W_NS)
+            assert start is not None
+            return str(start.get(f"{{{W_NS['w']}}}val"))
+        raise AssertionError(f"missing numbering {num_id}")
+
+    assert _num_id(first_a) == _num_id(first_b)
+    assert _num_id(first_a) != _num_id(second)
+    assert _num_id(second) != _num_id(started)
+    assert _start_override(_num_id(first_a)) == "1"
+    assert _start_override(_num_id(second)) == "1"
+    assert _start_override(_num_id(started)) == "4"
     hyperlink_labels = _hyperlink_labels(document)
     assert any(label.startswith("Chapter ") for label in hyperlink_labels)
     assert "docx_anchor" not in hyperlink_labels
