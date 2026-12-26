@@ -76,7 +76,9 @@ or Project settings → **MS Word**.
 
 Both modes keep lists, tables, figures, and links, map built-in styles
 through each style’s Word name, and turn user styles into custom Word
-styles. This compile **names** fonts; it does not embed them. Color emoji
+styles. Named-anchor citations use the chapter label and stay linked to
+the bookmark. Manuscript citations also include a Word page-reference
+field. This compile **names** fonts; it does not embed them. Color emoji
 stay as Unicode. Include font colors follows the same project flag as
 EPUB. Print interiors stay on the PDF path.
 

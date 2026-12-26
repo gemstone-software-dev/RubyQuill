@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.compile.profiles.docx import render_docx
 from app.config import Settings
-from app.demo.cinder_crown import AUTHOR, TITLE
+from app.demo.cinder_crown import AUTHOR, BOOK_SUBTITLE, TITLE
 from app.fs.project import ProjectService
 from app.fs.tree import FolderNode, SceneNode, load_manuscript_tree
 from app.main import app
@@ -69,7 +69,7 @@ def _style_vals(root: ET.Element) -> set[str]:
     return found
 
 
-def _first_scene_path(slug: str, settings: Settings) -> Path:
+def _first_scene(slug: str) -> SceneNode:
     tree = load_manuscript_tree(slug)
     for section in tree.root.children:
         if not isinstance(section, FolderNode):
@@ -79,8 +79,19 @@ def _first_scene_path(slug: str, settings: Settings) -> Path:
                 continue
             for child in chapter.children:
                 if isinstance(child, SceneNode):
-                    return Path(child.path)
+                    return child
     raise AssertionError("no scene in fixture")
+
+
+def _first_scene_path(slug: str, settings: Settings) -> Path:
+    return Path(_first_scene(slug).path)
+
+
+def _hyperlink_labels(document: ET.Element) -> list[str]:
+    return [
+        "".join(node.text or "" for node in link.findall(".//w:t", W_NS))
+        for link in document.findall(".//w:hyperlink", W_NS)
+    ]
 
 
 def _add_user_style(slug: str, settings: Settings) -> None:
@@ -104,7 +115,12 @@ def _add_user_style(slug: str, settings: Settings) -> None:
     original = scene.read_text(encoding="utf-8")
     scene.write_text(
         original
-        + '<p data-rq-style="ledger_note">A ledger note in Courier Prime.</p>\n',
+        + '<p data-rq-style="ledger_note">A ledger note in Courier Prime.</p>\n'
+        + "<ul>\n<li>\n<p>Pretty list item stays on one line.</p>\n</li>\n</ul>\n"
+        + '<p>See <a data-rq-xref="anchor" data-rq-target="docx_anchor" '
+        + 'data-rq-format="label">docx_anchor</a>.</p>\n'
+        + '<p><span data-rq-anchor="docx_anchor" id="rq-docx_anchor"></span>'
+        + "Anchor target sentence.</p>\n",
         encoding="utf-8",
     )
 
@@ -125,8 +141,41 @@ def test_docx_manuscript_fixture(cinder_crown_project, settings, monkeypatch):
     styles = parts["word/styles.xml"].decode("utf-8")
     text = _texts(document)
     assert TITLE in text
+    assert BOOK_SUBTITLE in text
     assert AUTHOR in text
     assert "Word count:" in text
+    body_paras = document.findall("./w:body/w:p", W_NS)
+    title_paras = [
+        "".join(node.text or "" for node in para.findall(".//w:t", W_NS))
+        for para in body_paras[:4]
+    ]
+    assert title_paras[0] == TITLE
+    assert title_paras[1] == BOOK_SUBTITLE
+    subtitle_before = body_paras[1].find("./w:pPr/w:spacing", W_NS)
+    assert subtitle_before is not None
+    assert int(subtitle_before.get(f"{{{W_NS['w']}}}before") or "0") > 0
+    assert "Pretty list item stays on one line." in text
+    list_paras = []
+    for para in body_paras:
+        style = para.find("./w:pPr/w:pStyle", W_NS)
+        if style is None:
+            continue
+        if style.get(f"{{{W_NS['w']}}}val") in {"ListBullet", "ListNumber"}:
+            list_paras.append(para)
+    pretty = [
+        para
+        for para in list_paras
+        if "Pretty list item stays on one line."
+        in "".join(node.text or "" for node in para.findall(".//w:t", W_NS))
+    ]
+    assert pretty
+    assert pretty[0].find(".//w:br", W_NS) is None
+    hyperlink_labels = _hyperlink_labels(document)
+    assert any(label.startswith("Chapter ") for label in hyperlink_labels)
+    assert "docx_anchor" not in hyperlink_labels
+    assert _first_scene(slug).title not in hyperlink_labels
+    assert ", page " in text
+    assert "PAGEREF" in parts["word/document.xml"].decode("utf-8")
     assert "#" in text
     assert "***" not in text
     styles_used = _style_vals(document)
@@ -135,6 +184,25 @@ def test_docx_manuscript_fixture(cinder_crown_project, settings, monkeypatch):
     assert "Times New Roman" in styles
     assert "Courier New" in styles
     assert "w:footnoteReference" in parts["word/document.xml"].decode("utf-8")
+    footnotes_xml = parts["word/footnotes.xml"].decode("utf-8")
+    assert "FootnoteText" in styles
+    assert "FootnoteReference" in styles
+    assert "superscript" in styles
+    assert "w:footnoteRef" in footnotes_xml
+    footnotes = _xml(parts, "word/footnotes.xml")
+    note = next(
+        node
+        for node in footnotes.findall("w:footnote", W_NS)
+        if node.get(f"{{{W_NS['w']}}}id") not in {None, "-1", "0"}
+    )
+    note_text = "".join(t.text or "" for t in note.findall(".//w:t", W_NS))
+    assert note_text.startswith(" ")
+    assert note.find(".//w:footnoteRef", W_NS) is not None
+    ref_run = document.find(".//w:r[w:footnoteReference]", W_NS)
+    assert ref_run is not None
+    ref_style = ref_run.find("./w:rPr/w:rStyle", W_NS)
+    assert ref_style is not None
+    assert ref_style.get(f"{{{W_NS['w']}}}val") == "FootnoteReference"
     sect = document.find(".//w:sectPr", W_NS)
     assert sect is not None
     pg_sz = sect.find("w:pgSz", W_NS)
@@ -173,6 +241,18 @@ def test_docx_book_import_fixture(cinder_crown_project, settings, monkeypatch):
     footnotes = parts.get("word/footnotes.xml", b"").decode("utf-8")
     assert "footnote" in footnotes
     assert "Word count:" not in text
+    assert "Pretty list item stays on one line." in text
+    pretty_import = [
+        para
+        for para in document.findall(".//w:p", W_NS)
+        if "Pretty list item stays on one line."
+        in "".join(node.text or "" for node in para.findall(".//w:t", W_NS))
+    ]
+    assert pretty_import
+    assert pretty_import[0].find(".//w:br", W_NS) is None
+    assert any(label.startswith("Chapter ") for label in _hyperlink_labels(document))
+    assert _first_scene(slug).title not in _hyperlink_labels(document)
+    assert "PAGEREF" not in parts["word/document.xml"].decode("utf-8")
     assert "w:footnoteReference" in parts["word/document.xml"].decode("utf-8")
     styles = parts["word/styles.xml"].decode("utf-8")
     assert "Ledger Note" in styles or "LedgerNote" in styles

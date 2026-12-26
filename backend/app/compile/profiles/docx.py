@@ -74,6 +74,13 @@ def _plain_text(html_text: str) -> str:
     return html.unescape(_TAG_RE.sub(" ", html_text or ""))
 
 
+def _flow_text(value: str) -> str:
+    """Drop pretty-print whitespace; keep real inline spaces."""
+    if not value or not value.strip():
+        return ""
+    return value.replace("\r\n", "\n").replace("\r", "\n").replace("\n", " ")
+
+
 def _word_count(ir: CompileIR) -> int:
     chunks = [page.body_html for page in ir.front_pages]
     chunks.extend(page.body_html for page in ir.pages)
@@ -576,6 +583,21 @@ class DocxWriter:
             )
             _name_style_font(vellum, "Courier New")
 
+        footnote_text = _ensure_style(
+            self.document, "Footnote Text", WD_STYLE_TYPE.PARAGRAPH
+        )
+        _name_style_font(footnote_text, self._body_face())
+        footnote_text.font.size = Pt(10 if self.mode == "book_import" else 12)
+        footnote_text.paragraph_format.line_spacing_rule = WD_LINE_SPACING.SINGLE
+        footnote_text.paragraph_format.space_before = Pt(0)
+        footnote_text.paragraph_format.space_after = Pt(0)
+        footnote_text.paragraph_format.first_line_indent = Inches(0)
+        footnote_ref = _ensure_style(
+            self.document, "Footnote Reference", WD_STYLE_TYPE.CHARACTER
+        )
+        footnote_ref.font.superscript = True
+        _name_style_font(footnote_ref, self._body_face())
+
         normal = self.document.styles["Normal"]
         _name_style_font(normal, self._body_face())
         if self.mode == "manuscript":
@@ -610,16 +632,44 @@ class DocxWriter:
         run._r.append(instr)
         run._r.append(fld_end)
 
+    def _add_pageref_field(self, paragraph: Any, bookmark: str) -> None:
+        run = paragraph.add_run()
+        _name_run_font(run, self._body_face())
+        if self.mode == "manuscript":
+            run.font.size = Pt(12)
+        fld_begin = OxmlElement("w:fldChar")
+        fld_begin.set(qn("w:fldCharType"), "begin")
+        instr = OxmlElement("w:instrText")
+        instr.set(qn("xml:space"), "preserve")
+        instr.text = f" PAGEREF {bookmark} \\h "
+        fld_sep = OxmlElement("w:fldChar")
+        fld_sep.set(qn("w:fldCharType"), "separate")
+        cached = OxmlElement("w:t")
+        cached.text = "?"
+        fld_end = OxmlElement("w:fldChar")
+        fld_end.set(qn("w:fldCharType"), "end")
+        run._r.append(fld_begin)
+        run._r.append(instr)
+        run._r.append(fld_sep)
+        result = paragraph.add_run()
+        _name_run_font(result, self._body_face())
+        if self.mode == "manuscript":
+            result.font.size = Pt(12)
+        result._r.append(cached)
+        end_run = paragraph.add_run()
+        end_run._r.append(fld_end)
+
     def _paragraph(self, style: str | None = None) -> Any:
-        if self._first_paragraph and self.document.paragraphs:
-            paragraph = self.document.paragraphs[0]
-            if style:
-                try:
-                    paragraph.style = style
-                except (KeyError, ValueError):
-                    paragraph.style = "Normal"
+        if self._first_paragraph:
             self._first_paragraph = False
-            return paragraph
+            if self.document.paragraphs:
+                paragraph = self.document.paragraphs[0]
+                if style:
+                    try:
+                        paragraph.style = style
+                    except (KeyError, ValueError):
+                        paragraph.style = "Normal"
+                return paragraph
         try:
             return self.document.add_paragraph(style=style) if style else self.document.add_paragraph()
         except (KeyError, ValueError):
@@ -752,25 +802,28 @@ class DocxWriter:
             no_indent=True,
         )
         if meta.subtitle:
-            self._emit_plain_paragraph(
+            subtitle = self._emit_plain_paragraph(
                 meta.subtitle,
                 style=self._word_para_style("book_subtitle"),
                 align="center",
                 no_indent=True,
             )
+            subtitle.paragraph_format.space_before = Pt(12)
         if meta.author:
-            self._emit_plain_paragraph(
+            author = self._emit_plain_paragraph(
                 meta.author,
                 style=self._word_para_style("book_author"),
                 align="center",
                 no_indent=True,
             )
+            author.paragraph_format.space_before = Pt(12)
         count = _word_count(self.ir)
-        self._emit_plain_paragraph(
+        words = self._emit_plain_paragraph(
             f"Word count: {count}",
             align="center",
             no_indent=True,
         )
+        words.paragraph_format.space_before = Pt(12)
         self._page_break()
 
     def _write_dedication(self) -> None:
@@ -1074,7 +1127,7 @@ class DocxWriter:
                 elif isinstance(item, HtmlNode):
                     self._emit_inline_node(paragraph, item, fmt)
                 elif isinstance(item, str):
-                    self._add_text(paragraph, item, fmt)
+                    self._add_text(paragraph, _flow_text(item), fmt)
             for nest in nested:
                 self._emit_list(nest, ordered=(nest.tag == "ol"), level=level + 1)
 
@@ -1209,7 +1262,7 @@ class DocxWriter:
     def _emit_inlines(self, paragraph: Any, node: HtmlNode, fmt: _RunFmt) -> None:
         for child in node.children:
             if isinstance(child, str):
-                self._add_text(paragraph, child, fmt)
+                self._add_text(paragraph, _flow_text(child), fmt)
             else:
                 self._emit_inline_node(paragraph, child, fmt)
 
@@ -1325,13 +1378,17 @@ class DocxWriter:
             return
         try:
             if href.startswith("#"):
-                hyperlink = paragraph.add_hyperlink(
-                    label, fragment=word_bookmark(href[1:])
-                )
+                bookmark = word_bookmark(href[1:])
+                hyperlink = paragraph.add_hyperlink(label, fragment=bookmark)
             else:
+                bookmark = ""
                 hyperlink = paragraph.add_hyperlink(label, address=href)
             for run in hyperlink.runs:
                 self._apply_run_fmt(run, fmt)
+            if bookmark and self.mode == "manuscript":
+                comma = paragraph.add_run(", page ")
+                self._apply_run_fmt(comma, fmt)
+                self._add_pageref_field(paragraph, bookmark)
         except Exception:
             self._add_text(paragraph, label, fmt)
 
@@ -1345,18 +1402,37 @@ class DocxWriter:
             self._word_notes[key] = footnote
         run = paragraph.add_run()
         _name_run_font(run, self._body_face())
+        try:
+            run.style = "Footnote Reference"
+        except (KeyError, ValueError):
+            run.font.superscript = True
         run.add_footnote_reference(footnote)
 
+    def _prepare_footnote(self, footnote: Any) -> None:
+        paragraph = footnote.paragraphs[0]
+        try:
+            paragraph.style = "Footnote Text"
+        except (KeyError, ValueError):
+            pass
+        paragraph.paragraph_format.first_line_indent = Inches(0)
+        spacer = paragraph.add_run(" ")
+        _name_run_font(spacer, self._body_face())
+
     def _fill_footnote(self, footnote: Any, inner_html: str) -> None:
+        self._prepare_footnote(footnote)
         root = parse_html_fragment(inner_html)
         first = True
         for child in root.children:
             paragraph = footnote.paragraphs[0] if first else footnote.add_paragraph()
             first = False
+            try:
+                paragraph.style = "Footnote Text"
+            except (KeyError, ValueError):
+                pass
             fmt = _RunFmt()
             fmt.family = self._body_face() if self.mode == "manuscript" else None
             if isinstance(child, str):
-                self._add_text(paragraph, child, fmt)
+                self._add_text(paragraph, _flow_text(child), fmt)
             elif child.tag == "p":
                 self._emit_inlines(paragraph, child, fmt)
             else:

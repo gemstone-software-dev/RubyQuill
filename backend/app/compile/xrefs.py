@@ -227,6 +227,12 @@ def rewrite_xrefs(
                 or info.get("title")
                 or _label_for(kind, info, fmt)
             )
+        elif mode == "docx" and kind == "anchor":
+            label = str(
+                info.get("section_label")
+                or info.get("title")
+                or _label_for(kind, info, fmt)
+            )
         else:
             label = _label_for(kind, info, fmt)
         attrs = _upsert_attr(attrs, "href", href)
