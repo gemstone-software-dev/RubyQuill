@@ -337,6 +337,7 @@ def run_compile_job(
             artifact_name=artifact_name,
             artifact_path=artifact_path,
             artifacts=members,
+            warnings=list(ir.warnings),
             error=None,
         )
         publish_threadsafe(
@@ -348,6 +349,7 @@ def run_compile_job(
                 "percent": 100,
                 "message": "Done",
                 "artifact_name": artifact_name,
+                "warnings": list(ir.warnings),
             },
         )
         return job
@@ -425,6 +427,7 @@ def start_compile(
             "artifact_name": None,
             "artifact_path": None,
             "artifacts": None,
+            "warnings": [],
             "error": None,
             "created_at": _now_iso(),
             "updated_at": _now_iso(),

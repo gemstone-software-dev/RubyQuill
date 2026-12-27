@@ -130,7 +130,10 @@ for one run.
   left-aligned ``***``. Unused and greyed when the mode is Manuscript.
 * **Include font colors in DOCX** — the same project flag as the Export
   EPUB checkbox.
-* **Embed fonts in DOCX** — reserved. This compile names fonts only.
+* **Embed fonts in DOCX** — off by default. When on, compile subsets and
+  embeds named style fonts. Manuscript Times New Roman and Courier New
+  stay named only. Use this for meaning fonts such as constructed
+  scripts.
 
 Print interiors stay on the PDF path.
 

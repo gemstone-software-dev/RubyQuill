@@ -11,6 +11,7 @@ DOCX_SCENE_BREAKS = frozenset({"vellum", "atticus"})
 DEFAULT_DOCX_MODE = "manuscript"
 DEFAULT_DOCX_MANUSCRIPT_FONT = "times"
 DEFAULT_DOCX_SCENE_BREAK = "vellum"
+DEFAULT_DOCX_EMBED_FONTS = False
 
 _FONT_FACES = {
     "times": "Times New Roman",
@@ -70,7 +71,17 @@ def manuscript_body_face(font_id: str) -> str:
     return _FONT_FACES.get(font_id, _FONT_FACES[DEFAULT_DOCX_MANUSCRIPT_FONT])
 
 
-def docx_settings_from_config(config: dict[str, Any] | None) -> dict[str, str]:
+def normalize_docx_embed_fonts(raw: Any, *, strict: bool = False) -> bool:
+    if isinstance(raw, bool):
+        return raw
+    if raw is None or raw == "":
+        return DEFAULT_DOCX_EMBED_FONTS
+    if strict:
+        raise ValueError("docx_embed_fonts must be a boolean")
+    return DEFAULT_DOCX_EMBED_FONTS
+
+
+def docx_settings_from_config(config: dict[str, Any] | None) -> dict[str, Any]:
     cfg = config or {}
     return {
         "docx_mode": normalize_docx_mode(cfg.get("docx_mode")),
@@ -78,4 +89,5 @@ def docx_settings_from_config(config: dict[str, Any] | None) -> dict[str, str]:
             cfg.get("docx_manuscript_font")
         ),
         "docx_scene_break": normalize_docx_scene_break(cfg.get("docx_scene_break")),
+        "docx_embed_fonts": normalize_docx_embed_fonts(cfg.get("docx_embed_fonts")),
     }

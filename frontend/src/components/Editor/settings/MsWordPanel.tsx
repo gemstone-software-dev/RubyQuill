@@ -35,6 +35,12 @@ export function docxSceneBreakFromConfig(
   return config?.docx_scene_break === "atticus" ? "atticus" : "vellum";
 }
 
+export function docxEmbedFontsFromConfig(
+  config: ProjectConfig | null | undefined
+): boolean {
+  return Boolean(config?.docx_embed_fonts);
+}
+
 export function manuscriptContactFromConfig(
   config: ProjectConfig | null | undefined
 ): ManuscriptContact {
@@ -53,6 +59,7 @@ type FieldsProps = {
   manuscriptFont: DocxManuscriptFont;
   sceneBreak: DocxSceneBreak;
   exportFontColors: boolean;
+  embedFonts: boolean;
   contact: ManuscriptContact;
   disabled?: boolean;
   fieldClass?: string;
@@ -60,6 +67,7 @@ type FieldsProps = {
   onManuscriptFont: (font: DocxManuscriptFont) => void;
   onSceneBreak: (style: DocxSceneBreak) => void;
   onExportFontColors: (value: boolean) => void;
+  onEmbedFonts: (value: boolean) => void;
   onContact: (contact: ManuscriptContact) => void;
 };
 
@@ -187,6 +195,7 @@ export function MsWordFields({
   manuscriptFont,
   sceneBreak,
   exportFontColors,
+  embedFonts,
   contact,
   disabled = false,
   fieldClass = "rounded border border-ink-200 bg-paper px-2 py-1.5",
@@ -194,6 +203,7 @@ export function MsWordFields({
   onManuscriptFont,
   onSceneBreak,
   onExportFontColors,
+  onEmbedFonts,
   onContact,
 }: FieldsProps) {
   const manuscriptOff = disabled || mode !== "manuscript";
@@ -290,13 +300,17 @@ export function MsWordFields({
         />
         <span className="text-ink-700">Include font colors in DOCX</span>
       </label>
-      <label className="flex items-center gap-2 text-ink-400">
-        <input type="checkbox" checked={false} disabled readOnly />
-        <span>Embed fonts in DOCX</span>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={embedFonts}
+          onChange={(e) => onEmbedFonts(e.target.checked)}
+        />
+        <span className="text-ink-700">Embed fonts in DOCX</span>
       </label>
       <span className="text-xs text-ink-500">
-        This compile names fonts only. Subset-and-embed is a later option for
-        meaning fonts such as constructed scripts.
+        Subset and embed named style fonts such as constructed scripts.
+        Manuscript Times New Roman and Courier New stay named only.
       </span>
     </fieldset>
   );
@@ -325,6 +339,9 @@ export function MsWordPanel({
   const [exportFontColors, setExportFontColors] = useState(
     Boolean(config.export_font_colors)
   );
+  const [embedFonts, setEmbedFonts] = useState(() =>
+    docxEmbedFontsFromConfig(config)
+  );
   const [contact, setContact] = useState<ManuscriptContact>(() =>
     manuscriptContactFromConfig(config)
   );
@@ -337,6 +354,7 @@ export function MsWordPanel({
     setManuscriptFont(docxFontFromConfig(config));
     setSceneBreak(docxSceneBreakFromConfig(config));
     setExportFontColors(Boolean(config.export_font_colors));
+    setEmbedFonts(docxEmbedFontsFromConfig(config));
     setContact(manuscriptContactFromConfig(config));
     setError(null);
   }, [active, config]);
@@ -350,6 +368,7 @@ export function MsWordPanel({
         docx_manuscript_font: manuscriptFont,
         docx_scene_break: sceneBreak,
         export_font_colors: exportFontColors,
+        docx_embed_fonts: embedFonts,
         ...contact,
       });
       onSaved(res.project);
@@ -369,11 +388,13 @@ export function MsWordPanel({
             manuscriptFont={manuscriptFont}
             sceneBreak={sceneBreak}
             exportFontColors={exportFontColors}
+            embedFonts={embedFonts}
             contact={contact}
             onMode={setMode}
             onManuscriptFont={setManuscriptFont}
             onSceneBreak={setSceneBreak}
             onExportFontColors={setExportFontColors}
+            onEmbedFonts={setEmbedFonts}
             onContact={setContact}
           />
           {error && <p className="text-sm text-red-700">{error}</p>}

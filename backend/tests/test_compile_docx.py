@@ -475,6 +475,7 @@ def test_docx_job_api_and_download(cinder_crown_project, settings, monkeypatch):
     job_id = res.json()["job_id"]
     job = _wait_job(client, slug, job_id)
     assert job["status"] == "done", job
+    assert isinstance(job.get("warnings"), list)
     assert str(job.get("artifact_name") or "").endswith(".docx")
     dl = client.get(f"/api/projects/{slug}/compile/{job_id}/download")
     assert dl.status_code == 200
@@ -495,6 +496,7 @@ def test_docx_override_rejects_unknown_values(
         {"docx_mode": "paperback"},
         {"docx_manuscript_font": "garamond"},
         {"docx_scene_break": "word"},
+        {"docx_embed_fonts": "yes"},
     ):
         res = client.post(
             f"/api/projects/{slug}/compile",
@@ -510,6 +512,7 @@ def test_docx_project_defaults_migrate(project, settings, monkeypatch):
     assert cfg["docx_mode"] == "manuscript"
     assert cfg["docx_manuscript_font"] == "times"
     assert cfg["docx_scene_break"] == "vellum"
+    assert cfg["docx_embed_fonts"] is False
     assert cfg["manuscript_legal_name"] == ""
     assert cfg["manuscript_address"] == ""
     assert cfg["manuscript_phone"] == ""
@@ -522,6 +525,7 @@ def test_docx_project_defaults_migrate(project, settings, monkeypatch):
     data.pop("docx_mode", None)
     data.pop("docx_manuscript_font", None)
     data.pop("docx_scene_break", None)
+    data.pop("docx_embed_fonts", None)
     data.pop("manuscript_legal_name", None)
     data.pop("manuscript_address", None)
     data.pop("manuscript_phone", None)
@@ -533,9 +537,85 @@ def test_docx_project_defaults_migrate(project, settings, monkeypatch):
     assert migrated["docx_mode"] == "manuscript"
     assert migrated["docx_manuscript_font"] == "times"
     assert migrated["docx_scene_break"] == "vellum"
+    assert migrated["docx_embed_fonts"] is False
     assert migrated["manuscript_legal_name"] == ""
     assert migrated["manuscript_address"] == ""
     assert migrated["manuscript_phone"] == ""
     assert migrated["manuscript_email"] == ""
     assert migrated["manuscript_pronouns"] == ""
     assert migrated["manuscript_affiliations"] == ""
+
+
+def _embedded_families(parts: dict[str, bytes]) -> set[str]:
+    table = _xml(parts, "word/fontTable.xml")
+    found: set[str] = set()
+    for node in table.findall("w:font", W_NS):
+        name = node.get(f"{{{W_NS['w']}}}name") or ""
+        if node.find("w:embedRegular", W_NS) is not None and name:
+            found.add(name)
+    return found
+
+
+def _deobfuscate_first_font(parts: dict[str, bytes]) -> bytes:
+    from app.compile.docx_fonts import obfuscate_font
+
+    table = parts["word/fontTable.xml"].decode("utf-8")
+    fonts = [name for name in parts if name.startswith("word/fonts/")]
+    assert fonts
+    key_marker = 'w:fontKey="'
+    start = table.find(key_marker)
+    assert start >= 0
+    start += len(key_marker)
+    end = table.find('"', start)
+    key = table[start:end]
+    blob = parts[sorted(fonts)[0]]
+    restored = obfuscate_font(blob, key)
+    assert restored[:4] in {b"\x00\x01\x00\x00", b"OTTO", b"true"}
+    return restored
+
+
+def test_docx_manuscript_embed_user_style_font(
+    cinder_crown_project, settings, monkeypatch
+):
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    _add_user_style(slug, settings)
+    ProjectService(settings).update(
+        slug,
+        {
+            "docx_mode": "manuscript",
+            "docx_manuscript_font": "times",
+            "docx_embed_fonts": True,
+        },
+    )
+    path = render_docx(slug, job_id="docx-ms-embed", settings=settings)
+    parts = _unzip_docx(path)
+    assert any(name.startswith("word/fonts/") for name in parts)
+    embedded = _embedded_families(parts)
+    assert "Courier Prime" in embedded
+    assert "Times New Roman" not in embedded
+    assert "Courier New" not in embedded
+    settings_xml = parts["word/settings.xml"].decode("utf-8")
+    assert "embedTrueTypeFonts" in settings_xml
+    _deobfuscate_first_font(parts)
+
+
+def test_docx_book_import_embed_style_fonts(
+    cinder_crown_project, settings, monkeypatch
+):
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    _add_user_style(slug, settings)
+    ProjectService(settings).update(
+        slug,
+        {
+            "docx_mode": "book_import",
+            "docx_embed_fonts": True,
+        },
+    )
+    path = render_docx(slug, job_id="docx-import-embed", settings=settings)
+    parts = _unzip_docx(path)
+    assert any(name.startswith("word/fonts/") for name in parts)
+    embedded = _embedded_families(parts)
+    assert "Source Serif 4" in embedded
+    _deobfuscate_first_font(parts)

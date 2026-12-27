@@ -58,6 +58,7 @@ DEFAULT_PROJECT = {
     "docx_mode": "manuscript",
     "docx_manuscript_font": "times",
     "docx_scene_break": "vellum",
+    "docx_embed_fonts": False,
     "manuscript_legal_name": "",
     "manuscript_address": "",
     "manuscript_phone": "",
@@ -480,6 +481,7 @@ class ProjectService:
             data["export_font_colors"] = False
             dirty = True
         from app.compile.docx_settings import (
+            normalize_docx_embed_fonts,
             normalize_docx_manuscript_font,
             normalize_docx_mode,
             normalize_docx_scene_break,
@@ -496,6 +498,10 @@ class ProjectService:
         docx_break = normalize_docx_scene_break(data.get("docx_scene_break"))
         if data.get("docx_scene_break") != docx_break:
             data["docx_scene_break"] = docx_break
+            dirty = True
+        docx_embed = normalize_docx_embed_fonts(data.get("docx_embed_fonts"))
+        if data.get("docx_embed_fonts") != docx_embed:
+            data["docx_embed_fonts"] = docx_embed
             dirty = True
         if data.get("html_profile") not in ("book", "blog"):
             data["html_profile"] = "book"
@@ -634,6 +640,7 @@ class ProjectService:
             "docx_mode",
             "docx_manuscript_font",
             "docx_scene_break",
+            "docx_embed_fonts",
             "manuscript_legal_name",
             "manuscript_address",
             "manuscript_phone",
@@ -701,6 +708,12 @@ class ProjectService:
 
             data["docx_scene_break"] = normalize_docx_scene_break(
                 patch.get("docx_scene_break"), strict=True
+            )
+        if "docx_embed_fonts" in patch:
+            from app.compile.docx_settings import normalize_docx_embed_fonts
+
+            data["docx_embed_fonts"] = normalize_docx_embed_fonts(
+                patch.get("docx_embed_fonts"), strict=True
             )
         if "shared" in patch:
             if data.get("shared") and not has_custom_path(slug, self.settings):

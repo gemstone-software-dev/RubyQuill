@@ -88,6 +88,9 @@ def validate_compile_overrides(overrides: dict[str, Any] | None) -> None:
         normalize_docx_manuscript_font(overrides["docx_manuscript_font"], strict=True)
     if "docx_scene_break" in overrides and overrides["docx_scene_break"] is not None:
         normalize_docx_scene_break(overrides["docx_scene_break"], strict=True)
+    if "docx_embed_fonts" in overrides and overrides["docx_embed_fonts"] is not None:
+        if not isinstance(overrides["docx_embed_fonts"], bool):
+            raise ValueError("docx_embed_fonts must be a boolean")
     if "isbns" in overrides and overrides["isbns"] is not None:
         if not isinstance(overrides["isbns"], list):
             raise ValueError("isbns override must be a list")

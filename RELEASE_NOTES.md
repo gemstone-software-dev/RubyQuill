@@ -6,8 +6,9 @@
 - **DOCX export** — Compile can write a Word file. **Manuscript** mode
   is Letter submission layout for agents, editors, and commenting betas.
   **Book import** is a Heading 1 file for Vellum, Atticus, and
-  IngramSpark Book Builder. Fonts are named, not embedded. The Compile
-  and Project settings dialogs gain an **MS Word** tab.
+  IngramSpark Book Builder. Fonts are named by default. **Embed fonts in
+  DOCX** subsets and embeds named style fonts. The Compile and Project
+  settings dialogs gain an **MS Word** tab.
 
 # RubyQuill 0.7.0a1 — Feature alpha
 
@@ -60,7 +61,7 @@ template packs refresh when their `.stock-version` is behind.
 ### Still deferred
 
 - Project-wide restore/compare, PDF/X, illustration plates,
-  Windows installer, optional DOCX font embed
+  Windows installer
 - Cover wrap remains a separate file from the print interior
 - EPUB images stay RGB; greyscale/CMYK conversion is print-only
 
@@ -269,7 +270,8 @@ Container images: `ghcr.io/gemstone-software-dev/rubyquill:0.5.0` and `:latest`
 ## Known limitations
 
 - No native desktop / Windows installer yet (browser or container only)
-- DOCX compile names fonts and does not embed them yet
+- DOCX font embed is optional and off by default; manuscript Times New
+  Roman and Courier New stay named only
 - Table cell merge/split, clipboard image paste, and image greyscale/B&W
   compile variants are deferred
 - EPUB emoji are 1em SVGs (the character is the image alt text). DOCX color emoji is still deferred

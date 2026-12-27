@@ -22,6 +22,7 @@ import { IsbnListFields } from "./IsbnListFields";
 import { PrintUrlFields } from "./PrintUrlFields";
 import {
   MsWordFields,
+  docxEmbedFontsFromConfig,
   docxFontFromConfig,
   docxModeFromConfig,
   docxSceneBreakFromConfig,
@@ -90,6 +91,7 @@ type CompileOverrides = {
   docx_mode: DocxMode;
   docx_manuscript_font: DocxManuscriptFont;
   docx_scene_break: DocxSceneBreak;
+  docx_embed_fonts: boolean;
   manuscript_legal_name: string;
   manuscript_address: string;
   manuscript_phone: string;
@@ -160,6 +162,7 @@ function overridesFromConfig(
     docx_mode: docxModeFromConfig(config),
     docx_manuscript_font: docxFontFromConfig(config),
     docx_scene_break: docxSceneBreakFromConfig(config),
+    docx_embed_fonts: docxEmbedFontsFromConfig(config),
     ...manuscriptContactFromConfig(config),
     major_break_ornament:
       (config?.major_break_ornament as string | null | undefined) ?? null,
@@ -673,6 +676,7 @@ export function CompileDialog({
                     manuscriptFont={overrides.docx_manuscript_font}
                     sceneBreak={overrides.docx_scene_break}
                     exportFontColors={overrides.export_font_colors}
+                    embedFonts={overrides.docx_embed_fonts}
                     contact={{
                       manuscript_legal_name: overrides.manuscript_legal_name,
                       manuscript_address: overrides.manuscript_address,
@@ -699,6 +703,12 @@ export function CompileDialog({
                       setOverrides((prev) => ({
                         ...prev,
                         export_font_colors,
+                      }))
+                    }
+                    onEmbedFonts={(docx_embed_fonts) =>
+                      setOverrides((prev) => ({
+                        ...prev,
+                        docx_embed_fonts,
                       }))
                     }
                     onContact={(contact) =>
@@ -1255,6 +1265,13 @@ export function CompileDialog({
                 <span className="text-ink-600">{job.percent ?? 0}%</span>
               </div>
               <p className="mt-1 text-xs text-ink-600">{job.message}</p>
+              {job.status === "done" && (job.warnings?.length ?? 0) > 0 && (
+                <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-ink-700">
+                  {job.warnings?.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              )}
               <div className="mt-2 h-1.5 overflow-hidden rounded bg-ink-200">
                 <div
                   className="h-full bg-ink-700 transition-[width]"

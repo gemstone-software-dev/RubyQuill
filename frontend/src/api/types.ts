@@ -147,6 +147,8 @@ export type ProjectConfig = {
   docx_manuscript_font?: "times" | "courier";
   /** Book import scene-break alignment for Vellum or Atticus. */
   docx_scene_break?: "vellum" | "atticus";
+  /** When true, DOCX compile subsets and embeds named style fonts. */
+  docx_embed_fonts?: boolean;
   /** Shunn manuscript title-page contact block. */
   manuscript_legal_name?: string;
   manuscript_address?: string;
@@ -227,6 +229,7 @@ export type CompileJob = {
   message: string;
   artifact_name?: string | null;
   artifact_path?: string | null;
+  warnings?: string[];
   error?: string | null;
   created_at?: string;
   updated_at?: string;

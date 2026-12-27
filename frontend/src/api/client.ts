@@ -848,6 +848,7 @@ export const api = {
       docx_mode?: "manuscript" | "book_import";
       docx_manuscript_font?: "times" | "courier";
       docx_scene_break?: "vellum" | "atticus";
+      docx_embed_fonts?: boolean;
       manuscript_legal_name?: string;
       manuscript_address?: string;
       manuscript_phone?: string;
@@ -934,6 +935,7 @@ export const api = {
         docx_mode?: "manuscript" | "book_import";
         docx_manuscript_font?: "times" | "courier";
         docx_scene_break?: "vellum" | "atticus";
+        docx_embed_fonts?: boolean;
         manuscript_legal_name?: string;
         manuscript_address?: string;
         manuscript_phone?: string;

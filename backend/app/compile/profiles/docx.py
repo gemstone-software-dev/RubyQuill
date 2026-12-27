@@ -1633,6 +1633,22 @@ def render_docx(
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"{job_id}.docx"
     document.save(path)
+    if writer.docx.get("docx_embed_fonts"):
+        from app.compile.docx_fonts import embed_docx_fonts
+
+        report(85, "Embedding fonts")
+        project_fonts = (
+            config.get("project_fonts")
+            if isinstance(config.get("project_fonts"), list)
+            else None
+        )
+        embed_docx_fonts(
+            path,
+            mode=writer.mode,
+            project_root=root,
+            project_fonts=project_fonts,
+            warnings=ir.warnings,
+        )
     report(100, "Done")
     return path
 
