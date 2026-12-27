@@ -119,9 +119,11 @@ Undo of that structure points the citation back the other way.
 
 **Insert → Anchor** drops a named marker at the caret. The name is unique in
 the project and uses letters, numbers, ``_``, or ``-``. Anchors in the open
-scene are listed in the inspector. Compile turns citations into links;
-a missing target keeps its last label and is reported with the compile
-warnings.
+scene are listed in the inspector. HTML and EPUB compile turn citations
+into links. Print PDF prints the citation label followed by the target
+page (``Chapter 3, page 12``). Front-matter targets use roman numerals
+when front-matter page numbers are roman. A missing target keeps its
+last label and is reported with the compile warnings.
 
 .. _help_restore_points:
 
