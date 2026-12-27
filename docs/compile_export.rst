@@ -121,6 +121,8 @@ When it is checked, that PDF job:
 * Collects URL notes on a back-matter **Links** page, even if the project
   uses chapter-end notes. Compile notes the change. You can still pick
   chapter-end notes for that job.
+* Turns on **QR codes on Links page** when URL display is notes. Compile
+  notes the change. You can still uncheck QR codes for that job.
 * Places footnotes at the end of the chapter, even if the project uses
   bottom-of-page notes. Compile notes the change. You can still pick
   bottom of page for that job.

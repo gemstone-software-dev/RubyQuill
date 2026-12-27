@@ -219,6 +219,7 @@ export function CompileDialog({
     custom_unit: PrintSettings["custom_unit"];
     scale_type_for_trim: boolean;
     url_placement: PrintSettings["url_placement"];
+    url_qr: boolean;
     footnote_placement: string;
     applied_trim_id: TrimId;
     applied_custom_width: number;
@@ -739,6 +740,7 @@ export function CompileDialog({
                               scale_type_for_trim:
                                 overrides.print.scale_type_for_trim,
                               url_placement: overrides.print.url_placement,
+                              url_qr: Boolean(overrides.print.url_qr),
                               footnote_placement: overrides.footnote_placement,
                               applied_trim_id: upgraded.trim_id,
                               applied_custom_width: upgraded.custom_width,
@@ -763,6 +765,14 @@ export function CompileDialog({
                                 "Footnotes have been moved to the end of the chapter. Adjust if desired."
                               );
                             }
+                            if (
+                              overrides.print.url_mode === "notes" &&
+                              !overrides.print.url_qr
+                            ) {
+                              placementNotes.push(
+                                "QR codes have been added to the back-matter Links page. Adjust if desired."
+                              );
+                            }
                             setLargePrintPlacementNoteText(
                               placementNotes.join(" ") || null
                             );
@@ -774,6 +784,10 @@ export function CompileDialog({
                                 large_print: true,
                                 scale_type_for_trim: false,
                                 url_placement: "back-matter",
+                                url_qr:
+                                  overrides.print.url_mode === "notes"
+                                    ? true
+                                    : Boolean(overrides.print.url_qr),
                               },
                             });
                             return;
@@ -798,6 +812,8 @@ export function CompileDialog({
                             const urlUnchanged =
                               restore &&
                               prev.print.url_placement === "back-matter";
+                            const qrUnchanged =
+                              restore && prev.print.url_qr === true;
                             const footnoteUnchanged =
                               restore &&
                               prev.footnote_placement === "end-of-chapter";
@@ -827,6 +843,9 @@ export function CompileDialog({
                                 url_placement: urlUnchanged
                                   ? restore.url_placement
                                   : prev.print.url_placement,
+                                url_qr: qrUnchanged
+                                  ? restore.url_qr
+                                  : prev.print.url_qr,
                               },
                             };
                           });
@@ -1098,7 +1117,10 @@ export function CompileDialog({
                     print={overrides.print}
                     fieldClass={fieldClass}
                     onChange={(print) => {
-                      if (print.url_placement !== overrides.print.url_placement) {
+                      if (
+                        print.url_placement !== overrides.print.url_placement ||
+                        Boolean(print.url_qr) !== Boolean(overrides.print.url_qr)
+                      ) {
                         setLargePrintPlacementNoteText(null);
                       }
                       setOverrides((prev) => ({ ...prev, print }));

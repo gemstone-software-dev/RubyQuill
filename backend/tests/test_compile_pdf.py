@@ -806,11 +806,33 @@ def test_print_large_print_honors_url_and_footnote_overrides(
     source = _print_source(slug, settings, "pdf-large-print-placement")
     assert "#[] <rq-urls>" in source
     assert "https://example.com/guide" in source
+    assert "qr-" not in source
+    assert "width: 20mm" not in source
     assert "#footnote[" not in source
     assert "A print footnote." in source
     stored = ProjectService(settings).get(slug)
     assert stored["footnote_placement"] == "bottom-of-page"
     assert stored["print"]["url_placement"] == "end-of-chapter"
+    assert stored["print"].get("url_qr") is False
+
+    render_print_pdf(
+        slug,
+        job_id="pdf-large-print-qr",
+        settings=settings,
+        config_override={
+            "print": {
+                "large_print": True,
+                "url_placement": "back-matter",
+                "url_qr": True,
+            },
+            "footnote_placement": "end-of-chapter",
+        },
+    )
+    qr_source = _print_source(slug, settings, "pdf-large-print-qr")
+    assert '#image("images/qr-a.svg", width: 20mm)' in qr_source
+    assert "if rq-left-page() [" in qr_source
+    stored = ProjectService(settings).get(slug)
+    assert stored["print"].get("url_qr") is False
 
 
 def test_print_content_note_and_dedication_paragraphs(
