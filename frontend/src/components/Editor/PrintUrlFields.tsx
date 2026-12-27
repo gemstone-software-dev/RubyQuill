@@ -85,8 +85,9 @@ export function PrintUrlFields({ print, fieldClass, onChange }: Props) {
             <span>QR codes on Links page</span>
           </label>
           <span className="text-xs text-ink-500">
-            Print PDF only. Adds a 20 mm code beside each destination on the
-            back-matter Links page. The URL text stays as a fallback.
+            Print PDF only. Adds a 20 mm code on the outer edge of each
+            destination on the back-matter Links page: right on a recto,
+            left on a verso. The URL text stays as a fallback.
           </span>
         </>
       )}

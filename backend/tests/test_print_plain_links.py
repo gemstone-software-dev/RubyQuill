@@ -11,7 +11,12 @@ import zlib
 
 from app.compile.print_links import UrlNote
 from app.compile.print_settings import page_geometry
-from app.compile.profiles.pdf import _centered_page, _typst_preamble, _url_notes_typst
+from app.compile.profiles.pdf import (
+    _centered_page,
+    _typst_preamble,
+    _url_notes_typst,
+    pdf_page_count,
+)
 from app.compile.typst_html import html_to_typst
 
 _LINK_HTML = (
@@ -215,6 +220,8 @@ def test_chapter_end_links_rule_only_when_links_is_mid_page() -> None:
     )
     notes = _url_notes_typst([UrlNote("a", "https://example.com", "https://example.com")])
     assert "if not rq-at-page-top()" in notes
+    assert "rq-left-page()" not in notes
+    assert "width: 20mm" not in notes
     top_pdf, top_warnings = typst.compile_with_warnings((preamble + "\n" + notes).encode())
     mid_pdf, mid_warnings = typst.compile_with_warnings(
         (preamble + "\nChapter text here.\n\n" + notes).encode()
@@ -258,3 +265,71 @@ def test_internal_print_links_have_no_dotted_underline() -> None:
     assert "#link(<chapter-2>)[Chapter 2]" in source
     assert "#super[#link(<fn-1>)[1]]" in source
     assert 'dash: "dotted"' not in source
+
+
+_QR_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">'
+    '<rect width="20" height="20" fill="black"/></svg>'
+)
+
+
+def test_back_matter_qr_notes_mirror_on_verso(tmp_path: Path) -> None:
+    notes = [
+        UrlNote("a", "https://example.com/a", "https://example.com/a"),
+        UrlNote("b", "https://example.com/b", "https://example.com/b"),
+    ]
+    source = _url_notes_typst(
+        notes,
+        heading=False,
+        qr_hrefs={"a": "images/qr-a.svg", "b": "images/qr-b.svg"},
+    )
+    assert "#context {" in source
+    assert "if rq-left-page() [" in source
+    assert "columns: (1.2em, 1fr, 20mm)," in source
+    assert "columns: (20mm, 1.2em, 1fr)," in source
+    assert source.index("columns: (20mm, 1.2em, 1fr),") < source.index(
+        "columns: (1.2em, 1fr, 20mm),"
+    )
+    verso = source.split("if rq-left-page() [", 1)[1].split("] else [", 1)[0]
+    recto = source.split("] else [", 1)[1]
+    assert verso.index('#image("images/qr-a.svg"') < verso.index("#super[a]")
+    assert recto.index("#super[a]") < recto.index('#image("images/qr-a.svg"')
+
+    images = tmp_path / "images"
+    images.mkdir()
+    (images / "qr-a.svg").write_text(_QR_SVG, encoding="utf-8")
+    (images / "qr-b.svg").write_text(_QR_SVG, encoding="utf-8")
+    overflow_notes = [
+        UrlNote(chr(ord("a") + i), f"https://example.com/{i}", f"https://example.com/{i}")
+        for i in range(14)
+    ]
+    overflow_hrefs = {}
+    for note in overflow_notes:
+        name = f"qr-{note.marker}.svg"
+        (images / name).write_text(_QR_SVG, encoding="utf-8")
+        overflow_hrefs[note.marker] = f"images/{name}"
+    overflow = _url_notes_typst(
+        overflow_notes, heading=False, qr_hrefs=overflow_hrefs
+    )
+    preamble = _typst_preamble(
+        geometry=page_geometry(None),
+        interior="mono",
+        emoji_mono="Noto Emoji",
+        emoji_color="Noto Color Emoji",
+        body_font="Libertinus Serif",
+        print_cfg={"running_headers": False, "folio_placement": "bottom-center"},
+    )
+    typ_path = tmp_path / "book.typ"
+    typ_path.write_text(
+        preamble + "\n#rq-open-recto()\n" + overflow,
+        encoding="utf-8",
+    )
+    pdf, warnings = typst.compile_with_warnings(
+        str(typ_path),
+        root=str(tmp_path),
+    )
+    pdf_path = tmp_path / "book.pdf"
+    pdf_path.write_bytes(pdf)
+    assert pdf.startswith(b"%PDF")
+    assert pdf_page_count(pdf_path) >= 2
+    assert not any("did not converge" in warning.message for warning in warnings)

@@ -770,23 +770,61 @@ def _links_heading(
     )
 
 
+def _qr_url_note_grid(
+    *,
+    marker: str,
+    dest: str,
+    qr_href: str,
+    verso: bool,
+) -> str:
+    marker_cell = f"[#text(size: 0.9em)[#super[{marker}]]],"
+    dest_cell = f"[#text(size: 0.9em)[#rq-url-text({dest})]],"
+    qr_cell = f'[#image("{qr_href}", width: {QR_SIZE_MM}mm)],'
+    if verso:
+        columns = f"({QR_SIZE_MM}mm, 1.2em, 1fr)"
+        align = "(left + top, right + top, left + top)"
+        cells = [qr_cell, marker_cell, dest_cell]
+    else:
+        columns = f"(1.2em, 1fr, {QR_SIZE_MM}mm)"
+        align = "(right + top, left + top, right + top)"
+        cells = [marker_cell, dest_cell, qr_cell]
+    return "\n".join(
+        [
+            "#grid(",
+            f"  columns: {columns},",
+            "  column-gutter: 0.45em,",
+            f"  align: {align},",
+            *[f"  {cell}" for cell in cells],
+            ")",
+        ]
+    )
+
+
 def _url_note_grid(note: UrlNote, *, qr_href: str | None = None) -> str:
     marker = escape_typst(note.marker)
     dest = _typst_string(note.destination)
     if qr_href:
-        grid = "\n".join(
+        recto = _qr_url_note_grid(
+            marker=marker, dest=dest, qr_href=qr_href, verso=False
+        )
+        verso = _qr_url_note_grid(
+            marker=marker, dest=dest, qr_href=qr_href, verso=True
+        )
+        indented_recto = "\n".join(f"    {line}" for line in recto.splitlines())
+        indented_verso = "\n".join(f"    {line}" for line in verso.splitlines())
+        return "\n".join(
             [
-                "#grid(",
-                f"  columns: (1.2em, 1fr, {QR_SIZE_MM}mm),",
-                "  column-gutter: 0.45em,",
-                "  align: (right + top, left + top, right + top),",
-                f"  [#text(size: 0.9em)[#super[{marker}]]],",
-                f"  [#text(size: 0.9em)[#rq-url-text({dest})]],",
-                f'  [#image("{qr_href}", width: {QR_SIZE_MM}mm)],',
-                ")",
+                "#block(breakable: false)[",
+                "#context {",
+                "  if rq-left-page() [",
+                indented_verso,
+                "  ] else [",
+                indented_recto,
+                "  ]",
+                "}",
+                "]",
             ]
         )
-        return f"#block(breakable: false)[\n{grid}\n]"
     return "\n".join(
         [
             "#grid(",

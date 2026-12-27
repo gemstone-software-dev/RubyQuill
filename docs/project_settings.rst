@@ -97,7 +97,8 @@ Configure book export metadata used by HTML, DOCX, EPUB, and print PDF compile:
   default, or lowercase roman, and collect at the end of the chapter or
   on a back-matter **Links** page. **QR codes on Links page** is
   available when notes use the back-matter **Links** page; it prints a
-  20 mm code beside each destination.
+  20 mm code on the outer edge of each destination, right on a recto
+  and left on a verso.
 
 Trim, bleed, interior color, and print layout feed the print PDF compile.
 Dual KDP / IngramSpark margins are 0.5 in on the outside, top, and bottom.

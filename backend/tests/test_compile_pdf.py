@@ -366,8 +366,13 @@ def test_print_back_matter_qr_codes(
     )
     assert qr.read_bytes().startswith(b"%PDF-1.4")
     qr_src = _print_source(slug, settings, "pdf-url-qr")
+    assert "if rq-left-page() [" in qr_src
+    assert "columns: (1.2em, 1fr, 20mm)," in qr_src
+    assert "columns: (20mm, 1.2em, 1fr)," in qr_src
     assert '#image("images/qr-a.svg", width: 20mm)' in qr_src
     assert '#image("images/qr-b.svg", width: 20mm)' in qr_src
+    assert qr_src.count('#image("images/qr-a.svg", width: 20mm)') == 2
+    assert qr_src.count('#image("images/qr-b.svg", width: 20mm)') == 2
     assert "https://example.com/guide" in qr_src
     assert "editor@example.com" in qr_src
     work = resolve_project(slug, settings) / "_exports" / "pdf-url-qr" / "print"
