@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from app.compile.generator import compile_generator
 from app.compile.profiles.docx import render_docx
 from app.config import Settings
-from app.demo.cinder_crown import AUTHOR, BOOK_SUBTITLE, TITLE
+from app.demo.cinder_crown import AUTHOR, BOOK_SUBTITLE, MANUSCRIPT_CONTACT, TITLE
 from app.fs.project import ProjectService
 from app.fs.tree import FolderNode, SceneNode, load_manuscript_tree
 from app.main import app
@@ -95,6 +95,17 @@ def _hyperlink_labels(document: ET.Element) -> list[str]:
     ]
 
 
+def _demo_contact_lines() -> list[str]:
+    return [
+        MANUSCRIPT_CONTACT["manuscript_legal_name"],
+        MANUSCRIPT_CONTACT["manuscript_pronouns"],
+        *MANUSCRIPT_CONTACT["manuscript_address"].splitlines(),
+        MANUSCRIPT_CONTACT["manuscript_phone"],
+        MANUSCRIPT_CONTACT["manuscript_email"],
+        MANUSCRIPT_CONTACT["manuscript_affiliations"],
+    ]
+
+
 def _authored_footnotes(footnotes: ET.Element) -> list[ET.Element]:
     return [
         node
@@ -119,7 +130,7 @@ def _assert_repeated_footnote_noteref(
 ) -> None:
     footnotes = _xml(parts, "word/footnotes.xml")
     authored = _authored_footnotes(footnotes)
-    assert len(authored) == 2
+    assert len(authored) == 4
     note_texts = [
         "".join(node.text or "" for node in note.findall(".//w:t", W_NS)).strip()
         for note in authored
@@ -127,7 +138,7 @@ def _assert_repeated_footnote_noteref(
     assert all(note_texts)
     refs = document.findall(".//w:footnoteReference", W_NS)
     ref_ids = [ref.get(f"{{{W_NS['w']}}}id") for ref in refs]
-    assert ref_ids == ["1", "2"]
+    assert ref_ids == ["1", "2", "3", "4"]
     instrs = [
         (node.text or "").strip()
         for node in document.findall(".//w:instrText", W_NS)
@@ -234,14 +245,16 @@ def test_docx_manuscript_fixture(cinder_crown_project, settings, monkeypatch):
     assert AUTHOR in text
     assert "Word count:" in text
     body_paras = document.findall("./w:body/w:p", W_NS)
+    contact = _demo_contact_lines()
     title_paras = [
         "".join(node.text or "" for node in para.findall(".//w:t", W_NS))
-        for para in body_paras[:4]
+        for para in body_paras[: len(contact) + 2]
     ]
-    assert title_paras[0] == TITLE
-    assert title_paras[1] == BOOK_SUBTITLE
+    assert title_paras[: len(contact)] == contact
+    assert title_paras[len(contact)] == TITLE
+    assert title_paras[len(contact) + 1] == BOOK_SUBTITLE
     assert "Courier Place" not in text
-    subtitle_before = body_paras[1].find("./w:pPr/w:spacing", W_NS)
+    subtitle_before = body_paras[len(contact) + 1].find("./w:pPr/w:spacing", W_NS)
     assert subtitle_before is not None
     assert int(subtitle_before.get(f"{{{W_NS['w']}}}before") or "0") > 0
     assert "Pretty list item stays on one line." in text
@@ -409,6 +422,23 @@ def test_docx_book_import_omits_contact_lines(
     text = _texts(_xml(_unzip_docx(path), "word/document.xml"))
     assert "Jane Q. Writer" not in text
     assert "jane@example.com" not in text
+
+
+def test_docx_footnote_xrefs_resolve(cinder_crown_project, settings, monkeypatch):
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    ProjectService(settings).update(slug, {"docx_mode": "manuscript"})
+    path = render_docx(slug, job_id="docx-fn-xref", settings=settings)
+    parts = _unzip_docx(path)
+    footnotes_raw = parts["word/footnotes.xml"].decode("utf-8")
+    footnotes = _xml(parts, "word/footnotes.xml")
+    labels = _hyperlink_labels(footnotes)
+    assert any(label.startswith("Chapter ") for label in labels)
+    assert "jaw-scar" not in _texts(footnotes)
+    assert footnotes_raw.count("PAGEREF") == 2
+    assert "PAGEREF rq_jaw_scar" in footnotes_raw
+    document_raw = parts["word/document.xml"].decode("utf-8")
+    assert 'w:name="rq_jaw_scar"' in document_raw
 
 
 def test_docx_book_import_fixture(cinder_crown_project, settings, monkeypatch):

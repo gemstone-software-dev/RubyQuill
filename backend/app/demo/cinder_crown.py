@@ -8,40 +8,72 @@ Not a real author's work.
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from app.config import Settings, get_settings
+from app.fs.annotations import write_annotations_bundle
 from app.fs.epub_matter import create_format_folder
 from app.fs.lore import create_card
 from app.fs.paths import PROJECT_CONFIG_NAME, title_to_slug
 from app.fs.project import create_project_layout
 from app.fs.scenes import SceneService
-from app.fs.tree import create_node, load_manuscript_tree, update_folder_title
+from app.fs.styles import migrate_custom_styles
+from app.fs.tree import (
+    create_node,
+    load_manuscript_tree,
+    update_folder_meta,
+    update_folder_title,
+)
+from app.uuid7 import uuid7_str
 
 TITLE = "Ashes of the Cinder Crown"
 AUTHOR = "Demo Author"
 USER_ID = "demo_author"
 IMPRINT_NAME = "RubyQuill Demo"
 BOOK_SUBTITLE = "A Short Fantasy"
-DEDICATION = "For anyone trying the editor for the first time."
+DEDICATION = (
+    "For anyone trying the editor for the first time.\n"
+    "And for Bramwell, who still needs a new roof."
+)
 CONTENT_NOTE = (
-    "A short fantasy demo manuscript for RubyQuill — restore this backup "
-    "from Project Home to explore binder structure, scene HTML, tables, "
-    "lists, block quotes, scene breaks, footnotes (including multi-reference), "
-    "Story Bible lore cards, a book subtitle, sample ISBNs, and Print front "
-    "matter."
+    "A short fantasy demo manuscript for RubyQuill. Restore this backup "
+    "from Project Home to explore the binder, scene HTML, and Story Bible "
+    "lore cards.\n\n"
+    "It exercises tables, bulleted and numbered lists, block quotes, "
+    "Typewriter text, scene and major breaks, a page break, footnotes "
+    "(including a repeated citation), cross-references and a named anchor, "
+    "a figure and a chapter header image, subtitles and epigraphs, scene "
+    "summaries, a comment, web and email links, a book subtitle, sample "
+    "ISBNs, a DOCX manuscript contact block, and Print front matter."
 )
 # Checksum-valid demo ISBN-13s (not real published numbers).
 DEMO_ISBNS: list[dict[str, str]] = [
     {"description": "Paperback", "isbn": "978-1-234-56700-2"},
     {"description": "Ebook", "isbn": "978-1-234-56701-9"},
 ]
+# Fictional contact block for DOCX manuscript mode (555-01xx is reserved).
+MANUSCRIPT_CONTACT: dict[str, str] = {
+    "manuscript_legal_name": "Demo Author",
+    "manuscript_pronouns": "they/them",
+    "manuscript_address": "1 Anvil Lane\nOakhaven",
+    "manuscript_phone": "555-0100",
+    "manuscript_email": "author@example.com",
+    "manuscript_affiliations": "Oakhaven Scribes’ Guild",
+}
 
 # Color figure used in Crossing the Scorched Ford.
 DEMO_IMAGE_NAME = "scorched-ford-crest.png"
 DEMO_IMAGE_REL = f"assets/images/{DEMO_IMAGE_NAME}"
+
+# Binder leaf between scenes; not a key in SCENE_BODIES.
+MAJOR_BREAK = "Major Break"
+ANCHOR_JAW_SCAR = "jaw-scar"
+# Chapter ids do not exist until seeding; bodies carry this token instead.
+_CHAPTER_TOKEN = "rq-demo-chapter:"
+_CHAPTER_TOKEN_RE = re.compile(re.escape(_CHAPTER_TOKEN) + r'([^"]+)')
 
 
 def _p(*parts: str) -> str:
@@ -77,6 +109,30 @@ def _footnotes(*asides: str) -> str:
         '<div class="rq-footnotes" data-rq-footnotes="true">'
         + "".join(asides)
         + "</div>"
+    )
+
+
+def _anchor(name: str) -> str:
+    return f'<span data-rq-anchor="{name}" id="rq-{name}"></span>'
+
+
+def _xref(kind: str, target: str, label: str, fmt: str) -> str:
+    return (
+        f'<a data-rq-xref="{kind}" data-rq-target="{target}" '
+        f'data-rq-format="{fmt}">{label}</a>'
+    )
+
+
+def _chapter_xref(chapter_title: str) -> str:
+    return _xref("chapter", f"{_CHAPTER_TOKEN}{chapter_title}", chapter_title, "both")
+
+
+def _ol(*items: str, start: int | None = None) -> str:
+    start_attr = f' start="{start}"' if start is not None else ""
+    return (
+        f"<ol{start_attr}>"
+        + "".join(f"<li><p>{item}</p></li>" for item in items)
+        + "</ol>"
     )
 
 
@@ -118,6 +174,17 @@ SCENE_BODIES: dict[str, str] = {
         "</table>"
     )
     + _p(
+        "Nailed to the post behind her, the council’s notice had already gone soft in the damp:",
+    )
+    + (
+        '<pre data-rq-style="typewriter"><code>'
+        "BY ORDER OF THE COUNCIL OF OAKHAVEN\n"
+        "  FOUR HUNDRED CROWNS\n"
+        "  for the head of the wyrm VAELITH\n"
+        "Inquire at the Reeve’s Hall."
+        "</code></pre>"
+    )
+    + _p(
         # Footnote 1 appears twice (multi-reference); footnote 2 is distinct.
         f"“They’re calling it the Ember Tithe{_fn_ref('1')},” Kaelen muttered. "
         f"“Pay in livestock and iron, or pay in roofs.”",
@@ -148,7 +215,7 @@ SCENE_BODIES: dict[str, str] = {
         "Bramwell’s jaw tightened. For a long moment, the only sound was the crackle of charcoal in the brazier. Then he reached beneath the workbench and drew out a bundle wrapped in oiled wool. When he peeled the cloth back, the spearhead gleamed a dull, storm-blue gray—dense, unreflective, and cold enough to draw frost from the damp air.",
         f"“Tempered in spring water and salt,” Bramwell said softly. “Normal steel softens when dragonfire washes over it. Cold-iron drinks the heat instead. It’ll hold an edge long enough for one clean thrust—{_em('if')} you find a gap in the armor.”",
         "“We’ve read the old bestiaries,” Seraphina said, leaning closer to examine the bevel. “Drakes shed their belly scales every century.”",
-        "“Vaelith didn’t shed his,” Bramwell corrected, tapping his bandaged arm. “Twenty years ago, my brother put a ballista bolt into the hollow beneath the beast’s jaw. Didn’t kill him, just pried loose a plate the size of a buckler. The flesh grew back pale and scarred. Aim there, Kaelen—and don’t miss, because he remembers iron.”",
+        f"{_anchor(ANCHOR_JAW_SCAR)}“Vaelith didn’t shed his,” Bramwell corrected, tapping his bandaged arm. “Twenty years ago, my brother put a ballista bolt into the hollow beneath the beast’s jaw. Didn’t kill him, just pried loose a plate the size of a buckler. The flesh grew back pale and scarred. Aim there, Kaelen—and don’t miss, because he remembers iron.”",
     ),
     "Crossing the Scorched Ford": _p(
         "Two days north of Oakhaven, the green hills died. The road dipped into the Ashen March, a wide basin where the grass had been baked to brittle wire and the birch groves stood like rows of charcoal ribs against a pewter sky.",
@@ -182,6 +249,15 @@ SCENE_BODIES: dict[str, str] = {
         "</blockquote>"
     )
     + _p(
+        "“The first three rules are torn away,” she added, turning the page. “The rest survive:”",
+    )
+    + _ol(
+        "Carry no open flame past the treeline.",
+        "Speak no names inside the crater.",
+        "Leave the gold where it lies.",
+        start=4,
+    )
+    + _p(
         "“Poetic,” Kaelen said dryly, taking the mule’s reins again. “Let’s hope he’s still asleep when we knock.”",
     ),
     "Shadows Beneath the Ridge": _p(
@@ -202,6 +278,14 @@ SCENE_BODIES: dict[str, str] = {
         "The western fissure was barely wide enough for two people to walk abreast, yet the rock walls were smooth as polished mirrors. Centuries of dragonfire had vitrified the granite into dark, rippling sheets of dragon-glass that threw back distorted reflections of Seraphina’s hooded lantern.",
         "Every breath tasted of dry dust and warm copper. As they descended deeper into the mountain’s ribs, the cold night air gave way to a steady, pulsing heat rising from the depths below.",
         "“Here,” Seraphina whispered, halting where the narrow tunnel widened into a pillared gallery. “If he charges up this passage, he’ll have to fold his wings. The bottleneck slows him down.”",
+        "She ran through the plan under her breath, the way she always did:",
+    )
+    + _ol(
+        "Wedge two phials into the arch.",
+        "Run copper wire between the seals.",
+        "Be behind a pillar before he breathes.",
+    )
+    + _p(
         "Working swiftly in the dim amber glow, she wedged two glass phials of rime-salts into crevices along the basalt arch, connecting their wax seals with a taut length of copper wire. Kaelen stood watch at the threshold, spear lowered, listening to the slow, subterranean rumble echoing up from the heart of the peak.",
         "“If that wire snaps,” Kaelen said quietly, “how much cold are we talking about?”",
         "“Enough to crack hot iron,” Seraphina replied, wiping sweat from her brow. “And more than enough to turn a breath of flame back into steam. Just make sure you’re behind a pillar when it blows.”",
@@ -215,8 +299,17 @@ SCENE_BODIES: dict[str, str] = {
         f"“{_em('Iron,')}” a voice rumbled—not through the ears alone, but vibrating straight through the marrow of their bones. Smoke curled lazily from Vaelith’s nostrils as his horned head lifted from the gold. “And salt. The little valley-folk grow bold when the snows come early.”",
         "Kaelen froze, every muscle coiled, while Seraphina’s hand crept slowly toward the remaining phials at her belt.",
         "“We’re not here to bargain, wyrm,” Kaelen called out, letting his voice ring clear across the cavern. “The valley is done paying your tithe.”",
-        "Vaelith let out a low, rattling hiss that sounded uncomfortably like laughter. Orange light flared deep in his gullet, illuminating the jagged seam of pale scar tissue right beneath his jaw—just where Bramwell had promised.",
+        "Vaelith let out a low, rattling hiss that sounded uncomfortably like laughter. Orange light flared deep in his gullet, illuminating the jagged seam of pale scar tissue right beneath his jaw—just where Bramwell had promised."
+        + _fn_ref("3"),
         "“Then come,” Vaelith purred, unfurling wings that scraped the cavern walls. “And add your bones to the crown.”",
+    )
+    + _footnotes(
+        _fn_aside(
+            "3",
+            "Bramwell’s warning: see "
+            + _xref("anchor", ANCHOR_JAW_SCAR, ANCHOR_JAW_SCAR, "label")
+            + ".",
+        ),
     ),
     "The Shattered Scale": _p(
         "White-hot fire roared across the cavern floor before Kaelen had taken two strides. He dove behind a fallen granite column as the torrent washed past, blistering the paint from his leather vambraces and turning the loose gravel into glowing beads.",
@@ -231,19 +324,30 @@ SCENE_BODIES: dict[str, str] = {
         "By the time they climbed back out of the western fissure, the first silver line of dawn was breaking above the eastern hills. The mountain behind them groaned softly as the glass caverns began to cool, venting one last thin plume of white steam into the crisp autumn sky.",
         "Kaelen sat on a flat boulder beside the trail, wrapping a strip of clean linen around a blistered palm. Across from him, Seraphina knelt beside a small canvas bundle containing a single blackened horn-tip—proof enough for the Reeve and the merchants’ guild.",
         "“We left a kingdom’s worth of gold down there,” Seraphina observed, though there was no regret in her voice.",
-        "“Let the mountain keep it,” Kaelen said, looking down across the Ashen March. Far in the distance, faint wisps of gray hearth-smoke were already rising from the chimneys of Oakhaven—ordinary, peaceful smoke from kitchen fires and warm ovens. “Gold’s heavy. And Bramwell’s smithy needs a new roof more than we need cursed crowns.”",
+        "“Let the mountain keep it,” Kaelen said, looking down across the Ashen March. Far in the distance, faint wisps of gray hearth-smoke were already rising from the chimneys of Oakhaven—ordinary, peaceful smoke from kitchen fires and warm ovens. “Gold’s heavy. And Bramwell’s smithy needs a new roof more than we need cursed crowns.”"
+        + _fn_ref("4"),
         "Seraphina smiled, smudging soot across her cheek as she tucked her spectacles back into her coat. She offered Kaelen a hand and hauled him to his feet.",
         "Together, they started down the winding ridge toward the waiting mule, stepping out of the long shadow of Mount Pyre and into the clear, cold light of morning.",
+    )
+    + _footnotes(
+        _fn_aside(
+            "4",
+            "The smithy roof first sags in " + _chapter_xref("Smoke on the Ridge") + ".",
+        ),
     ),
 }
 
 
-MANUSCRIPT = [
+# Optional folder keys (``subtitle``, ``epigraph_quote``, ``epigraph_attribution``,
+# ``header_image``) are passed through to ``update_folder_meta``.
+MANUSCRIPT: list[dict[str, Any]] = [
     {
         "title": "Part I: The Ember Tithe",
+        "subtitle": "Oakhaven",
         "chapters": [
             {
                 "title": "Smoke on the Ridge",
+                "header_image": DEMO_IMAGE_REL,
                 "scenes": ["The Burnt Ledger", "Cold-Iron and Ash"],
             },
             {
@@ -259,18 +363,103 @@ MANUSCRIPT = [
     },
     {
         "title": "Part II: The Cinder Crown",
+        "subtitle": "Mount Pyre",
+        "epigraph_quote": "Where he sleeps, the stone itself turns to glass.",
+        "epigraph_attribution": "The last Warden of the Peak",
         "chapters": [
             {
                 "title": "Into the Glass Caverns",
+                "subtitle": "The western fissure",
                 "scenes": ["The Obsidian Mouth", "The Hoard of Forgotten Kings"],
             },
             {
                 "title": "Blood and Starlight",
-                "scenes": ["The Shattered Scale", "Dawn Over Oakhaven"],
+                "epigraph_quote": "Coin spends poorly in a grave.",
+                "epigraph_attribution": "Kaelen Vance",
+                "scenes": ["The Shattered Scale", MAJOR_BREAK, "Dawn Over Oakhaven"],
             },
         ],
     },
 ]
+
+_FOLDER_META_KEYS = ("subtitle", "epigraph_quote", "epigraph_attribution", "header_image")
+
+# Inspector Meta / Summary sidecar fields.
+SCENE_META: dict[str, dict[str, str]] = {
+    "The Burnt Ledger": {
+        "pov": "Kaelen Vance",
+        "setting": "Oakhaven",
+        "summary": "Seraphina lays out the Ember Tithe losses; the council posts a bounty.",
+    },
+    "Cold-Iron and Ash": {
+        "pov": "Kaelen Vance",
+        "setting": "Oakhaven",
+        "summary": "Bramwell hands over the cold-iron spearhead and names the scar beneath Vaelith’s jaw.",
+    },
+    "Crossing the Scorched Ford": {
+        "pov": "Kaelen Vance",
+        "setting": "Ashen March",
+        "summary": "The hunters cross the ash flats and read the Warden’s rules.",
+    },
+    "Shadows Beneath the Ridge": {
+        "pov": "Kaelen Vance",
+        "setting": "Mount Pyre",
+        "summary": "Vaelith passes overhead while the hunters hide in a cold camp.",
+    },
+    "Shadows Beneath the Ridge (cont)": {
+        "pov": "Kaelen Vance",
+        "setting": "Mount Pyre",
+        "summary": "Kaelen sets the hour for the climb to the western fissure.",
+    },
+    "The Moonrise Climb": {
+        "pov": "Kaelen Vance",
+        "setting": "Mount Pyre",
+        "summary": "They leave the mule and start up the mountain.",
+    },
+    "The Obsidian Mouth": {
+        "pov": "Seraphina Thorne",
+        "setting": "Mount Pyre",
+        "summary": "Seraphina rigs the rime-salt trap in the glass gallery.",
+    },
+    "The Hoard of Forgotten Kings": {
+        "pov": "Kaelen Vance",
+        "setting": "Mount Pyre",
+        "summary": "Vaelith wakes on his hoard and shows the scar Bramwell described.",
+    },
+    "The Shattered Scale": {
+        "pov": "Kaelen Vance",
+        "setting": "Mount Pyre",
+        "summary": "The trap springs and Kaelen drives the spear home.",
+    },
+    "Dawn Over Oakhaven": {
+        "pov": "Seraphina Thorne",
+        "setting": "Ashen March",
+        "summary": "The hunters leave the gold and walk home at dawn.",
+    },
+}
+
+BACK_MATTER_TITLE = "About This Demo"
+BACK_MATTER_BODY = (
+    _p(
+        'This story ships with <a href="https://rubyquill.org">RubyQuill</a>, '
+        "a local story IDE from Gemstone Software.",
+        'The <a href="https://docs.rubyquill.org">user manual</a> covers every '
+        "feature this demo touches.",
+    )
+    + '<hr data-rq-break="page" />'
+    + _p(
+        "Questions about the demo? Write to "
+        '<a href="mailto:demo@example.com">the demo desk</a>.',
+    )
+)
+BACK_MATTER_SUMMARY = "Links to the RubyQuill site, the manual, and a contact address."
+
+# One open comment, re-anchored by quote when the scene opens.
+DEMO_COMMENT: dict[str, str] = {
+    "scene": "The Burnt Ledger",
+    "quote": "Pay in livestock and iron, or pay in roofs.",
+    "body": "Strong line. Consider echoing “roofs” when Bramwell’s smithy comes up at the end.",
+}
 
 
 LORE_CARDS = [
@@ -437,6 +626,10 @@ def apply_project_metadata(
     cfg["imprint_name"] = IMPRINT_NAME
     cfg["isbns"] = [dict(row) for row in DEMO_ISBNS]
     cfg["isbn"] = DEMO_ISBNS[0]["isbn"]
+    cfg.update(MANUSCRIPT_CONTACT)
+    styles = migrate_custom_styles(cfg.get("custom_styles"))
+    styles["paragraph"]["chapter_title"]["attrs"]["small_caps"] = True
+    cfg["custom_styles"] = styles
     cfg["scene_breaks_as_scenes"] = True
     cfg["updated_at"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     cfg_path.write_text(
@@ -446,119 +639,162 @@ def apply_project_metadata(
     return cfg
 
 
+def _apply_folder_meta(folder_dir: Path, spec: dict[str, Any]) -> None:
+    fields = {key: spec[key] for key in _FOLDER_META_KEYS if key in spec}
+    if fields:
+        update_folder_meta(folder_dir, **fields)
+
+
 def seed_manuscript(
     slug: str,
     root: Path,
     settings: Settings | None = None,
     *,
     user_id: str | None = None,
-) -> None:
-    """Fill the project binder with the Cinder Crown manuscript tree + bodies."""
+) -> dict[str, str]:
+    """Fill the project binder with the Cinder Crown manuscript tree + bodies.
+
+    Returns scene ids keyed by scene title.
+    """
     settings = settings or get_settings()
     actor = user_id or USER_ID
     tree = load_manuscript_tree(slug)
     section0 = tree.root.children[0]
     chapter0 = section0.children[0]  # type: ignore[union-attr]
     scene0 = chapter0.children[0]  # type: ignore[union-attr]
-    section_id = section0.id  # type: ignore[union-attr]
-    chapter_id = chapter0.id  # type: ignore[union-attr]
-    scene_id = scene0.id  # type: ignore[union-attr]
-
-    part1 = MANUSCRIPT[0]
-    update_folder_title(root / "manuscript" / section_id, part1["title"])
-    update_folder_title(
-        root / "manuscript" / section_id / chapter_id,
-        part1["chapters"][0]["title"],
-    )
 
     scenes = SceneService(settings)
-    first_title = part1["chapters"][0]["scenes"][0]
-    scenes.checkpoint(
-        actor,
-        slug,
-        scene_id,
-        SCENE_BODIES[first_title],
-        title=first_title,
-        git_commit=False,
-    )
+    chapter_ids: dict[str, str] = {}
+    scene_ids: dict[str, str] = {}
 
-    for title in part1["chapters"][0]["scenes"][1:]:
-        created = create_node(
-            slug,
-            kind="scene",
-            parent_relpath=f"manuscript/{section_id}/{chapter_id}",
-            title=title,
-            settings=settings,
-        )
-        scenes.checkpoint(
-            actor,
-            slug,
-            created["node"]["id"],
-            SCENE_BODIES[title],
-            title=title,
-            git_commit=False,
-        )
-
-    for chapter in part1["chapters"][1:]:
-        ch = create_node(
-            slug,
-            kind="chapter",
-            parent_relpath=f"manuscript/{section_id}",
-            title=chapter["title"],
-            settings=settings,
-        )
-        ch_id = ch["node"]["id"]
-        for title in chapter["scenes"]:
-            created = create_node(
+    for part_index, part in enumerate(MANUSCRIPT):
+        if part_index == 0:
+            sec_id = section0.id  # type: ignore[union-attr]
+            update_folder_title(root / "manuscript" / sec_id, part["title"])
+        else:
+            sec_id = create_node(
                 slug,
-                kind="scene",
-                parent_relpath=f"manuscript/{section_id}/{ch_id}",
-                title=title,
+                kind="section",
+                parent_relpath="manuscript",
+                title=part["title"],
                 settings=settings,
-            )
-            scenes.checkpoint(
-                actor,
-                slug,
-                created["node"]["id"],
-                SCENE_BODIES[title],
-                title=title,
-                git_commit=False,
-            )
+            )["node"]["id"]
+        _apply_folder_meta(root / "manuscript" / sec_id, part)
 
-    for part in MANUSCRIPT[1:]:
-        sec = create_node(
-            slug,
-            kind="section",
-            parent_relpath="manuscript",
-            title=part["title"],
-            settings=settings,
-        )
-        sec_id = sec["node"]["id"]
-        for chapter in part["chapters"]:
-            ch = create_node(
-                slug,
-                kind="chapter",
-                parent_relpath=f"manuscript/{sec_id}",
-                title=chapter["title"],
-                settings=settings,
-            )
-            ch_id = ch["node"]["id"]
-            for title in chapter["scenes"]:
-                created = create_node(
+        for chapter_index, chapter in enumerate(part["chapters"]):
+            if part_index == 0 and chapter_index == 0:
+                ch_id = chapter0.id  # type: ignore[union-attr]
+                update_folder_title(
+                    root / "manuscript" / sec_id / ch_id, chapter["title"]
+                )
+            else:
+                ch_id = create_node(
                     slug,
-                    kind="scene",
-                    parent_relpath=f"manuscript/{sec_id}/{ch_id}",
-                    title=title,
+                    kind="chapter",
+                    parent_relpath=f"manuscript/{sec_id}",
+                    title=chapter["title"],
                     settings=settings,
+                )["node"]["id"]
+            chapter_ids[chapter["title"]] = ch_id
+            _apply_folder_meta(root / "manuscript" / sec_id / ch_id, chapter)
+
+            parent_relpath = f"manuscript/{sec_id}/{ch_id}"
+            for title in chapter["scenes"]:
+                if title == MAJOR_BREAK:
+                    create_node(
+                        slug,
+                        kind="break",
+                        parent_relpath=parent_relpath,
+                        settings=settings,
+                    )
+                    continue
+                if not scene_ids:
+                    scene_id = scene0.id  # type: ignore[union-attr]
+                else:
+                    scene_id = create_node(
+                        slug,
+                        kind="scene",
+                        parent_relpath=parent_relpath,
+                        title=title,
+                        settings=settings,
+                    )["node"]["id"]
+                body = _CHAPTER_TOKEN_RE.sub(
+                    lambda m: chapter_ids[m.group(1)], SCENE_BODIES[title]
                 )
                 scenes.checkpoint(
-                    actor,
-                    slug,
-                    created["node"]["id"],
-                    SCENE_BODIES[title],
-                    title=title,
-                    git_commit=False,
+                    actor, slug, scene_id, body, title=title, git_commit=False
                 )
+                scenes.update_meta(slug, scene_id, SCENE_META[title])
+                scene_ids[title] = scene_id
+    return scene_ids
+
+
+def seed_back_matter(
+    slug: str,
+    settings: Settings | None = None,
+    *,
+    user_id: str | None = None,
+) -> str:
+    """Add the linked back-matter scene and return its id."""
+    settings = settings or get_settings()
+    actor = user_id or USER_ID
+    scene_id = create_node(
+        slug,
+        kind="scene",
+        parent_relpath="back_matter/default",
+        title=BACK_MATTER_TITLE,
+        settings=settings,
+    )["node"]["id"]
+    scenes = SceneService(settings)
+    scenes.checkpoint(
+        actor, slug, scene_id, BACK_MATTER_BODY, title=BACK_MATTER_TITLE
+    )
+    scenes.update_meta(slug, scene_id, {"summary": BACK_MATTER_SUMMARY})
+    return scene_id
+
+
+def seed_comment(
+    slug: str,
+    scene_ids: dict[str, str],
+    settings: Settings | None = None,
+    *,
+    user_id: str | None = None,
+) -> None:
+    """Write the demo comment sidecar (no request user exists at seed time)."""
+    actor = user_id or USER_ID
+    scene_id = scene_ids[DEMO_COMMENT["scene"]]
+    now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    annotation_id = uuid7_str()
+    write_annotations_bundle(
+        slug,
+        scene_id,
+        [
+            {
+                "version": 1,
+                "id": annotation_id,
+                "review_id": None,
+                "scene_id": scene_id,
+                "kind": "comment",
+                "author_id": actor,
+                "author_display": actor,
+                "created_at": now,
+                "updated_at": now,
+                "body": DEMO_COMMENT["body"],
+                "resolved": False,
+                "resolved_at": None,
+                "resolved_by": None,
+                "parent_id": None,
+                "anchor": {
+                    "from": 0,
+                    "to": 0,
+                    "quote": DEMO_COMMENT["quote"],
+                    "prefix": "",
+                    "suffix": "",
+                },
+            }
+        ],
+        settings=settings,
+    )
 
 
 def seed_lore(slug: str, settings: Settings | None = None) -> None:
@@ -598,7 +834,9 @@ def seed_project(
     slug = title_to_slug(TITLE)
     cfg = apply_project_metadata(root, owner=actor)
     write_demo_image(root)
-    seed_manuscript(slug, root, settings, user_id=actor)
+    scene_ids = seed_manuscript(slug, root, settings, user_id=actor)
+    seed_back_matter(slug, settings, user_id=actor)
+    seed_comment(slug, scene_ids, settings, user_id=actor)
     seed_lore(slug, settings)
     create_format_folder(slug, "print", settings=settings)
     # Re-read so callers get ids/timestamps after seed

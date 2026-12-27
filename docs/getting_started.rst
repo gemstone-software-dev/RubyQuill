@@ -19,8 +19,11 @@ When you open the app you land on the **home** screen:
 * Restore a backup archive (see :ref:`help_backup`). The repository ships a
   demo manuscript, ``demos/Ashes of the Cinder Crown-YYYY-MM-DD.zip``;
   restore that zip from Project Home to explore binder structure, footnotes,
-  a figure, emoji, Story Bible lore, a book subtitle, sample ISBNs, and
-  Print front matter.
+  cross-references, numbered lists, Typewriter text, a major break, a
+  figure and chapter header image, subtitles and epigraphs, emoji, scene
+  summaries, a comment, Story Bible lore, a book subtitle, sample ISBNs,
+  Print front matter, a linked back-matter page (URL notes and QR codes),
+  and a DOCX manuscript contact block.
 
 Use **App Config** to set your **user name**, **machine name**, **default
 project dir**, and related intervals (:ref:`help_app_settings`). Header icons

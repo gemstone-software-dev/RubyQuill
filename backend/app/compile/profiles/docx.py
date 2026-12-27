@@ -1040,7 +1040,10 @@ class DocxWriter:
         self._page_key = page.id
         body, notes = _extract_footnotes(page.body_html)
         body = rewrite_xrefs(body, self.ir, mode="docx", settings=self.settings)
-        self._notes = notes
+        self._notes = {
+            fn_id: rewrite_xrefs(inner, self.ir, mode="docx", settings=self.settings)
+            for fn_id, inner in notes.items()
+        }
         self._fn_marks = {}
         root = parse_html_fragment(body)
         self._emit_blocks(root)
