@@ -14,6 +14,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.compile.generator import compile_generator
 from app.compile.ir import build_compile_ir
 from app.compile.profiles.epub import _xhtml_void_self_close, render_epub
 from app.compile.seed import (
@@ -282,13 +283,18 @@ def test_epub_package_contents(cinder_crown_project, settings, monkeypatch):
         assert "trying the editor" in dedic
         assert "rq-epub-centered" in dedic
         opf = zf.read("EPUB/package.opf").decode("utf-8")
+        generator = compile_generator()
         assert "cover-image" in opf
         assert 'properties="nav"' in opf or "properties='nav'" in opf
         assert TITLE in opf or AUTHOR in opf
+        assert f'<meta name="generator" content="{generator}"/>' in opf
+        nav = zf.read("EPUB/nav.xhtml").decode("utf-8")
+        assert f'<meta name="generator" content="{generator}" />' in nav
         chapter_xhtml = next(
             n for n in names if n.startswith("EPUB/xhtml/chapter-01")
         )
         body = zf.read(chapter_xhtml).decode("utf-8")
+        assert f'<meta name="generator" content="{generator}" />' in body
         assert "Kaelen" in body or "Rusty Anvil" in body
         # Demo footnotes (multi-ref + second note) survive EPUB packaging
         assert body.count('data-rq-fn-ref="1"') >= 2

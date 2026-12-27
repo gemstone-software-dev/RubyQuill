@@ -24,6 +24,7 @@ from app.compile.docx_settings import (
 )
 from app.compile.emoji_export import collect_emoji_clusters
 from app.compile.footnotes import _ASIDE_RE, _EXISTING_MARKER_RE
+from app.compile.generator import compile_generator
 from app.compile.ir import (
     CompileIR,
     CompilePage,
@@ -482,6 +483,7 @@ class DocxWriter:
         core = self.document.core_properties
         core.title = self.ir.meta.title or ""
         core.author = self.ir.meta.author or ""
+        self.document.extended_properties.application = compile_generator()
         section = self.document.sections[0]
         section.page_width = Inches(8.5)
         section.page_height = Inches(11)

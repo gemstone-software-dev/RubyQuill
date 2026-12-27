@@ -8,6 +8,8 @@ Compile builds a downloadable **HTML site zip**, **DOCX** Word file,
 using the **book** profile. HTML, DOCX, and EPUB keep clickable links.
 Print PDF keeps body text plain and can collect external web, mail, phone,
 and SMS destinations as URL notes. Print interiors stay on the PDF path.
+Each compile writes hidden generator metadata naming RubyQuill, the app
+version, Gemstone Software, and ``rubyquill.org``.
 
 Open Compile
 ------------

@@ -1,5 +1,8 @@
 # Unreleased
 
+- **Export generator metadata** — HTML, EPUB, PDF, and DOCX compiles
+  record `RubyQuill <version> by Gemstone Software (rubyquill.org)` in
+  hidden file metadata.
 - **DOCX export** — Compile can write a Word file. **Manuscript** mode
   is Letter submission layout for agents, editors, and commenting betas.
   **Book import** is a Heading 1 file for Vellum, Atticus, and

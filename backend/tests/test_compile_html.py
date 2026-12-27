@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from app.compile.footnotes import rewrite_footnote_markers
+from app.compile.generator import compile_generator
 from app.compile.ir import (
     TocEntry,
     build_compile_ir,
@@ -411,6 +412,8 @@ def test_compile_zip_contents(cinder_crown_project, settings, monkeypatch):
         assert "chapter-03-into-the-glass-caverns.html" in names
         assert "chapter-04-blood-and-starlight.html" in names
         index = zf.read("index.html").decode("utf-8")
+        generator = compile_generator()
+        assert f'<meta name="generator" content="{generator}" />' in index
         assert TITLE in index
         assert AUTHOR in index
         assert "Contains dragons" in index
@@ -419,6 +422,7 @@ def test_compile_zip_contents(cinder_crown_project, settings, monkeypatch):
         assert 'class="rq-toc-root"' in index or "rq-toc" in index
         assert "Part I: The Ember Tithe" in index
         chapter_html = zf.read("chapter-01-smoke-on-the-ridge.html").decode("utf-8")
+        assert f'<meta name="generator" content="{generator}" />' in chapter_html
         # Seeded demo: two footnotes + multi-ref to note 1 → ordinal labels
         assert chapter_html.count('data-rq-fn-ref="1"') >= 2
         assert 'data-rq-fn-ref="2"' in chapter_html

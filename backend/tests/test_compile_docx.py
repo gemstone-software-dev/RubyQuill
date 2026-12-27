@@ -10,6 +10,7 @@ from xml.etree import ElementTree as ET
 
 from fastapi.testclient import TestClient
 
+from app.compile.generator import compile_generator
 from app.compile.profiles.docx import render_docx
 from app.config import Settings
 from app.demo.cinder_crown import AUTHOR, BOOK_SUBTITLE, TITLE
@@ -222,6 +223,8 @@ def test_docx_manuscript_fixture(cinder_crown_project, settings, monkeypatch):
     parts = _unzip_docx(path)
     assert "word/document.xml" in parts
     assert "word/styles.xml" in parts
+    app_xml = parts["docProps/app.xml"].decode("utf-8")
+    assert f"<Application>{compile_generator()}</Application>" in app_xml
     assert not any(name.startswith("word/fonts") for name in parts)
     document = _xml(parts, "word/document.xml")
     styles = parts["word/styles.xml"].decode("utf-8")

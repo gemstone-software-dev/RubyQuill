@@ -24,6 +24,7 @@ from app.compile.emoji_export import (
     resolve_emoji_fonts,
 )
 from app.compile.fonts_export import copy_fonts_for_export, resolve_core_fonts_root
+from app.compile.generator import compile_generator, ensure_html_generator_meta
 from app.compile.ir import (
     CompileIR,
     CompilePage,
@@ -488,6 +489,7 @@ def render_epub(
     def _prepare_xhtml(content: str) -> str:
         if emoji_svgs:
             content = replace_emoji_with_images(content, emoji_svgs)
+        content = ensure_html_generator_meta(content)
         return _xhtml_void_self_close(content)
 
     def add_xhtml(file_id: str, filename: str, content: str, *, linear: bool = True) -> None:
@@ -734,7 +736,8 @@ def render_epub(
     <dc:title>{html.escape(ir.meta.title)}</dc:title>
     <dc:language>en</dc:language>
     <dc:creator>{html.escape(ir.meta.author or "Unknown")}</dc:creator>
-{meta_cover}    <meta property="dcterms:modified">{modified}</meta>
+{meta_cover}    <meta name="generator" content="{html.escape(compile_generator(), quote=True)}"/>
+    <meta property="dcterms:modified">{modified}</meta>
   </metadata>
   <manifest>
 {chr(10).join(manifest_xml)}

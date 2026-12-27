@@ -9,6 +9,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.compile.generator import compile_generator
 from app.compile.profiles.pdf import compile_pdf, pdf_page_count, render_print_pdf
 from app.compile.print_settings import page_geometry
 from app.config import Settings
@@ -77,6 +78,9 @@ def test_print_pdf_compile_demo(cinder_crown_project, settings, monkeypatch) -> 
     data = pdf_path.read_bytes()
     assert data.startswith(b"%PDF-1.4")
     assert pdf_page_count(pdf_path) >= 1
+    generator = compile_generator()
+    generator_utf16 = generator.encode("utf-16-be")
+    assert generator.encode("utf-8") in data or generator_utf16 in data
 
     work = resolve_project(slug, settings) / "_exports" / job_id / "print"
     assert (work / "book.typ").is_file()
@@ -89,6 +93,8 @@ def test_print_pdf_compile_demo(cinder_crown_project, settings, monkeypatch) -> 
     assert any(path.suffix.lower() == ".png" for path in images)
 
     source = (work / "book.typ").read_text(encoding="utf-8")
+    assert "#set document(" in source
+    assert f'description: "{generator}"' in source
     assert "style #box[guide#super[a]]" in source
     assert "https://example.com/guide" in source
     assert "#box[guide#super[a]]" in source

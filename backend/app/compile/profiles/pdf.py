@@ -12,6 +12,7 @@ from typing import Any, Callable
 from app.compile.config_override import apply_config_override
 from app.compile.isbns import isbn_display_lines, isbns_present
 from app.compile.emoji_export import collect_emoji_clusters, resolve_emoji_fonts
+from app.compile.generator import compile_generator
 from app.compile.ir import (
     CompileIR,
     CompilePage,
@@ -198,8 +199,14 @@ def _typst_preamble(
     large_print = bool(cfg.get("large_print"))
     hyphenate = "false" if large_print else "true"
     body_indent = "0em" if large_print else "1.5em"
+    generator_lit = _typst_string(compile_generator())
     return "\n".join(
         [
+            "#set document(",
+            f"  title: {title_lit},",
+            f"  author: {author_lit},",
+            f"  description: {generator_lit},",
+            ")",
             f'#let rq-front-folios = "{front_folios}"',
             f'#let rq-folio-placement = "{folio_placement}"',
             f"#let rq-running-headers = {headers_lit}",

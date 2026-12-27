@@ -17,6 +17,7 @@ from app.compile.css_export import (
 )
 from app.compile.emoji_export import collect_emoji_clusters, resolve_emoji_fonts
 from app.compile.fonts_export import copy_fonts_for_export
+from app.compile.generator import ensure_html_generator_meta
 from app.compile.ir import CompileIR, CompilePage, base_placeholder_values, build_compile_ir
 from app.compile.xrefs import rewrite_xrefs
 from app.compile.placeholders import (
@@ -296,6 +297,7 @@ def render_html_book_zip(
         base["copyright_page"] = copyright_html
     index_html = _apply(index_tpl, base)
     index_html = _hide_empty_sections(index_html)
+    index_html = ensure_html_generator_meta(index_html)
     (work / "index.html").write_text(index_html, encoding="utf-8")
 
     report(65, "Rendering chapters")
@@ -331,7 +333,7 @@ def render_html_book_zip(
                 rel="next",
             ),
         }
-        rendered = _apply(page_tpl, page_values)
+        rendered = ensure_html_generator_meta(_apply(page_tpl, page_values))
         (work / page.filename).write_text(rendered, encoding="utf-8")
 
     report(85, "Writing zip")
