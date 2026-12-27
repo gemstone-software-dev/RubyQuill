@@ -1,5 +1,28 @@
-# Unreleased
+# RubyQuill 0.8.0a1 — Feature alpha
 
+**Date:** 2026-12-27  
+**Channel:** GitHub **pre-release** → GHCR `devel` + `0.8.0a1` (not `:latest`)
+
+Unstable alpha for authors willing to test DOCX export and the print
+Links page after **0.7.0b1**. Prefer a project backup before upgrading.
+The next milestone is **0.9.0**, the desktop app.
+
+Container: `ghcr.io/gemstone-software-dev/rubyquill:0.8.0a1` or `:devel`  
+Preflight: Actions → **CI** → Run workflow (*build edge* on) before tagging.  
+Image runtime: **Python 3.13-slim** (pyoxipng has no cp314 wheels).
+
+### Highlights since 0.7.0b1
+
+- **DOCX export** — Compile can write a Word file. **Manuscript** mode
+  is Letter submission layout for agents, editors, and commenting betas,
+  with an optional contact block (legal name, pronouns, address, phone,
+  email, affiliations). **Book import** is a Heading 1 file for Vellum,
+  Atticus, and IngramSpark Book Builder. Footnotes keep custom styles and
+  repeated citations; cross-references become Word links with page
+  fields in manuscript mode; ordered lists keep their start numbers.
+  Fonts are named by default. **Embed fonts in DOCX** subsets and embeds
+  named style fonts. The Compile and Project settings dialogs gain an
+  **MS Word** tab.
 - **Print Links QR codes** — optional 20 mm SVG codes on the print
   back-matter **Links** page, on the outer edge of each destination
   (right on a recto, left on a verso). Chapter-end notes stay a text
@@ -7,12 +30,37 @@
 - **Export generator metadata** — HTML, EPUB, PDF, and DOCX compiles
   record `RubyQuill <version> by Gemstone Software (rubyquill.org)` in
   hidden file metadata.
-- **DOCX export** — Compile can write a Word file. **Manuscript** mode
-  is Letter submission layout for agents, editors, and commenting betas.
-  **Book import** is a Heading 1 file for Vellum, Atticus, and
-  IngramSpark Book Builder. Fonts are named by default. **Embed fonts in
-  DOCX** subsets and embeds named style fonts. The Compile and Project
-  settings dialogs gain an **MS Word** tab.
+- **Binder image replace** — dropping an image whose name already exists
+  asks **Replace** (chapter headers and scene figures keep using it),
+  **Keep both**, or **Cancel**
+- **Derived-font cache** — instanced print fonts, emoji subsets, and DOCX
+  embed subsets are cached app-wide under `$XDG_CACHE_HOME/RubyQuill/fonts/`,
+  capped by `font_cache_max` (default `128m`)
+- **Header** — Light page and Dark page icons replace the light/dark
+  switches
+- **Demo** — Ashes of the Cinder Crown now covers cross-references and a
+  named anchor, numbered lists, Typewriter text, a major break, a chapter
+  header image, subtitles and epigraphs, scene summaries, a comment, a
+  linked back-matter page, and a DOCX contact block. Restore the dated
+  zip under `demos/` from Project Home
+
+### Upgrade notes
+
+Back up the project before the first open. Projects from **0.7.0b1**
+open without a format migration. The container sets
+`XDG_CACHE_HOME=/data/cache`, so the font cache persists with `/data`.
+From-source installs use **python-docx-ng**; do not install stock
+`python-docx` beside it (both provide the `docx` package).
+
+### Still deferred
+
+- Project-wide restore/compare, PDF/X, illustration plates, DOCX color
+  emoji
+- Cover wrap remains a separate file from the print interior
+- EPUB images stay RGB; greyscale/CMYK conversion is print-only
+- Desktop app and Windows installer are the **0.9.0** milestone
+
+---
 
 # RubyQuill 0.7.0b1 — Feature beta
 
@@ -329,9 +377,10 @@ Container images: `ghcr.io/gemstone-software-dev/rubyquill:0.5.0` and `:latest`
 
 ## Toward 1.0
 
-**1.0** is reserved for a local Windows installer (desktop wrapper). Until
-then, treat 0.x releases as usable public betas with a stable on-disk project
-format and HTML/EPUB/DOCX/PDF compile.
+**1.0** is reserved for a local Windows installer (desktop wrapper). The
+**0.9.x** line is the desktop-wrapper work. Until then, treat 0.x releases as
+usable public betas with a stable on-disk project format and HTML/EPUB/DOCX/PDF
+compile.
 
 ---
 

@@ -75,10 +75,10 @@ Default for typical novels (&lt;500 pp): `inside: 0.625in`, `outside/y: 0.5in`. 
 - [ ] Rewrite relative `assets/images/` paths in the recovery HTML output so images render inline when opened locally.
 
 ## Packaging & v1.0 Prep
-**1.0 gate:** DOCX export + local Windows installer (desktop wrapper). HTML/EPUB and container/browser distribution ship in 0.5.x.
-- [x] `.docx` writer (Milestone 4 remainder; no ODT). Names fonts; subset-and-embed is later.
+**1.0 gate:** local Windows installer (desktop wrapper). HTML/EPUB and container/browser distribution ship in 0.5.x; print PDF in 0.7.x; DOCX in 0.8.x.
+- [x] `.docx` writer (Milestone 4 remainder; no ODT). Names fonts by default; optional `docx_embed_fonts` subsets and embeds them.
 - [x] Single-container image (`Containerfile`) + FastAPI static `frontend/dist` mount.
-- [ ] Tauri (or equivalent) desktop wrapper — Windows installer required for 1.0; macOS nice-to-have.
+- [ ] **0.9.0 milestone:** Tauri (or equivalent) desktop wrapper — Windows installer required for 1.0; macOS nice-to-have.
 - [ ] Code audit & cleanup pass (simplify vibe-coded route handlers, path-traversal assertions).
 
 ## v1.5 / v2.0
