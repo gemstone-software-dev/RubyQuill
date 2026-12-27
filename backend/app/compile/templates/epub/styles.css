@@ -151,7 +151,7 @@ body.rq-epub-centered {
   margin: 0;
 }
 
-.rq-chapter-epigraph footer,
+.rq-chapter-epigraph .rq-chapter-epigraph-author,
 .rq-chapter-epigraph-author {
   margin-top: 0.5rem;
   font-size: 0.9rem;

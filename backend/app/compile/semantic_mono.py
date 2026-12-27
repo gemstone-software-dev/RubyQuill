@@ -19,7 +19,7 @@ _BARE_CODE_RE = re.compile(r"<code(\s[^>]*)?>", re.I)
 def _ensure_attr(attrs: str, name: str, value: str) -> str:
     if re.search(rf'\b{re.escape(name)}=', attrs or "", flags=re.I):
         return attrs or ""
-    spacer = "" if not attrs or attrs.endswith(" ") else " "
+    spacer = "" if attrs and attrs.endswith(" ") else " "
     return f"{attrs or ''}{spacer}{name}=\"{value}\""
 
 

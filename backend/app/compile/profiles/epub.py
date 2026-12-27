@@ -115,8 +115,8 @@ def _epigraph_html(quote: str | None, attribution: str | None) -> str:
     ]
     if attribution:
         parts.append(
-            f'<footer class="rq-chapter-epigraph-author">'
-            f"{html.escape(attribution)}</footer>"
+            f'<p class="rq-chapter-epigraph-author">'
+            f"{html.escape(attribution)}</p>"
         )
     parts.append("</blockquote>")
     return "\n".join(parts)
