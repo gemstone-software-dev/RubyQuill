@@ -45,6 +45,7 @@ LICENSE files in the local venv used for this audit):
 | typst | Apache-2.0 | typst-py bindings; print PDF 1.4 compile (`import typst`) |
 | python-docx-ng | MIT | DOCX writer (`import docx`). Do not install stock `python-docx` beside it; both provide the `docx` package. |
 | lxml | BSD-3-Clause | Required by python-docx-ng. Bundled libxml2 / libxslt notices ship with the wheel. |
+| segno | BSD-3-Clause | Print back-matter Links QR codes (`import segno`) |
 
 Notable transitive licenses (also compatible): Starlette (BSD-3-Clause),
 httpcore2 (BSD-3-Clause), truststore (MIT), certifi (MPL-2.0),

@@ -37,6 +37,7 @@ from app.compile.print_links import (
     html_has_url_notes,
     rewrite_print_links,
 )
+from app.compile.print_qr import QR_SIZE_MM, write_url_qr_svgs
 from app.compile.print_settings import (
     format_pt,
     inside_margin_inches,
@@ -769,9 +770,23 @@ def _links_heading(
     )
 
 
-def _url_note_grid(note: UrlNote) -> str:
+def _url_note_grid(note: UrlNote, *, qr_href: str | None = None) -> str:
     marker = escape_typst(note.marker)
     dest = _typst_string(note.destination)
+    if qr_href:
+        grid = "\n".join(
+            [
+                "#grid(",
+                f"  columns: (1.2em, 1fr, {QR_SIZE_MM}mm),",
+                "  column-gutter: 0.45em,",
+                "  align: (right + top, left + top, right + top),",
+                f"  [#text(size: 0.9em)[#super[{marker}]]],",
+                f"  [#text(size: 0.9em)[#rq-url-text({dest})]],",
+                f'  [#image("{qr_href}", width: {QR_SIZE_MM}mm)],',
+                ")",
+            ]
+        )
+        return f"#block(breakable: false)[\n{grid}\n]"
     return "\n".join(
         [
             "#grid(",
@@ -793,6 +808,7 @@ def _url_notes_typst(
     smcp_families: set[str] | set[tuple[str, str]] | None = None,
     default_font_family: str | None = None,
     heading: bool = True,
+    qr_hrefs: dict[str, str] | None = None,
 ) -> str:
     if not notes:
         return ""
@@ -842,7 +858,8 @@ def _url_notes_typst(
             ]
         )
     for note in notes:
-        lines.append(_url_note_grid(note))
+        qr_href = (qr_hrefs or {}).get(note.marker)
+        lines.append(_url_note_grid(note, qr_href=qr_href))
         lines.append("")
     return "\n".join(lines).strip()
 
@@ -1084,6 +1101,7 @@ def _build_typst_source(
     footnote_marker_style: str = "ordinal",
     smcp_families: set[str] | set[tuple[str, str]] | None = None,
     print_cfg: dict[str, Any] | None = None,
+    images_dir: Path | None = None,
 ) -> str:
     body_font = "Source Serif 4"
     normal = ((custom_styles or {}).get("paragraph") or {}).get("normal") or {}
@@ -1098,6 +1116,7 @@ def _build_typst_source(
     url_mode = str(cfg.get("url_mode") or "notes")
     url_marker_style = str(cfg.get("url_marker_style") or "alpha")
     url_placement = str(cfg.get("url_placement") or "end-of-chapter")
+    url_qr = bool(cfg.get("url_qr"))
     book_url_notes = url_mode == "notes" and url_placement == "back-matter"
     chapter_url_notes = url_mode == "notes" and url_placement != "back-matter"
     book_collector = (
@@ -1262,6 +1281,9 @@ def _build_typst_source(
         )
         chunks.append("#align(center)[#line(length: 30%, stroke: 0.5pt)]")
         chunks.append("#v(0.6em)")
+        qr_hrefs: dict[str, str] = {}
+        if url_qr and images_dir is not None:
+            qr_hrefs = write_url_qr_svgs(book_collector.notes, images_dir)
         chunks.append(
             _url_notes_typst(
                 book_collector.notes,
@@ -1270,6 +1292,7 @@ def _build_typst_source(
                 smcp_families=smcp_families,
                 default_font_family=body_font,
                 heading=False,
+                qr_hrefs=qr_hrefs,
             )
         )
     if even_page_count:
@@ -1423,6 +1446,7 @@ def render_print_pdf(
         footnote_marker_style=footnote_marker_style,
         smcp_families=smcp_families,
         print_cfg=print_cfg,
+        images_dir=images_dir,
     )
     (work / "book.typ").write_text(source, encoding="utf-8")
 
@@ -1447,6 +1471,7 @@ def render_print_pdf(
             footnote_marker_style=footnote_marker_style,
             smcp_families=smcp_families,
             print_cfg=print_cfg,
+            images_dir=images_dir,
         )
         (work / "book.typ").write_text(source, encoding="utf-8")
         pdf_path = _compile_typst(work)

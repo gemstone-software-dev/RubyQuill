@@ -232,7 +232,10 @@ chapter-end **Links** rule appears only when **Links** is not at the
 top of the page. Authors can
 switch to lowercase roman markers, collect the notes on a back-matter
 **Links** page, keep the link text only, or replace the link text with
-the URL. If the visible text already is the destination, no marker is
+the URL. When notes collect on the back-matter **Links** page, **QR
+codes on Links page** can add a 20 mm code beside each destination.
+The printed URL stays as a fallback. Chapter-end notes stay a text
+list. If the visible text already is the destination, no marker is
 added. Footnotes sit at the bottom of the page when Footnotes placement
 is **Bottom of page**, or at the end of the chapter when placement is
 **End of chapter**. Chapter-end notes are not indented, and each note

@@ -323,7 +323,84 @@ def test_print_url_modes_and_back_matter(
     assert "#heading(level: 2" in back_src
     assert "https://example.com/guide" in back_src
     assert "#super[i]" in back_src
+    assert "qr-" not in back_src
+    assert "width: 20mm" not in back_src
     assert ProjectService(settings).get(slug)["print"]["url_mode"] == "notes"
+    assert ProjectService(settings).get(slug)["print"].get("url_qr") is False
+
+
+def test_print_back_matter_qr_codes(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    scene = _first_scene(slug)
+    scenes = SceneService(settings)
+    current = scenes.load("local_admin", slug, scene.id)
+    scenes.checkpoint(
+        "local_admin",
+        slug,
+        scene.id,
+        body_html=current.body_html
+        + '<p data-rq-style="normal">See the '
+        '<a href="https://example.com/guide">style guide</a> and write '
+        '<a href="mailto:editor@example.com">the editor</a>.</p>',
+        title=scene.title,
+    )
+    ProjectService(settings).update(
+        slug,
+        {"print": {"url_placement": "end-of-chapter", "url_qr": False}},
+    )
+
+    qr = render_print_pdf(
+        slug,
+        job_id="pdf-url-qr",
+        settings=settings,
+        config_override={
+            "print": {
+                "url_mode": "notes",
+                "url_placement": "back-matter",
+                "url_qr": True,
+            }
+        },
+    )
+    assert qr.read_bytes().startswith(b"%PDF-1.4")
+    qr_src = _print_source(slug, settings, "pdf-url-qr")
+    assert '#image("images/qr-a.svg", width: 20mm)' in qr_src
+    assert '#image("images/qr-b.svg", width: 20mm)' in qr_src
+    assert "https://example.com/guide" in qr_src
+    assert "editor@example.com" in qr_src
+    work = resolve_project(slug, settings) / "_exports" / "pdf-url-qr" / "print"
+    mail_svg = (work / "images" / "qr-b.svg").read_text(encoding="utf-8")
+    expected = work / "images" / "expected-mailto.svg"
+    from app.compile.print_qr import write_url_qr_svg
+
+    write_url_qr_svg("mailto:editor@example.com", expected)
+    assert mail_svg == expected.read_text(encoding="utf-8")
+    stored = ProjectService(settings).get(slug)
+    assert stored["print"]["url_placement"] == "end-of-chapter"
+    assert stored["print"]["url_qr"] is False
+
+    chapter = render_print_pdf(
+        slug,
+        job_id="pdf-url-qr-chapter",
+        settings=settings,
+        config_override={
+            "print": {
+                "url_mode": "notes",
+                "url_placement": "end-of-chapter",
+                "url_qr": True,
+            }
+        },
+    )
+    assert chapter.read_bytes().startswith(b"%PDF-1.4")
+    chapter_src = _print_source(slug, settings, "pdf-url-qr-chapter")
+    assert "qr-" not in chapter_src
+    assert "width: 20mm" not in chapter_src
+    chapter_work = (
+        resolve_project(slug, settings) / "_exports" / "pdf-url-qr-chapter" / "print"
+    )
+    assert not list((chapter_work / "images").glob("qr-*.svg"))
 
 
 def test_print_trim_override_does_not_mutate_project(

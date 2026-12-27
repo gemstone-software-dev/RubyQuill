@@ -211,6 +211,7 @@ export type ProjectConfig = {
     url_mode?: "notes" | "markdown" | "inline";
     url_marker_style?: "alpha" | "roman";
     url_placement?: "end-of-chapter" | "back-matter";
+    url_qr?: boolean;
   };
   custom_styles?: CustomStyles;
   project_fonts?: ProjectFont[];

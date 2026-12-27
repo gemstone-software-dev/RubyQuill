@@ -69,6 +69,25 @@ export function PrintUrlFields({ print, fieldClass, onChange }: Props) {
               <option value="back-matter">Back-matter Links section</option>
             </select>
           </label>
+          <label
+            className={`flex items-center gap-2 ${
+              print.url_placement === "back-matter" ? "" : "opacity-50"
+            }`}
+          >
+            <input
+              type="checkbox"
+              checked={Boolean(print.url_qr)}
+              disabled={print.url_placement !== "back-matter"}
+              onChange={(e) =>
+                onChange({ ...print, url_qr: e.target.checked })
+              }
+            />
+            <span>QR codes on Links page</span>
+          </label>
+          <span className="text-xs text-ink-500">
+            Print PDF only. Adds a 20 mm code beside each destination on the
+            back-matter Links page. The URL text stays as a fallback.
+          </span>
         </>
       )}
     </>

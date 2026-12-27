@@ -1,5 +1,8 @@
 # Unreleased
 
+- **Print Links QR codes** — optional 20 mm SVG codes on the print
+  back-matter **Links** page, beside each destination. Chapter-end notes
+  stay a text list.
 - **Export generator metadata** — HTML, EPUB, PDF, and DOCX compiles
   record `RubyQuill <version> by Gemstone Software (rubyquill.org)` in
   hidden file metadata.

@@ -95,7 +95,9 @@ Configure book export metadata used by HTML, DOCX, EPUB, and print PDF compile:
 * **Print URL display** — **URL notes** (default), **Link text only**,
   or **Replace text with the URL**. URL notes use letter markers by
   default, or lowercase roman, and collect at the end of the chapter or
-  on a back-matter **Links** page.
+  on a back-matter **Links** page. **QR codes on Links page** is
+  available when notes use the back-matter **Links** page; it prints a
+  20 mm code beside each destination.
 
 Trim, bleed, interior color, and print layout feed the print PDF compile.
 Dual KDP / IngramSpark margins are 0.5 in on the outside, top, and bottom.

@@ -148,6 +148,7 @@ DEFAULT_PRINT: dict[str, Any] = {
     "url_mode": "notes",
     "url_marker_style": "alpha",
     "url_placement": "end-of-chapter",
+    "url_qr": False,
 }
 
 
@@ -276,6 +277,7 @@ def normalize_print(raw: Any, *, strict: bool = False) -> dict[str, Any]:
         "chapter_recto",
         "even_page_count",
         "scale_type_for_trim",
+        "url_qr",
     ):
         if key in data:
             raw_flag = data.get(key)

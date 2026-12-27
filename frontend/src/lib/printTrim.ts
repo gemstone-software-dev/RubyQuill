@@ -33,6 +33,7 @@ export type PrintSettings = {
   url_mode: PrintUrlMode;
   url_marker_style: PrintUrlMarkerStyle;
   url_placement: PrintUrlPlacement;
+  url_qr: boolean;
 };
 
 export const DEFAULT_PRINT: PrintSettings = {
@@ -51,6 +52,7 @@ export const DEFAULT_PRINT: PrintSettings = {
   url_mode: "notes",
   url_marker_style: "alpha",
   url_placement: "end-of-chapter",
+  url_qr: false,
 };
 
 export const TRIM_GROUPS: {
@@ -279,5 +281,6 @@ export function printFromConfig(raw: unknown): PrintSettings {
     url_mode: urlMode,
     url_marker_style: urlMarker,
     url_placement: urlPlacement,
+    url_qr: data.url_qr === true,
   };
 }
