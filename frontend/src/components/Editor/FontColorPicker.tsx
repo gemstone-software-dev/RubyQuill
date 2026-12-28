@@ -50,9 +50,9 @@ export function FontColorPicker({
           )}
         >
           <span className="relative flex flex-col items-center leading-none">
-            <Icon name="format_color_text" className="h-3.5 w-3.5" />
+            <Icon name="format_color_text" className="h-[22px] w-[22px]" />
             <span
-              className="mt-0.5 h-0.5 w-3.5 rounded-sm"
+              className="mt-0.5 h-0.5 w-4 rounded-sm"
               style={fontColorSwatchStyle(normalized)}
               aria-hidden
             />

@@ -27,7 +27,10 @@ export function HelpButton({
       className={cn(size === "sm" && "gap-1 px-2", className)}
       onClick={() => openHelp(topic)}
     >
-      <Icon name="help" className="h-4 w-4" />
+      <Icon
+        name="help"
+        className={size === "sm" ? "h-4 w-4" : "h-[22px] w-[22px]"}
+      />
       {size === "sm" ? <span className="text-xs">Help</span> : null}
     </Button>
   );

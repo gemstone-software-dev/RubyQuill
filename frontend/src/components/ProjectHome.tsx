@@ -293,7 +293,7 @@ export function ProjectHome({ onOpened }: Props) {
           aria-label="About RubyQuill"
           onClick={() => setAboutOpen(true)}
         >
-          <Icon name="info" className="h-4 w-4" />
+          <Icon name="info" className="h-[22px] w-[22px]" />
         </Button>
         <HelpButton topic="getting_started" title="Help (F1)" />
       </div>

@@ -88,7 +88,7 @@ function ToolBtn({
       onMouseDown={onMouseDown}
       onClick={onClick}
     >
-      <Icon name={icon} className="h-3.5 w-3.5" />
+      <Icon name={icon} className="h-[22px] w-[22px]" />
     </Button>
   );
 }

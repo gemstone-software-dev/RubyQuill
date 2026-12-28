@@ -2515,7 +2515,7 @@ export function IdeShell({
                 }
               }}
             >
-              <Icon name="description" className="h-3.5 w-3.5" />
+              <Icon name="description" className="h-[22px] w-[22px]" />
             </button>
             <button
               type="button"
@@ -2540,7 +2540,7 @@ export function IdeShell({
                 void enterChapterEdit(chapterId);
               }}
             >
-              <Icon name="stacks" className="h-3.5 w-3.5" />
+              <Icon name="stacks" className="h-[22px] w-[22px]" />
             </button>
           </div>
           <span className="mx-0.5 h-5 w-px bg-ink-200" aria-hidden />
@@ -2572,7 +2572,7 @@ export function IdeShell({
             aria-label="About RubyQuill"
             onClick={() => setAboutOpen(true)}
           >
-            <Icon name="info" className="h-4 w-4" />
+            <Icon name="info" className="h-[22px] w-[22px]" />
           </Button>
           <HelpButton topic="getting_started" title="Help (F1)" />
           <Button
@@ -2582,9 +2582,9 @@ export function IdeShell({
             onClick={toggleInspector}
           >
             {inspectorCollapsed ? (
-              <Icon name="right_panel_open" className="h-4 w-4" />
+              <Icon name="right_panel_open" className="h-[22px] w-[22px]" />
             ) : (
-              <Icon name="right_panel_close" className="h-4 w-4" />
+              <Icon name="right_panel_close" className="h-[22px] w-[22px]" />
             )}
           </Button>
         </div>

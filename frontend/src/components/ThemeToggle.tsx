@@ -45,7 +45,7 @@ export function ThemeToggle({ className, hideEditToggle }: Props) {
             onClick={() => setEditPage(lightPage ? "dark" : "light")}
             className="inline-flex h-7 w-7 items-center justify-center rounded-md text-ink-600 transition-colors hover:text-ink-900 disabled:pointer-events-none disabled:opacity-50"
           >
-            <Icon name={pageIcon} className="h-4 w-4" />
+            <Icon name={pageIcon} className="h-[22px] w-[22px]" />
           </button>
           <HeaderSep />
         </>
@@ -74,7 +74,7 @@ export function ThemeToggle({ className, hideEditToggle }: Props) {
                   : "text-ink-600 hover:text-ink-900"
               )}
             >
-              <Icon name={icon} className="h-3.5 w-3.5" />
+              <Icon name={icon} className="h-[22px] w-[22px]" />
             </button>
           );
         })}
