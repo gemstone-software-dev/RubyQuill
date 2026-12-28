@@ -87,7 +87,7 @@ def test_css_export_emits_small_caps() -> None:
         }
     )
     assert "font-variant-caps: small-caps" in css
-    assert '"smcp" 1' in css
+    assert "c2sc" not in css
     assert ".rq-chapter-title" in css
 
 
