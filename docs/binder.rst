@@ -51,11 +51,16 @@ A typical manuscript tree contains:
   quotation or epigraph permissions, and the emails or screenshots that
   back them up. Use **Add file…** in the region (or its context menu);
   accepted types are PDF, PNG/JPG/WebP/GIF/HEIC, TXT/MD/RTF, DOC/DOCX/ODT,
-  EML/MSG, and ZIP, up to 50 MB each. A new upload opens its details so you
-  can add a short **note** (what it covers, who granted it, and where it
-  applies). Double-click a row (or **Edit note…**) to change the note;
+  EML/MSG, ZIP, and HTML/HTM/XHTML, up to 50 MB each. An HTML page is
+  stored as a zip of that file (``license.html`` becomes ``license.zip``)
+  so it is not opened in the browser; unzip it to read the original. A
+  saved page that came with a folder of images should be zipped together
+  and uploaded as that zip. A new upload opens its details so you can add
+  a short **note** (what it covers, who granted it, and where it applies).
+  Double-click a row (or **Edit note…**) to change the note;
   **Open** shows PDFs, images, and text in a new tab, and other types
-  download. Files you copy into the ``rights/`` folder by hand also appear.
+  download. Files you copy into the ``rights/`` folder by hand also appear,
+  except HTML pages, which are kept only when uploaded through the app.
   These files are **storage only**: RubyQuill does not read or verify them,
   and compile never includes them in any export. They are part of project
   backups and Restore Points.

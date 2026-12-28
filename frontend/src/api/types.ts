@@ -254,6 +254,8 @@ export type RightsFile = {
   /** Unix mtime seconds. */
   mtime: number;
   note: string;
+  /** Set on upload when an HTML page was stored inside a zip. */
+  wrapped_from?: string;
 };
 
 export type AssetOptimizeStrategy =

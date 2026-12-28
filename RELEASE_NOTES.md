@@ -6,7 +6,8 @@
   emails or screenshots. Files live under `rights/` in the project
   folder, each with an optional note, and go to Trash like images.
   Storage only: RubyQuill never reads them and compile never exports
-  them. Backups and Restore Points include them.
+  them. Backups and Restore Points include them. An uploaded HTML page
+  is stored as a zip so it is not opened in the browser.
 
 # RubyQuill 0.8.0a1 — Feature alpha
 

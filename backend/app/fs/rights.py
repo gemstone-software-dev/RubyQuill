@@ -2,13 +2,16 @@
 
 Storage only: license PDFs, receipts, screenshots, and emails kept with the
 book. Nothing here is interpreted, and compile never reads this folder.
+HTML uploads are stored inside a zip so they are never served as a page.
 """
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import shutil
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -46,6 +49,9 @@ RIGHTS_EXT = frozenset(
         ".zip",
     }
 )
+
+# Stored as a zip of the original file; never written or served as HTML.
+HTML_EXT = frozenset({".html", ".htm", ".xhtml"})
 
 # Served inline only for types browsers render without running scripts.
 INLINE_MEDIA_TYPES: dict[str, str] = {
@@ -120,7 +126,10 @@ def _clean_note(note: str | None) -> str:
 
 
 def _is_listed(path: Path) -> bool:
-    return path.is_file() and not path.name.startswith((".", "_"))
+    if not path.is_file() or path.name.startswith((".", "_")):
+        return False
+    # Hand-dropped HTML stays on disk but is not listed or served.
+    return path.suffix.lower() not in HTML_EXT
 
 
 def _item(slug: str, path: Path, note: str) -> dict[str, Any]:
@@ -148,9 +157,17 @@ def _unique_dest(directory: Path, name: str) -> Path:
 
 def _checked_name(name: str) -> str:
     safe = sanitize_filename(name)
-    if Path(safe).suffix.lower() not in RIGHTS_EXT:
-        raise ValueError(f"Unsupported file type: {Path(safe).suffix.lower() or safe}")
+    suffix = Path(safe).suffix.lower()
+    if suffix not in RIGHTS_EXT and suffix not in HTML_EXT:
+        raise ValueError(f"Unsupported file type: {suffix or safe}")
     return safe
+
+
+def _zip_html(inner_name: str, data: bytes) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(inner_name, data)
+    return buf.getvalue()
 
 
 def list_rights(slug: str, settings: Settings | None = None) -> list[dict[str, Any]]:
@@ -180,6 +197,11 @@ def save_rights_file(
         )
     safe = _checked_name(filename)
     text = _clean_note(note)
+    wrapped_from: str | None = None
+    if Path(safe).suffix.lower() in HTML_EXT:
+        wrapped_from = safe
+        data = _zip_html(safe, data)
+        safe = f"{Path(safe).stem}.zip"
     directory = rights_dir(slug, settings)
     dest = _unique_dest(directory, safe)
     _atomic_write_bytes(dest, data)
@@ -188,7 +210,10 @@ def save_rights_file(
     if text:
         notes[dest.name] = text
     _write_notes(directory, notes)
-    return _item(slug, dest, text)
+    item = _item(slug, dest, text)
+    if wrapped_from:
+        item["wrapped_from"] = wrapped_from
+    return item
 
 
 def resolve_rights_file(
@@ -328,7 +353,9 @@ def _restore_body(slug: str, item_id: str, *, settings: Settings) -> dict[str, A
         raise FileNotFoundError(f"Trashed file not found: {item_id}")
     with open(sidecar, encoding="utf-8") as fh:
         payload = json.load(fh)
-    name = _checked_name(str(payload.get("name") or "file.pdf"))
+    name = sanitize_filename(str(payload.get("name") or "file.pdf"))
+    if Path(name).suffix.lower() not in RIGHTS_EXT:
+        raise ValueError(f"Unsupported file type: {Path(name).suffix.lower() or name}")
     stored_as = str(payload.get("stored_as") or f"{item_id}__{name}")
     src = root / "_trash" / RIGHTS_DIRNAME / stored_as
     if not src.is_file():

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import sys
 import zipfile
 from pathlib import Path
@@ -103,7 +104,6 @@ def test_rejects_bad_type_empty_and_oversize(settings: Settings, monkeypatch) ->
     client = TestClient(app)
     slug = _new_project(client, "Rights Reject")
 
-    assert _upload(client, slug, "evil.html", b"<script></script>").status_code == 400
     assert _upload(client, slug, "logo.svg", b"<svg/>").status_code == 400
     assert _upload(client, slug, "empty.pdf", b"").status_code == 400
 
@@ -111,6 +111,51 @@ def test_rejects_bad_type_empty_and_oversize(settings: Settings, monkeypatch) ->
     big = _upload(client, slug, "big.pdf", b"x" * 9)
     assert big.status_code == 413
     assert client.get(f"/api/projects/{slug}/rights").json()["files"] == []
+
+
+def test_html_upload_is_stored_as_zip(settings: Settings, monkeypatch) -> None:
+    _patch_settings(settings, monkeypatch)
+    client = TestClient(app)
+    slug = _new_project(client, "Rights Html")
+    page = b"<html><body>License grant</body></html>\n"
+
+    up = _upload(client, slug, "Font License.html", page, note="Desktop license page")
+    assert up.status_code == 200
+    item = up.json()["file"]
+    assert item["name"] == "Font_License.zip"
+    assert item["wrapped_from"] == "Font_License.html"
+    assert item["note"] == "Desktop license page"
+
+    again = _upload(client, slug, "Font License.htm", page)
+    assert again.status_code == 200
+    assert again.json()["file"]["name"] == "Font_License_1.zip"
+    assert again.json()["file"]["wrapped_from"] == "Font_License.htm"
+
+    xhtml = _upload(client, slug, "grant.xhtml", page)
+    assert xhtml.status_code == 200
+    assert xhtml.json()["file"]["name"] == "grant.zip"
+
+    listed = client.get(f"/api/projects/{slug}/rights").json()["files"]
+    assert [f["name"] for f in listed] == [
+        "Font_License.zip",
+        "Font_License_1.zip",
+        "grant.zip",
+    ]
+    assert all("wrapped_from" not in f for f in listed)
+
+    served = client.get(f"/api/projects/{slug}/rights/Font_License.zip")
+    assert served.status_code == 200
+    assert served.headers["content-disposition"].startswith("attachment")
+    with zipfile.ZipFile(io.BytesIO(served.content)) as zf:
+        assert zf.namelist() == ["Font_License.html"]
+        assert zf.read("Font_License.html") == page
+
+    root = settings.projects_dir / slug
+    assert not (root / "rights" / "Font_License.html").exists()
+    (root / "rights" / "dropped.html").write_bytes(page)
+    names = [f["name"] for f in client.get(f"/api/projects/{slug}/rights").json()["files"]]
+    assert "dropped.html" not in names
+    assert client.get(f"/api/projects/{slug}/rights/dropped.html").status_code == 404
 
 
 def test_path_traversal_and_hidden_files(settings: Settings, monkeypatch) -> None:

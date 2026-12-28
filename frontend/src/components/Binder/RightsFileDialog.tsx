@@ -87,10 +87,16 @@ export function RightsFileDialog({
                 />
               </label>
               {error && <p className="text-xs text-quill-600">{error}</p>}
+              {file.wrapped_from && (
+                <p className="text-xs text-ink-600">
+                  {file.wrapped_from} was stored as {file.name} so the page is
+                  not opened in the browser. Unzip it to read the original file.
+                </p>
+              )}
               <Dialog.Description className="text-xs text-ink-500">
                 Stored with your project for your records. RubyQuill does not
                 read or verify these files, and they are never included in
-                exports.
+                exports. HTML pages are kept as zip files.
               </Dialog.Description>
             </div>
           )}

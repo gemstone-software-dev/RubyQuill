@@ -2420,7 +2420,7 @@ export function Binder({
               <input
                 ref={rightsUploadRef}
                 type="file"
-                accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.heic,.txt,.md,.rtf,.doc,.docx,.odt,.eml,.msg,.zip"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.heic,.txt,.md,.rtf,.doc,.docx,.odt,.eml,.msg,.zip,.html,.htm,.xhtml"
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -2449,6 +2449,9 @@ export function Binder({
                 >
                   Add file…
                 </button>
+                <p className="mt-1 text-xs text-ink-500">
+                  HTML pages are stored as zip files.
+                </p>
               </div>
             )}
             {isOpen("region:rights", false) &&
