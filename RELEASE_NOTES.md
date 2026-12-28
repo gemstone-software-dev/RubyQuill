@@ -1,5 +1,13 @@
 # Unreleased
 
+- **Rights & Permissions folder** — a new binder region keeps license
+  and permission records with the book: font EULAs and receipts,
+  commissioned-art agreements, quotation permissions, and supporting
+  emails or screenshots. Files live under `rights/` in the project
+  folder, each with an optional note, and go to Trash like images.
+  Storage only: RubyQuill never reads them and compile never exports
+  them. Backups and Restore Points include them.
+
 # RubyQuill 0.8.0a1 — Feature alpha
 
 **Date:** 2026-12-27  

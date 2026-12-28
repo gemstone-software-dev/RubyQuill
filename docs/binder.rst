@@ -46,6 +46,19 @@ A typical manuscript tree contains:
   insert, replace, and trash actions. **Move to Trash** (menu, preview, or
   :kbd:`Delete` / :kbd:`Backspace` when the image is selected) soft-deletes
   into binder Trash like other items. See :ref:`help_editor`.
+* **Rights & Permissions** — license and permission records kept under
+  ``rights/``: font EULAs and receipts, commissioned-art agreements,
+  quotation or epigraph permissions, and the emails or screenshots that
+  back them up. Use **Add file…** in the region (or its context menu);
+  accepted types are PDF, PNG/JPG/WebP/GIF/HEIC, TXT/MD/RTF, DOC/DOCX/ODT,
+  EML/MSG, and ZIP, up to 50 MB each. A new upload opens its details so you
+  can add a short **note** (what it covers, who granted it, and where it
+  applies). Double-click a row (or **Edit note…**) to change the note;
+  **Open** shows PDFs, images, and text in a new tab, and other types
+  download. Files you copy into the ``rights/`` folder by hand also appear.
+  These files are **storage only**: RubyQuill does not read or verify them,
+  and compile never includes them in any export. They are part of project
+  backups and Restore Points.
 * **Lore** — Characters, Locations, and Lore cards (Story Bible)
 
 Select a scene to load it in the editor. Selecting a section or chapter
@@ -80,7 +93,8 @@ Use the binder context menus and toolbar actions to:
 Trash
 -----
 
-Deleted binder items (scenes, breaks, lore cards, and project images) move
+Deleted binder items (scenes, breaks, lore cards, project images, and
+Rights & Permissions files, with their notes) move
 to trash rather than disappearing immediately. Labels show a friendly
 deleted time (today ``HH:mm``, recent weekday + time, else month/day) so
 same-titled items are distinguishable. Groups and items are ordered with the
@@ -89,7 +103,7 @@ most recently deleted first.
 Click a **trashed scene** to open it **read-only** in the center editor
 (with a Trash banner and **Restore**). Restore from the context menu or
 banner when you change your mind; **Empty Trash…** permanently removes those
-on-disk files (including trashed image binaries).
+on-disk files (including trashed image and rights files).
 
 Project settings entry
 ----------------------

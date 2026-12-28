@@ -245,6 +245,17 @@ export type AssetImage = {
   mtime?: number;
 };
 
+/** A license, release, or receipt kept under the project's `rights/` folder. */
+export type RightsFile = {
+  name: string;
+  path: string;
+  size: number;
+  url: string;
+  /** Unix mtime seconds. */
+  mtime: number;
+  note: string;
+};
+
 export type AssetOptimizeStrategy =
   | "raw_skip"
   | "lossless_png"
@@ -500,7 +511,7 @@ export type LoreCategory = "character" | "location" | "lore";
 
 export type TrashItem = {
   id: string;
-  trash_type: "scene" | "break" | "lore_card" | "image";
+  trash_type: "scene" | "break" | "lore_card" | "image" | "rights";
   title: string;
   original_parent_title: string;
   deleted_at?: string;

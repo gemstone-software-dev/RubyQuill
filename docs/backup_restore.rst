@@ -22,7 +22,7 @@ RubyQuill downloads a zip named like ``{project title}-YYYY-MM-DD.zip``
 The archive:
 
 * Includes the **content** project directory (manuscript, config, Story Bible,
-  ``_meta/``, and so on)
+  Rights & Permissions files under ``rights/``, ``_meta/``, and so on)
 * Excludes live lock files (``.rq.lock``, ``.rq.lock.req``), the machine-local
   WAL (``_wal/``), and the custom-path pointer
 * Carries a ``RubyQuill-backup;`` zip comment on new backups

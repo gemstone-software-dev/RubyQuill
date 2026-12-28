@@ -36,6 +36,7 @@ import type {
   ProjectFont,
   RestorePoint,
   RestoreReason,
+  RightsFile,
   ChapterEditPayload,
   SceneDocument,
   SceneMeta,
@@ -447,6 +448,7 @@ export function IdeShell({
   const [loreTrashed, setLoreTrashed] = useState<LoreCard[]>([]);
   const [loreRelated, setLoreRelated] = useState<LoreContextHit[]>([]);
   const [assetImages, setAssetImages] = useState<AssetImage[]>([]);
+  const [rightsFiles, setRightsFiles] = useState<RightsFile[]>([]);
   const sceneEditorRef = useRef<SceneEditorHandle | null>(null);
   const [editorMode, setEditorMode] = useState<"scene" | "chapter">("scene");
   const [chapterEdit, setChapterEdit] = useState<ChapterEditPayload | null>(
@@ -837,6 +839,11 @@ export function IdeShell({
     setImageDisplayMtimes(res.images);
   }, [projectSlug]);
 
+  const refreshRights = useCallback(async () => {
+    const res = await api.listRights(projectSlug);
+    setRightsFiles(res.files);
+  }, [projectSlug]);
+
   const refreshLore = useCallback(async () => {
     const [active, trash] = await Promise.all([
       api.listLore(projectSlug),
@@ -866,6 +873,10 @@ export function IdeShell({
   useEffect(() => {
     void refreshImages().catch(console.error);
   }, [refreshImages]);
+
+  useEffect(() => {
+    void refreshRights().catch(console.error);
+  }, [refreshRights]);
 
   useEffect(() => {
     void api.listTrash(projectSlug).then((r) => setTrashItems(r.items)).catch(console.error);
@@ -1766,6 +1777,7 @@ export function IdeShell({
       await refreshBinder();
       await refreshLore();
       await refreshImages();
+      if (res.type === "rights") await refreshRights();
       setTrashPreview((prev) => (prev?.id === itemId ? null : prev));
       if (res.type === "scene") {
         const item = res.item as { id?: string };
@@ -1775,7 +1787,7 @@ export function IdeShell({
         if (item.id) setSelectedLoreId(item.id);
       }
     },
-    [projectSlug, readOnly, refreshBinder, refreshLore, refreshImages]
+    [projectSlug, readOnly, refreshBinder, refreshLore, refreshImages, refreshRights]
   );
 
   const onEmptyTrash = useCallback(async () => {
@@ -2687,6 +2699,17 @@ export function IdeShell({
             }}
             onImagesChanged={() => {
               void refreshImages().catch(console.error);
+            }}
+            rightsFiles={rightsFiles}
+            onRightsChanged={() => {
+              void refreshRights().catch(console.error);
+            }}
+            onDeleteRights={async (file) => {
+              if (readOnly) return;
+              await api.deleteRights(projectSlug, file.name);
+              await refreshRights();
+              const trash = await api.listTrash(projectSlug);
+              setTrashItems(trash.items);
             }}
             onReorder={onReorder}
             onMoveNode={onMoveNode}

@@ -756,6 +756,26 @@ def list_trash(
             }
         )
 
+    for path in trash.glob("*.rights.json"):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                payload = json.load(fh)
+        except (OSError, json.JSONDecodeError):
+            continue
+        token = payload.get("id") or path.name[: -len(".rights.json")]
+        name = payload.get("name") or token
+        items.append(
+            {
+                "id": token,
+                "trash_type": "rights",
+                "title": name,
+                "original_parent_title": payload.get("original_parent_title")
+                or "Rights & Permissions",
+                "deleted_at": payload.get("deleted_at"),
+                "name": name,
+            }
+        )
+
     items.sort(key=lambda x: x.get("deleted_at") or "", reverse=True)
     return items
 
@@ -819,6 +839,7 @@ def empty_trash(
 
     def _work() -> dict[str, Any]:
         from app.fs import assets as assets_fs
+        from app.fs import rights as rights_fs
 
         root = resolve_project(project_slug, settings)
         trash = _trash_dir(root)
@@ -830,6 +851,7 @@ def empty_trash(
                 path.unlink()
                 removed += 1
         removed += assets_fs.purge_trashed_image_binaries(root)
+        removed += rights_fs.purge_trashed_rights_binaries(root)
         write_folder_meta(
             trash,
             {"id": "trash-root", "type": "trash", "title": "Trash", "order": []},

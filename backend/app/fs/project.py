@@ -127,6 +127,7 @@ def _seed_content_tree(content: Path, title: str) -> tuple[str, str, str]:
         content / "back_matter" / "variations",
         content / "assets" / "images",
         content / "assets" / "fonts",
+        content / "rights",
         content / "_spell",
         content / "_exports" / "jobs",
     ]

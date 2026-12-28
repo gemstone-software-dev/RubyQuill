@@ -18,10 +18,12 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { api } from "@/api/client";
 import type {
   AssetImage,
   LoreCard,
   LoreCategory,
+  RightsFile,
   TrashItem,
   TreeNode,
 } from "@/api/types";
@@ -42,6 +44,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ImagePreviewDialog } from "./ImagePreviewDialog";
 import { QuillIcon } from "./QuillIcon";
+import { RightsFileDialog } from "./RightsFileDialog";
 
 type NodeKind = "section" | "chapter" | "scene" | "break";
 
@@ -177,6 +180,7 @@ type BinderSelection =
   | { kind: "lore_card"; id: string; category: LoreCategory }
   | { kind: "matter"; region: "front_matter" | "back_matter" }
   | { kind: "image"; path: string }
+  | { kind: "rights"; name: string }
   | { kind: "trash_root" }
   | { kind: "trash_item"; id: string; trashType: TrashItem["trash_type"] };
 
@@ -208,6 +212,10 @@ type Props = {
   /** False when no open scene or read-only — disables Insert menu items. */
   canInsertImage?: boolean;
   onImagesChanged?: () => void;
+  /** Files under `rights/` (licenses, releases, receipts); never compiled. */
+  rightsFiles?: RightsFile[];
+  onRightsChanged?: () => void;
+  onDeleteRights?: (file: RightsFile) => Promise<void>;
   onReorder: (folderRelpath: string, order: string[]) => Promise<void>;
   onMoveNode: (req: MoveNodeRequest) => Promise<void>;
   onRenameNode: (
@@ -651,6 +659,9 @@ export function Binder({
   onDeleteImage,
   canInsertImage = false,
   onImagesChanged,
+  rightsFiles = [],
+  onRightsChanged,
+  onDeleteRights,
   onReorder,
   onMoveNode,
   onRenameNode,
@@ -679,6 +690,7 @@ export function Binder({
     "region:back_matter": false,
     "region:lore": false,
     "region:images": false,
+    "region:rights": false,
     "region:trash": false,
   });
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -688,6 +700,10 @@ export function Binder({
   const replaceTargetRef = useRef<AssetImage | null>(null);
   const [pendingUpload, setPendingUpload] = useState<File | null>(null);
   const [uploadCollision, setUploadCollision] = useState<string | null>(null);
+  const rightsUploadRef = useRef<HTMLInputElement>(null);
+  const [rightsDialogFile, setRightsDialogFile] = useState<RightsFile | null>(
+    null
+  );
   const [selection, setSelection] = useState<BinderSelection | null>(null);
   const [creating, setCreating] = useState(false);
   const sensors = useSensors(
@@ -979,14 +995,36 @@ export function Binder({
         await onDeleteImage(img);
         setSelection(null);
       }
+    } else if (selection.kind === "rights" && onDeleteRights) {
+      const file = rightsFiles.find((f) => f.name === selection.name);
+      if (file) {
+        setRightsDialogFile((prev) => (prev?.name === file.name ? null : prev));
+        await onDeleteRights(file);
+        setSelection(null);
+      }
     }
-  }, [readOnly, editing, selection, onDeleteNode, onDeleteImage, assetImages]);
+  }, [
+    readOnly,
+    editing,
+    selection,
+    onDeleteNode,
+    onDeleteImage,
+    assetImages,
+    onDeleteRights,
+    rightsFiles,
+  ]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Delete" && e.key !== "Backspace") return;
-      // Backspace only for image soft-delete (avoid browser history on other rows)
-      if (e.key === "Backspace" && selection?.kind !== "image") return;
+      // Backspace only for file soft-delete (avoid browser history on other rows)
+      if (
+        e.key === "Backspace" &&
+        selection?.kind !== "image" &&
+        selection?.kind !== "rights"
+      ) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -2354,6 +2392,196 @@ export function Binder({
 
           <div>
             <FolderHeader
+              id="region:rights"
+              label="Rights & Permissions"
+              icon={
+                <Icon
+                  name="document_bookmark"
+                  className={tintIcon(
+                    "rq-tint-orange",
+                    selection?.kind === "rights"
+                  )}
+                />
+              }
+              open={isOpen("region:rights", false)}
+              onToggle={() => toggle("region:rights")}
+              menu={
+                !readOnly && projectSlug ? (
+                  <ContextMenu.Item
+                    className={menuItemClass()}
+                    onSelect={() => rightsUploadRef.current?.click()}
+                  >
+                    Add file…
+                  </ContextMenu.Item>
+                ) : null
+              }
+            />
+            {projectSlug && (
+              <input
+                ref={rightsUploadRef}
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.heic,.txt,.md,.rtf,.doc,.docx,.odt,.eml,.msg,.zip"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file || readOnly) return;
+                  void api
+                    .uploadRights(projectSlug, file)
+                    .then((res) => {
+                      ensureOpen("region:rights");
+                      setSelection({ kind: "rights", name: res.file.name });
+                      setRightsDialogFile(res.file);
+                      onRightsChanged?.();
+                    })
+                    .catch((err) =>
+                      window.alert(String(err?.message || err))
+                    );
+                }}
+              />
+            )}
+            {isOpen("region:rights", false) && projectSlug && !readOnly && (
+              <div className="px-2 py-1" style={{ paddingLeft: 8 + 1 * 14 }}>
+                <button
+                  type="button"
+                  className="rounded-md border border-ink-200 px-2 py-1 text-xs text-ink-700 hover:bg-ink-100"
+                  onClick={() => rightsUploadRef.current?.click()}
+                >
+                  Add file…
+                </button>
+              </div>
+            )}
+            {isOpen("region:rights", false) &&
+              projectSlug &&
+              rightsFiles.map((file) => {
+                const selected =
+                  selection?.kind === "rights" && selection.name === file.name;
+                const row = (
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    title={file.note || undefined}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm",
+                      selected
+                        ? "bg-ink-800 text-paper"
+                        : "text-ink-800 hover:bg-ink-100"
+                    )}
+                    style={{ paddingLeft: 8 + 1 * 14 }}
+                    onClick={() => {
+                      setSelection({ kind: "rights", name: file.name });
+                    }}
+                    onDoubleClick={() => {
+                      setSelection({ kind: "rights", name: file.name });
+                      setRightsDialogFile(file);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        setSelection({ kind: "rights", name: file.name });
+                        setRightsDialogFile(file);
+                      } else if (e.key === " ") {
+                        e.preventDefault();
+                        setSelection({ kind: "rights", name: file.name });
+                      }
+                    }}
+                  >
+                    <Icon
+                      name="description"
+                      className="h-3.5 w-3.5 shrink-0 opacity-70"
+                    />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate">{file.name}</span>
+                      {file.note && (
+                        <span
+                          className={cn(
+                            "truncate text-xs",
+                            selected ? "opacity-70" : "text-ink-500"
+                          )}
+                        >
+                          {file.note}
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                );
+                return (
+                  <ContextMenu.Root key={file.path}>
+                    <ContextMenu.Trigger asChild>{row}</ContextMenu.Trigger>
+                    <ContextMenu.Portal>
+                      <ContextMenu.Content
+                        className="z-50 min-w-[10rem] rounded-md border border-ink-200 bg-paper p-1 shadow-md"
+                        onCloseAutoFocus={(e) => e.preventDefault()}
+                      >
+                        <ContextMenu.Item
+                          className={menuItemClass()}
+                          onSelect={() => {
+                            window.open(
+                              api.rightsUrl(projectSlug, file.name),
+                              "_blank",
+                              "noopener,noreferrer"
+                            );
+                          }}
+                        >
+                          Open
+                        </ContextMenu.Item>
+                        <ContextMenu.Item
+                          className={menuItemClass()}
+                          onSelect={() => {
+                            const a = document.createElement("a");
+                            a.href = api.rightsUrl(projectSlug, file.name, true);
+                            a.download = file.name;
+                            a.click();
+                          }}
+                        >
+                          Download
+                        </ContextMenu.Item>
+                        <ContextMenu.Item
+                          className={menuItemClass()}
+                          onSelect={() => {
+                            setSelection({ kind: "rights", name: file.name });
+                            setRightsDialogFile(file);
+                          }}
+                        >
+                          {readOnly ? "Details…" : "Edit note…"}
+                        </ContextMenu.Item>
+                        {!readOnly && (
+                          <ContextMenu.Item
+                            className={menuItemClass()}
+                            onSelect={() => {
+                              void onDeleteRights?.(file).then(() => {
+                                setRightsDialogFile((prev) =>
+                                  prev?.name === file.name ? null : prev
+                                );
+                                setSelection((prev) =>
+                                  prev?.kind === "rights" &&
+                                  prev.name === file.name
+                                    ? null
+                                    : prev
+                                );
+                              });
+                            }}
+                          >
+                            Move to Trash
+                          </ContextMenu.Item>
+                        )}
+                      </ContextMenu.Content>
+                    </ContextMenu.Portal>
+                  </ContextMenu.Root>
+                );
+              })}
+            {isOpen("region:rights", false) && rightsFiles.length === 0 && (
+              <p
+                className="px-2 py-1 text-xs text-ink-500"
+                style={{ paddingLeft: 8 + 1 * 14 }}
+              >
+                No files yet
+              </p>
+            )}
+          </div>
+
+          <div>
+            <FolderHeader
               id="region:trash"
               label="Trash"
               icon={
@@ -2431,6 +2659,8 @@ export function Binder({
                             >
                               {item.trash_type === "image" ? (
                                 <Icon name="image" className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                              ) : item.trash_type === "rights" ? (
+                                <Icon name="document_bookmark" className="h-3.5 w-3.5 shrink-0 opacity-70" />
                               ) : (
                                 <Icon name="description" className="h-3.5 w-3.5 shrink-0 opacity-70" />
                               )}
@@ -2488,6 +2718,33 @@ export function Binder({
           }
         }}
       />
+      {projectSlug && (
+        <RightsFileDialog
+          file={rightsDialogFile}
+          projectSlug={projectSlug}
+          open={!!rightsDialogFile}
+          onOpenChange={(o) => {
+            if (!o) setRightsDialogFile(null);
+          }}
+          readOnly={readOnly}
+          onSaved={(file) => {
+            setRightsDialogFile(file);
+            onRightsChanged?.();
+          }}
+          onTrash={() => {
+            if (rightsDialogFile && onDeleteRights) {
+              const file = rightsDialogFile;
+              void onDeleteRights(file).then(() => {
+                setSelection((prev) =>
+                  prev?.kind === "rights" && prev.name === file.name
+                    ? null
+                    : prev
+                );
+              });
+            }
+          }}
+        />
+      )}
       <ImageNameCollisionDialog
         open={Boolean(uploadCollision && pendingUpload)}
         name={uploadCollision || ""}

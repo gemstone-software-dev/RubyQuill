@@ -99,6 +99,18 @@ def _recover_dispatch(
         assets_fs.restore_image(
             project_slug, args["item_id"], settings=settings, _ops=False
         )
+    elif op == "soft_delete_rights":
+        from app.fs import rights as rights_fs
+
+        rights_fs.soft_delete_rights_file(
+            project_slug, args["name"], settings=settings, _ops=False
+        )
+    elif op == "restore_rights":
+        from app.fs import rights as rights_fs
+
+        rights_fs.restore_rights_file(
+            project_slug, args["item_id"], settings=settings, _ops=False
+        )
     else:
         raise ValueError(f"Unknown ops WAL op: {op}")
 

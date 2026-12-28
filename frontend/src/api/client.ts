@@ -23,6 +23,7 @@ import type {
   RestorePoint,
   RestoreReason,
   RestoreSceneResult,
+  RightsFile,
   SceneAtRestorePoint,
   SceneDocument,
   SceneMeta,
@@ -1092,6 +1093,62 @@ export const api = {
       };
     }>(
       `/api/projects/${encodeSlug(slug)}/assets/images/${encodeURIComponent(name)}`,
+      { method: "DELETE" }
+    ),
+
+  listRights: (slug: string) =>
+    request<{ files: RightsFile[] }>(
+      `/api/projects/${encodeSlug(slug)}/rights`
+    ),
+
+  uploadRights: async (slug: string, file: File, note?: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    if (note) form.append("note", note);
+    const res = await fetch(`/api/projects/${encodeSlug(slug)}/rights`, {
+      method: "POST",
+      body: form,
+    });
+    if (!res.ok) {
+      let detail = res.statusText;
+      try {
+        const body = await res.json();
+        detail =
+          typeof body.detail === "string"
+            ? body.detail
+            : JSON.stringify(body.detail ?? body);
+      } catch {
+        /* ignore */
+      }
+      throw new Error(detail || `HTTP ${res.status}`);
+    }
+    return (await res.json()) as { file: RightsFile };
+  },
+
+  rightsUrl: (slug: string, name: string, download = false) =>
+    `/api/projects/${encodeSlug(slug)}/rights/${encodeURIComponent(name)}${
+      download ? "?download=1" : ""
+    }`,
+
+  updateRightsNote: (slug: string, name: string, note: string) =>
+    request<{ file: RightsFile }>(
+      `/api/projects/${encodeSlug(slug)}/rights/${encodeURIComponent(name)}/note`,
+      { method: "PUT", body: JSON.stringify({ note }) }
+    ),
+
+  deleteRights: (slug: string, name: string) =>
+    request<{
+      item: {
+        id: string;
+        trash_type: "rights";
+        title: string;
+        original_parent_title: string;
+        deleted_at?: string;
+        trashed?: boolean;
+        name?: string;
+      };
+    }>(
+      `/api/projects/${encodeSlug(slug)}/rights/${encodeURIComponent(name)}`,
       { method: "DELETE" }
     ),
 

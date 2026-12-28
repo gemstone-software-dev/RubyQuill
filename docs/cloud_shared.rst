@@ -115,6 +115,15 @@ Owner, author, and who is editing
 
 See also :ref:`help_settings_general`.
 
+Privacy of Rights & Permissions files
+-------------------------------------
+
+The binder's **Rights & Permissions** folder (``rights/``) lives in the
+project folder with everything else, so anyone who can open or sync a shared
+project can read those files and notes. Emails, invoices, and contracts often
+carry addresses, phone numbers, and payment details. Redact or leave out
+anything a collaborator should not see. See :ref:`help_binder`.
+
 When things go wrong
 --------------------
 

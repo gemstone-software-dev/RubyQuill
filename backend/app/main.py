@@ -19,6 +19,7 @@ from app.api import (
     lore,
     preferences,
     projects,
+    rights,
     scenes,
     session_routes,
     spellcheck,
@@ -74,6 +75,7 @@ app.include_router(preferences.router)
 app.include_router(session_routes.router)
 app.include_router(projects.router)
 app.include_router(assets.router)
+app.include_router(rights.router)
 app.include_router(fonts_routes.router)
 app.include_router(scenes.router)
 app.include_router(annotations.router)
