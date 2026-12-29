@@ -6,6 +6,7 @@ from pathlib import Path
 
 import typst
 
+import json
 import re
 import zlib
 
@@ -13,6 +14,7 @@ from app.compile.print_links import UrlNote
 from app.compile.print_settings import page_geometry
 from app.compile.profiles.pdf import (
     _centered_page,
+    _styled_para,
     _typst_preamble,
     _url_notes_typst,
     pdf_page_count,
@@ -69,6 +71,55 @@ def test_print_preamble_disables_heading_hyphenation() -> None:
     source = _preamble(interior="mono")
     assert 'hyphenate: true' in source
     assert "#show heading: set text(hyphenate: false)" in source
+
+
+def _marker_positions(body: str, names: str, extra: str = "") -> dict[str, float]:
+    """Compile ``body`` and return x/y points for its ``<name>`` markers."""
+    preamble = _typst_preamble(
+        geometry=page_geometry(None),
+        interior="mono",
+        emoji_mono="Noto Emoji",
+        emoji_color="Noto Color Emoji",
+        body_font="Libertinus Serif",
+    )
+    fields = ", ".join(
+        f"{n}x: locate(<{n}>).position().x.pt(), {n}y: locate(<{n}>).position().y.pt()"
+        for n in names
+    )
+    source = f"{preamble}\n{body}\n#context [#metadata(({fields}, {extra})) <out>]\n"
+    return json.loads(
+        typst.query(source.encode(), "<out>", field="value", one=True)
+    )
+
+
+def test_wrapped_print_heading_is_not_justified() -> None:
+    pos = _marker_positions(
+        "#block(width: 190pt)[#align(center)[#heading(level: 1)["
+        "#text(size: 20pt)[The#metadata(0)<a> Ultimate#metadata(0)<b> "
+        "Contingency#metadata(0)<c> Plan]]]]",
+        "abc",
+        "natural: measure(text(size: 20pt, weight: \"bold\")[~Ultimate]).width.pt()",
+    )
+    assert abs(pos["ay"] - pos["by"]) < 0.01
+    assert pos["cy"] > pos["by"] + 1
+    assert abs((pos["bx"] - pos["ax"]) - pos["natural"]) < 0.5
+
+
+def test_wrapped_print_heading_does_not_strand_last_word() -> None:
+    pos = _marker_positions(
+        "#block(width: 245pt)[#heading(level: 2)[#text(size: 16pt)["
+        "A Few Practical Bits#metadata(0)<a> from#metadata(0)<b> My Own"
+        "#metadata(0)<c> Use#metadata(0)<d>]]]",
+        "abcd",
+    )
+    assert pos["dy"] > pos["ay"] + 1
+    assert abs(pos["cy"] - pos["dy"]) < 0.01
+
+
+def test_centered_print_subtitle_is_balanced() -> None:
+    kwargs = {"interior": "mono"}
+    assert "#rq-balance[" in _styled_para("Subtitle", {"align": "center"}, **kwargs)
+    assert "#rq-balance[" not in _styled_para("Subtitle", {"align": "left"}, **kwargs)
 
 
 def test_large_print_preamble_drops_hyphenation_and_indent() -> None:

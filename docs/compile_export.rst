@@ -206,7 +206,8 @@ setting controls chapters, sections, and contents. The contents list shows each 
 page number. Contents lines are ragged-right, including wrapped titles and
 section names. When chapter headings are title-only, Contents numbers sit
 in a right-aligned column so ``1.`` and ``10.`` share a left edge. Body text is justified with English hyphenation. Headings
-are not hyphenated. Content-note and dedication pages keep blank-line
+are not hyphenated, and headings and centered chapter subtitles that wrap
+are split into lines of similar length. Content-note and dedication pages keep blank-line
 paragraphs and single line breaks. The PDF can pad to an even page count. **Scale type
 for trim size** is on by default and applies only to the print PDF:
 current type sizes scale with the trim, and Normal line height 1.75

@@ -8,6 +8,10 @@
   Storage only: RubyQuill never reads them and compile never exports
   them. Backups and Restore Points include them. An uploaded HTML page
   is stored as a zip so it is not opened in the browser.
+- **Print PDF headings** — headings and centered chapter subtitles that
+  wrap now split into lines of similar length instead of leaving one
+  word on the last line. Wrapped titles are no longer justified, which
+  could open a wide gap between words.
 
 # RubyQuill 0.8.0a1 — Feature alpha
 

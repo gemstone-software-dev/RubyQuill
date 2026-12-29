@@ -324,6 +324,26 @@ def _typst_preamble(
             "#show heading: set par(first-line-indent: 0em)",
             "#show heading: set block(sticky: true)",
             "#show heading: set text(hyphenate: false)",
+            # Typst has no balanced wrapping. Find the narrowest width that keeps
+            # the same height, so the lines of a wrapped title come out even.
+            "#let rq-balance(body) = layout(size => {",
+            '  set par(justify: false, linebreaks: "optimized")',
+            "  set text(hyphenate: false)",
+            '  show regex("\\w+(-\\w+)+"): box',
+            "  context {",
+            "    if measure(body).width <= size.width { return body }",
+            "    let height-at(w) = measure(body, width: w).height",
+            "    let target = height-at(size.width)",
+            "    let lo = size.width * 0.4",
+            "    let hi = size.width",
+            "    for _ in range(9) {",
+            "      let mid = (lo + hi) / 2",
+            "      if height-at(mid) > target { lo = mid } else { hi = mid }",
+            "    }",
+            "    box(width: hi, body)",
+            "  }",
+            "})",
+            "#show heading: it => block(width: 100%, rq-balance(it.body))",
             "#show par: it => context {",
             "  if rq-drop-indent.get() {",
             "    rq-drop-indent.update(false)",
@@ -706,6 +726,8 @@ def _styled_para(
     par_args = _par_args(attrs)
     if par_args:
         body = f"#par({', '.join(par_args)})[{body}]"
+    if attrs.get("align") == "center":
+        body = f"#rq-balance[{body}]"
     chunks: list[str] = []
     before = attrs.get("space_before_em")
     after = attrs.get("space_after_em")
