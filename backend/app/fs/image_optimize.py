@@ -1,4 +1,4 @@
-"""Upload-time image size optimization (Pillow + pyoxipng)."""
+"""Upload-time image size optimization (Pillow)."""
 
 from __future__ import annotations
 
@@ -22,7 +22,6 @@ logger = logging.getLogger(__name__)
 
 MAE_THRESHOLD = 1.0
 MIN_SIZE_RATIO = 0.95  # keep candidate only if <= 95% of original
-OXIPNG_LEVEL = 2
 _MAX_CONCURRENT = 2
 
 _SKIP_OPTIMIZE_EXT = {".svg", ".gif"}
@@ -124,20 +123,26 @@ def parse_optimize_flag(raw: str | bool | None) -> bool:
     return True
 
 
-def _oxipng_bytes(png_data: bytes) -> bytes:
-    import oxipng
-
-    try:
-        return oxipng.optimize_from_memory(png_data, level=OXIPNG_LEVEL)
-    except TypeError:
-        # Older/newer kwargs variance
-        return oxipng.optimize_from_memory(png_data)
-
-
-def _encode_png(im: Any) -> bytes:
+def _encode_png(im: Any, **params: Any) -> bytes:
+    # Pillow carries the ICC profile over by itself, but not DPI.
+    if im.info.get("dpi"):
+        params.setdefault("dpi", im.info["dpi"])
     buf = io.BytesIO()
-    im.save(buf, format="PNG", optimize=True)
+    im.save(buf, format="PNG", optimize=True, **params)
     return buf.getvalue()
+
+
+def _reencode_png(im: Any, data: bytes) -> bytes | None:
+    """Lossless re-encode of PNG *data*, or None when Pillow would lose pixels.
+
+    *im* is the image decoded from *data*. Text chunks are not kept.
+    """
+    if im.format != "PNG" or getattr(im, "is_animated", False):
+        return None
+    if data[24] == 16:  # IHDR bit depth; Pillow reduces 16-bit color to 8
+        return None
+    exif = im.info.get("exif")
+    return _encode_png(im, exif=exif) if exif else _encode_png(im)
 
 
 def _has_meaningful_alpha(im: Any) -> bool:
@@ -243,12 +248,12 @@ def optimize_image_bytes(
 
     prog(40, "Lossless PNG…")
     try:
-        png_src: bytes | None
+        lossless: bytes | None
         if suffix == ".png":
-            png_src = data
+            lossless = _reencode_png(im, data)
         elif suffix in {".jpg", ".jpeg"}:
             # Do not force JPEG→PNG-24 (almost always larger).
-            png_src = None
+            lossless = None
         else:
             if work.mode == "P":
                 enc = work.convert(
@@ -260,14 +265,10 @@ def optimize_image_bytes(
                 )
             else:
                 enc = work
-            png_src = _encode_png(enc)
+            lossless = _encode_png(enc)
 
-        if png_src is not None:
-            try:
-                optimized = _oxipng_bytes(png_src)
-            except Exception:
-                optimized = png_src
-            consider(optimized, Path(safe).with_suffix(".png").name, "lossless_png")
+        if lossless is not None:
+            consider(lossless, Path(safe).with_suffix(".png").name, "lossless_png")
     except Exception as exc:
         logger.debug("lossless PNG stage failed: %s", exc)
 
@@ -280,12 +281,7 @@ def optimize_image_bytes(
         method = getattr(Image, "Quantize", None)
         qmethod = method.MEDIANCUT if method is not None else Image.MEDIANCUT
         quantized = base.quantize(colors=256, method=qmethod)
-        palette_png = _encode_png(quantized)
-        try:
-            palette_png = _oxipng_bytes(palette_png)
-        except Exception:
-            pass
-        consider(palette_png, f"{Path(safe).stem}.png", "palette_png")
+        consider(_encode_png(quantized), f"{Path(safe).stem}.png", "palette_png")
     except Exception as exc:
         logger.debug("palette stage failed: %s", exc)
 

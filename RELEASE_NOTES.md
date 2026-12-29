@@ -12,6 +12,13 @@
   wrap now split into lines of similar length instead of leaving one
   word on the last line. Wrapped titles are no longer justified, which
   could open a wide gap between words.
+- **Python 3.15 container** — the image now runs on **Python 3.15-slim**.
+  Running from source still supports 3.12+.
+- **Image optimization** — **Optimize file size** now uses Pillow alone;
+  the `pyoxipng` dependency is gone. Optimized PNGs come out slightly
+  larger than before (about 3–9% in our samples), and a recompressed PNG
+  no longer keeps embedded text notes. Pillow moves to 13.x, which
+  includes image-decoder security fixes.
 - **Leading apostrophes** — typing `'25`, `'90s`, `'em`, or `'tis` now
   gives an apostrophe instead of an opening single quote. Backspace right
   after the change puts the opening quote back.

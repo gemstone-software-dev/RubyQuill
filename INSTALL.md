@@ -10,7 +10,7 @@ RubyQuill is a local story IDE: a Python FastAPI backend owns the filesystem, an
 
 | Tool | Version | Notes |
 |------|---------|--------|
-| **Python** | 3.12+ | 3.13+ preferred (`uuid.uuid7` is native; 3.12 uses a thin helper) |
+| **Python** | 3.12+ | CI tests 3.12 and 3.15; the container runs 3.15 |
 | **Node.js** | 20.19+ or 22.12+ (26 OK) | Required by Vite 8 for local frontend (`frontend/package.json` `engines`) |
 | **npm** | (comes with Node) | Used for the frontend |
 
@@ -182,7 +182,7 @@ CORS already allows `localhost` / `127.0.0.1` on ports **5173** and **4173**. LA
 
 ## 2b. Docker / container (optional)
 
-Multi-stage build: `node:26-slim` compiles the frontend; a Sphinx stage builds the user manual; final `python:3.13-slim` installs backend deps and runs uvicorn + Dulwich, serving the SPA (and manual) on port **8000**. The image stays on 3.13 (backend still supports 3.12+) because `pyoxipng` has manylinux wheels through cp313 only — 3.14 forces a heavy Rust source build. Examples use **Docker**; **Podman** is fine — substitute `podman` for `docker`. Prefer `-p 127.0.0.1:8000:8000` (localhost only). Volume `:Z` is for SELinux hosts.
+Multi-stage build: `node:26-slim` compiles the frontend; a Sphinx stage builds the user manual; final `python:3.15-slim` installs backend deps and runs uvicorn + Dulwich, serving the SPA (and manual) on port **8000**. Running from source still supports 3.12+. Examples use **Docker**; **Podman** is fine — substitute `podman` for `docker`. Prefer `-p 127.0.0.1:8000:8000` (localhost only). Volume `:Z` is for SELinux hosts.
 
 ```bash
 docker build -t rubyquill -f Containerfile .

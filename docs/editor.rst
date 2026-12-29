@@ -264,10 +264,11 @@ workdir and leaves the library files unchanged.
    **What “Optimize file size” does**
 
    * **Off** — the file is saved as uploaded (no decode or recompress).
-   * **On** — RubyQuill may losslessly recompress PNGs (oxipng) and, for
+   * **On** — RubyQuill may losslessly recompress PNGs and, for
      flat or cartoon-like images (including many AI JPEGs), try an indexed
      PNG when a quality check says the picture would not change much.
-     Soft photos usually stay JPEG.
+     Soft photos usually stay JPEG. A recompressed PNG keeps its color
+     profile and resolution but not embedded text notes.
    * SVG and GIF uploads are not run through this pipeline.
 
 Scene metadata and summary

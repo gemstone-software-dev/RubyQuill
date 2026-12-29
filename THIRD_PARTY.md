@@ -38,8 +38,7 @@ LICENSE files in the local venv used for this audit):
 | dulwich | Apache-2.0 **OR** GPL-2.0-or-later | **We use Apache-2.0** |
 | fonttools | MIT | Print TTF instancing from WOFF2 masters; emoji subsetting (`fontTools`) |
 | minio | Apache-2.0 | S3-compatible cloud backup client |
-| Pillow | HPND (PIL License) | Image decode / palette / print CMYK via LittleCMS |
-| pyoxipng | MIT | Python wheels wrapping Rust oxipng (`import oxipng`) |
+| Pillow | MIT-CMU (PIL License) | Image decode / PNG optimize / palette / print CMYK via LittleCMS |
 | blackrenderer | Apache-2.0 | EPUB emoji → SVG. Transitive `uharfbuzz` is Apache-2.0 |
 | resvg_py | MIT | Print-path SVG → PNG rasterizer (`resvg_py`) |
 | typst | Apache-2.0 | typst-py bindings; print PDF 1.4 compile (`import typst`) |

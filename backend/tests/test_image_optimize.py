@@ -1,16 +1,19 @@
-"""Image upload optimize jobs (Pillow + pyoxipng)."""
+"""Image upload optimize jobs (Pillow)."""
 
 from __future__ import annotations
 
 import io
+import struct
 import sys
 import time
+import zlib
 from urllib.parse import quote
 
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageCms
 
 from app.config import Settings
+from app.fs.image_optimize import _reencode_png, optimize_image_bytes
 from app.main import app
 
 
@@ -155,3 +158,83 @@ def test_optimize_photo_png_rejects_palette(settings: Settings, monkeypatch) -> 
     assert job["status"] == "done"
     assert job["strategy"] != "palette_png"
     assert job["image"]["name"].lower().endswith(".png")
+
+
+def _open(data: bytes) -> Image.Image:
+    im = Image.open(io.BytesIO(data))
+    im.load()
+    return im
+
+
+def _png16_rgb(size: int = 8) -> bytes:
+    """16-bit RGB PNG, which Pillow can read but not write."""
+
+    def chunk(tag: bytes, body: bytes) -> bytes:
+        crc = struct.pack(">I", zlib.crc32(tag + body))
+        return struct.pack(">I", len(body)) + tag + body + crc
+
+    row = b"\0" + bytes((i * 7) % 256 for i in range(size * 6))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 16, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(row * size))
+        + chunk(b"IEND", b"")
+    )
+
+
+def test_lossless_png_shrinks_and_keeps_metadata() -> None:
+    # Same many-color gradient as the palette-reject test, stored uncompressed.
+    im = Image.new("RGB", (320, 240))
+    im.putdata(
+        [
+            ((x * 3 + y) % 256, (y * 5 + x // 2) % 256, (x + y * 2) % 256)
+            for y in range(240)
+            for x in range(320)
+        ]
+    )
+    icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    exif = Image.Exif()
+    exif[0x0112] = 6  # Orientation
+    buf = io.BytesIO()
+    im.save(
+        buf,
+        format="PNG",
+        compress_level=0,
+        icc_profile=icc,
+        dpi=(300, 300),
+        exif=exif,
+    )
+    data = buf.getvalue()
+
+    out, name, strategy = optimize_image_bytes(data, "soft.png")
+
+    assert (name, strategy) == ("soft.png", "lossless_png")
+    assert len(out) < len(data)
+    result = _open(out)
+    assert result.mode == "RGB"
+    assert result.tobytes() == im.tobytes()
+    assert result.info["icc_profile"] == icc
+    assert [round(v) for v in result.info["dpi"]] == [300, 300]
+    assert result.getexif()[0x0112] == 6
+
+
+def test_lossless_png_skips_16_bit() -> None:
+    data = _png16_rgb()
+    im = _open(data)
+    assert im.mode == "RGB"  # already reduced to 8 bits per channel
+    assert _reencode_png(im, data) is None
+
+
+def test_lossless_png_skips_animated() -> None:
+    frames = [Image.new("RGB", (8, 8), c) for c in ((255, 0, 0), (0, 0, 255))]
+    buf = io.BytesIO()
+    frames[0].save(buf, format="PNG", save_all=True, append_images=frames[1:])
+    data = buf.getvalue()
+    im = _open(data)
+    assert im.is_animated
+    assert _reencode_png(im, data) is None
+
+
+def test_lossless_png_skips_mislabeled_file() -> None:
+    data = _jpeg_bytes(Image.new("RGB", (8, 8), (10, 20, 30)))
+    assert _reencode_png(_open(data), data) is None

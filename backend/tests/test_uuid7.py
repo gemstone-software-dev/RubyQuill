@@ -1,4 +1,4 @@
-"""UUIDv7 generator tests (stdlib uuid.uuid7 is Python 3.13+)."""
+"""UUIDv7 generator tests (stdlib uuid.uuid7 is Python 3.14+)."""
 
 from __future__ import annotations
 
