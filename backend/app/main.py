@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 
@@ -27,6 +28,9 @@ from app.api import (
 )
 from app.compile.hub import set_event_loop
 from app.config import get_settings
+from app.logging_setup import configure_logging
+
+logger = logging.getLogger(__name__)
 
 
 def _resolve_static_dir() -> Path | None:
@@ -55,13 +59,16 @@ def _resolve_help_dir(static_dir: Path | None) -> Path | None:
     return None
 
 
+settings = get_settings()
+configure_logging(settings.log_level)
+logger.info("RubyQuill %s starting (log_level=%s)", __version__, settings.log_level)
+
 app = FastAPI(
     title="RubyQuill",
     description="Local filesystem-first story IDE backend",
     version=__version__,
 )
 
-settings = get_settings()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,

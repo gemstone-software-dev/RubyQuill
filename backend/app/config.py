@@ -20,6 +20,7 @@ from app.app_config import (
     DEFAULT_LOCK_REQUEST_TIMEOUT_SECONDS,
     DEFAULT_LOCK_STALE_SECONDS,
     DEFAULT_LOCK_SYNC_WAIT_SECONDS,
+    DEFAULT_LOG_LEVEL,
     DEFAULT_SESSION_COOKIE_MAX_AGE_SECONDS,
     DEFAULT_SESSION_STORE_TTL_SECONDS,
     DEFAULT_WAL_CHECKPOINT_SECONDS,
@@ -68,6 +69,7 @@ class Settings(BaseModel):
     session_cookie_max_age_seconds: int = DEFAULT_SESSION_COOKIE_MAX_AGE_SECONDS
     session_store_ttl_seconds: int = DEFAULT_SESSION_STORE_TTL_SECONDS
     keep_print_workdir: bool = DEFAULT_KEEP_PRINT_WORKDIR
+    log_level: str = DEFAULT_LOG_LEVEL
     font_cache_max_bytes: int = DEFAULT_FONT_CACHE_MAX_BYTES
     cloud_backup: CloudBackupSettings = Field(default_factory=CloudBackupSettings)
     cors_origins: list[str] = Field(
@@ -101,6 +103,7 @@ def settings_from_app_config(*, create_if_missing: bool = True) -> Settings:
         session_cookie_max_age_seconds=int(cfg["session_cookie_max_age_seconds"]),
         session_store_ttl_seconds=int(cfg["session_store_ttl_seconds"]),
         keep_print_workdir=bool(cfg.get("keep_print_workdir", DEFAULT_KEEP_PRINT_WORKDIR)),
+        log_level=str(cfg.get("log_level", DEFAULT_LOG_LEVEL)),
         font_cache_max_bytes=int(
             cfg.get("font_cache_max_bytes", DEFAULT_FONT_CACHE_MAX_BYTES)
         ),

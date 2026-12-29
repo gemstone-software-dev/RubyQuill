@@ -37,6 +37,7 @@ Durations use a shared parser: bare seconds or `30m` / `12h` / `7d` / `2w` / `1y
 | `lock_sync_wait` | `90s` | Shared: wait before sync-warning force |
 | `lock_heartbeat_disk` | `2m` | Shared: min interval to rewrite `.rq.lock` on disk |
 | `keep_print_workdir` | `false` | Hidden: keep `_exports/{job_id}/print/` after PDF compile. Commented out on first run; App Config save preserves a hand-edited `true`. |
+| `log_level` | `info` | Hidden: server log detail on stderr (`debug` / `info` / `warning` / `error`). HTTP requests and uvicorn lifecycle messages appear only at `debug`. Read at startup. Commented out on first run; App Config save preserves a hand-edited value. |
 | `font_cache_max` | `128m` | App-wide LRU cap for derived embed fonts (instanced/merged TTF and color-emoji subsets). Integer bytes or `128m` / `1g`. `0` disables. Commented out on first run. App Config Save preserves a hand-edited value. |
 
 Nested `[cloud_backup]` table (offsite S3-compatible uploads of the same backup zip):

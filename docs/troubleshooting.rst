@@ -82,6 +82,9 @@ Still stuck?
 
 * Confirm the container or backend is reachable and ``/help/`` loads
   (:ref:`help_install`).
+* Check the terminal or container output for warnings and errors. For more
+  detail, set ``log_level = "debug"`` in ``config.toml`` and restart
+  (:ref:`help_app_settings`).
 * Developer-oriented design notes and from-source troubleshooting live under
   ``INSTALL.md`` / ``doc/devs/`` in the repository (not required for normal
   writing).

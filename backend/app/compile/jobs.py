@@ -388,6 +388,14 @@ def run_compile_job(
 run_html_compile_job = run_compile_job
 
 
+def _compile_thread(project_slug: str, job_id: str, *, settings: Settings) -> None:
+    """Thread target: log failures, since nothing is left to catch them."""
+    try:
+        run_compile_job(project_slug, job_id, settings=settings)
+    except Exception:
+        logger.exception("compile job %s failed for %s", job_id, project_slug)
+
+
 def start_compile(
     project_slug: str,
     *,
@@ -436,7 +444,7 @@ def start_compile(
         _active_jobs[project_slug] = job_id
 
         thread = threading.Thread(
-            target=run_compile_job,
+            target=_compile_thread,
             args=(project_slug, job_id),
             kwargs={"settings": settings},
             name=f"compile-{job_id}",

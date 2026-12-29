@@ -282,6 +282,9 @@ projects_dir = "/home/you/.local/share/RubyQuill"
 # Keep Typst print workdirs after PDF compile (debugging)
 # keep_print_workdir = false
 
+# Server log detail: debug (adds HTTP requests), info, warning, error
+# log_level = "info"
+
 # App-wide derived-font cache (0 disables). Suffixes: 128m / 1g
 # font_cache_max = "128m"
 ```
@@ -318,6 +321,7 @@ secret_access_key = "YOUR_SECRET"
 | `cloud_backup.credentials_file` | managed default | Advanced path override; UI does not expose this — use Set credentials |
 | `cloud_backup.path_style` | `true` | Retained for compatibility; MinIO SDK uses virtual-hosted for AWS and path-style for custom endpoints |
 | `keep_print_workdir` | `false` | Keep the Typst print workdir under `_exports/{job_id}/print/` after PDF compile (debugging) |
+| `log_level` | `info` | Server log detail on stderr: `debug`, `info`, `warning`, or `error`. `info` prints one startup line plus warnings and errors; `debug` adds HTTP requests and uvicorn lifecycle messages. Overrides uvicorn's `--log-level`. Restart to apply |
 | `font_cache_max` | `128m` | App-wide LRU cap for derived embed fonts. Integer bytes or `128m` / `1g`. `0` disables |
 
 Durations accept bare seconds or `s` / `m` / `h` / `d` / `w` / `1y` (365d max) and are **round-tripped** to TOML in that suffixed form. Legacy `*_seconds` integer keys are still read, then rewritten as human keys on save. Change via **App Config** in the UI or `GET` / `PUT` `/api/config`. End-user prose: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html).

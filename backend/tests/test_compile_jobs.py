@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import logging
 import sys
+import threading
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -12,7 +14,9 @@ from app.compile.jobs import (
     COMPILE_JOB_KEEP,
     _active_jobs,
     _active_lock,
+    get_job,
     prune_compile_jobs,
+    start_compile,
 )
 from app.config import Settings
 from app.fs.paths import resolve_project
@@ -152,6 +156,42 @@ def test_prune_deletes_orphan_dirs_and_keeps_reserved(
     assert not orphan.exists()
     assert (root / "_exports" / "jobs" / "kept-job.json").is_file()
     assert (optimize / "opt.json").is_file()
+
+
+def test_failed_compile_is_logged_once(
+    project, settings, monkeypatch, caplog
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = project["slug"]
+
+    def _boom(*_args, **_kwargs):
+        raise RuntimeError("no manuscript today")
+
+    monkeypatch.setattr("app.compile.jobs.build_compile_ir", _boom)
+    # A finished job drops itself from _threads, so catch the thread at start.
+    started: list[threading.Thread] = []
+    real_start = threading.Thread.start
+
+    def _start(thread: threading.Thread) -> None:
+        started.append(thread)
+        real_start(thread)
+
+    monkeypatch.setattr(threading.Thread, "start", _start)
+    job_id = start_compile(slug, targets=["html"], settings=settings)["id"]
+    for thread in started:
+        thread.join(timeout=30)
+        assert not thread.is_alive()
+
+    errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert len(errors) == 1
+    assert errors[0].name == "app.compile.jobs"
+    assert job_id in errors[0].getMessage()
+    assert slug in errors[0].getMessage()
+    assert "no manuscript today" in str(errors[0].exc_info[1])
+
+    job = get_job(slug, job_id, settings=settings)
+    assert job["status"] == "error"
+    assert job["error"] == "no manuscript today"
 
 
 def test_open_project_prunes_old_compile_jobs(

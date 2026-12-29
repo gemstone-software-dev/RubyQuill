@@ -19,7 +19,7 @@ from app.app_config import (
     save_app_config,
     update_app_config,
 )
-from app.config import Settings
+from app.config import Settings, settings_from_app_config
 from app.duration import (
     DurationError,
     MAX_DURATION_SECONDS,
@@ -115,6 +115,7 @@ def test_default_toml_comments_out_durations():
     assert "# [cloud_backup]" in text
     assert '# frequency = "6h"' in text
     assert "# keep_print_workdir = false" in text
+    assert '# log_level = "info"' in text
     assert '# font_cache_max = "128m"' in text
     live = [
         line
@@ -157,6 +158,29 @@ def test_settings_include_session_ttls(settings: Settings):
     assert settings.session_store_ttl_seconds == 5 * 7 * 24 * 3600
     cfg = load_app_config(create_if_missing=False)
     assert cfg["lock_stale_seconds"] == 1800
+
+
+def test_log_level_default_and_validation():
+    assert resolve_app_config({})["log_level"] == "info"
+    assert resolve_app_config({"log_level": " DEBUG "})["log_level"] == "debug"
+    for bad in ("verbose", "", 10):
+        with pytest.raises(ValueError, match="log_level must be one of"):
+            resolve_app_config({"log_level": bad})
+
+
+def test_log_level_survives_save(settings: Settings):
+    def on_disk() -> dict:
+        return tomllib.loads(app_config_path().read_text(encoding="utf-8"))
+
+    assert "log_level" not in on_disk()
+
+    path = app_config_path()
+    path.write_text(
+        'log_level = "debug"\n' + path.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    assert update_app_config({"wal_max_flush": "3m"})["log_level"] == "debug"
+    assert on_disk()["log_level"] == "debug"
+    assert settings_from_app_config().log_level == "debug"
 
 
 def test_keep_print_workdir_defaults_false_and_survives_save(

@@ -79,6 +79,7 @@ Default for typical novels (&lt;500 pp): `inside: 0.625in`, `outside/y: 0.5in`. 
 - [x] `.docx` writer (Milestone 4 remainder; no ODT). Names fonts by default; optional `docx_embed_fonts` subsets and embeds them.
 - [x] Single-container image (`Containerfile`) + FastAPI static `frontend/dist` mount.
 - [ ] **0.9.0 milestone:** Tauri (or equivalent) desktop wrapper — Windows installer required for 1.0; macOS nice-to-have.
+  - [ ] Save the server log to a size-capped file (`RotatingFileHandler`, attached in `backend/app/logging_setup.py`), and skip the console handler when there is no stderr (windowed Windows builds).
 - [ ] Code audit & cleanup pass (simplify vibe-coded route handlers, path-traversal assertions).
 
 ## v1.5 / v2.0

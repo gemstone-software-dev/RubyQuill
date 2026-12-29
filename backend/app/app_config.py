@@ -45,6 +45,8 @@ DEFAULT_CLOUD_BACKUP_KEEP = 14
 DEFAULT_CLOUD_BACKUP_PREFIX = "rubyquill/"
 DEFAULT_CLOUD_BACKUP_REGION = "us-east-1"
 DEFAULT_KEEP_PRINT_WORKDIR = False
+DEFAULT_LOG_LEVEL = "info"
+LOG_LEVELS = ("debug", "info", "warning", "error")
 DEFAULT_FONT_CACHE_MAX = "128m"
 DEFAULT_FONT_CACHE_MAX_BYTES = 128 * 1024 * 1024
 
@@ -328,6 +330,15 @@ def _as_bool(value: Any, *, key: str, default: bool) -> bool:
     raise ValueError(f"{key} must be a boolean")
 
 
+def _as_log_level(value: Any) -> str:
+    if value is None:
+        return DEFAULT_LOG_LEVEL
+    level = str(value).strip().lower()
+    if level not in LOG_LEVELS:
+        raise ValueError(f"log_level must be one of: {', '.join(LOG_LEVELS)}")
+    return level
+
+
 def _display_for_seconds(seconds: int, preferred_default: str) -> str:
     """Prefer the known default string when seconds match; else compact format."""
     try:
@@ -389,6 +400,7 @@ def resolve_app_config(raw: dict[str, Any]) -> dict[str, Any]:
         key="keep_print_workdir",
         default=DEFAULT_KEEP_PRINT_WORKDIR,
     )
+    out["log_level"] = _as_log_level(raw.get("log_level"))
     cache_raw = raw.get("font_cache_max", DEFAULT_FONT_CACHE_MAX)
     if cache_raw is None:
         cache_raw = DEFAULT_FONT_CACHE_MAX
@@ -441,6 +453,9 @@ def default_config_toml_text(projects_dir: str | None = None) -> str:
         "\n"
         "# Keep Typst print workdirs after PDF compile (debugging)\n"
         f"# keep_print_workdir = {str(DEFAULT_KEEP_PRINT_WORKDIR).lower()}\n"
+        "\n"
+        "# Server log detail: debug (adds HTTP requests), info, warning, error\n"
+        f'# log_level = "{DEFAULT_LOG_LEVEL}"\n'
         "\n"
         "# App-wide derived-font cache (0 disables). Suffixes: 128m / 1g\n"
         f'# font_cache_max = "{DEFAULT_FONT_CACHE_MAX}"\n'
@@ -524,6 +539,8 @@ def save_app_config(config: dict[str, Any]) -> Path:
     payload["cloud_backup"] = cloud_backup_toml_payload(resolved["cloud_backup"])
     if resolved.get("keep_print_workdir"):
         payload["keep_print_workdir"] = True
+    if resolved["log_level"] != DEFAULT_LOG_LEVEL:
+        payload["log_level"] = resolved["log_level"]
     if resolved.get("font_cache_max") != DEFAULT_FONT_CACHE_MAX:
         payload["font_cache_max"] = resolved["font_cache_max"]
 

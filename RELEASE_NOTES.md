@@ -22,6 +22,11 @@
 - **Leading apostrophes** — typing `'25`, `'90s`, `'em`, or `'tis` now
   gives an apostrophe instead of an opening single quote. Backspace right
   after the change puts the opening quote back.
+- **Quieter server log** — the back end now prints one startup line, then
+  only warnings and errors, each with a timestamp. HTTP requests and
+  uvicorn's own messages, including its "running on" address, no longer
+  appear by default. Set `log_level = "debug"` in `config.toml` and restart
+  to see them. Failed compiles are logged with the job and project.
 
 # RubyQuill 0.8.0a1 — Feature alpha
 

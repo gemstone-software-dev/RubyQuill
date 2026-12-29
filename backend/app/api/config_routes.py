@@ -103,6 +103,7 @@ def _public_config(cfg: dict[str, Any]) -> dict[str, Any]:
     cb["credentials_configured"] = credentials_configured()
     out["cloud_backup"] = cb
     out.pop("keep_print_workdir", None)
+    out.pop("log_level", None)
     return out
 
 

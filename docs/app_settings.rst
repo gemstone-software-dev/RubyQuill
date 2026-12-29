@@ -87,6 +87,7 @@ and **Save**. Prefer the suffixed duration keys:
    # wal_max_flush = "3m"
    # lock_request_timeout = "45s"
    # keep_print_workdir = false
+   # log_level = "info"
    # font_cache_max = "128m"
 
 Legacy ``*_seconds`` integer keys are still read, then rewritten as human
@@ -97,6 +98,13 @@ duration keys on the next save.
 downloadable PDF is written. Set it to ``true`` in ``config.toml`` to keep
 ``_exports/{job_id}/print/`` for retained jobs. App Config does not show
 this key; **Save** preserves a hand-edited ``true``.
+
+``log_level`` sets how much the server writes to its log (the terminal or
+container output). The default ``info`` prints one startup line, then only
+warnings and errors. ``debug`` adds every HTTP request and is useful when
+reporting a problem; ``warning`` and ``error`` are quieter. Restart RubyQuill
+after changing it. App Config does not show this key; **Save** preserves a
+hand-edited value.
 
 ``font_cache_max`` caps the application-wide cache of derived embed fonts
 (instanced print/DOCX TTFs and color-emoji subsets) under
