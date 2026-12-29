@@ -12,6 +12,9 @@
   wrap now split into lines of similar length instead of leaving one
   word on the last line. Wrapped titles are no longer justified, which
   could open a wide gap between words.
+- **Leading apostrophes** — typing `'25`, `'90s`, `'em`, or `'tis` now
+  gives an apostrophe instead of an opening single quote. Backspace right
+  after the change puts the opening quote back.
 
 # RubyQuill 0.8.0a1 — Feature alpha
 

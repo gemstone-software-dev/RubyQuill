@@ -235,3 +235,9 @@ Substitutions
 Typography helpers such as smart quotes, em dashes, and ellipses, plus any
 **custom** trigger → replacement pairs you define. Built-in substitutions
 can be toggled; custom ones need a non-empty trigger.
+
+A leading apostrophe starts as an opening quote and is corrected as you keep
+typing: after the second digit in ``'25`` or ``'90s``, and after the word in
+``'em``, ``'til``, ``'tis``, ``'twas``, and similar. If a real quotation starts
+with a two-digit number, press Backspace right after the second digit to get the
+opening quote back. This needs both single-quote substitutions turned on.

@@ -75,6 +75,7 @@ import { RqAnchor } from "./extensions/anchorMark";
 import { XrefDialog } from "./XrefDialog";
 import { isValidFootnoteId } from "@/lib/footnotes";
 import { CustomSubstitutions } from "./extensions/customSubstitutions";
+import { SmartApostrophe } from "./extensions/smartApostrophe";
 import { AltX } from "./extensions/altX";
 import { FontColorPicker } from "./FontColorPicker";
 import {
@@ -284,6 +285,11 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
       }),
       ...footnoteExtensions(footnoteMarkerStyle),
       Typography.configure(typographyOptions),
+      SmartApostrophe.configure({
+        enabled:
+          effectiveTypography.builtin.openSingleQuote &&
+          effectiveTypography.builtin.closeSingleQuote,
+      }),
       CustomSubstitutions.configure({ rules: effectiveTypography.custom }),
       AltX,
       Underline,
