@@ -20,7 +20,15 @@ On-disk layouts and schemas: [`SPEC.md`](./SPEC.md). HTTP/WebSocket contracts: [
 |-------|--------|------|
 | **Frontend SPA** | React 18 + TypeScript + Vite 8 + Tailwind; TipTap 3; shadcn/ui (Radix); `react-resizable-panels`; DnD binder | Editor UI, binder, inspector, metrics, WS/HTTP clients |
 | **Backend** | Python 3.12+ / FastAPI / WebSockets; Dulwich for Git checkpoints | All filesystem I/O, WAL, locks, Git, spellcheck, assets/fonts, (future) compile |
+| **Desktop launcher** (optional) | `backend/desktop.py`; pywebview (WebView2 on Windows) | Native window, single instance, port, clean shutdown |
 | **Storage** | Manuscripts under `manuscripts_dir` (default Documents/`RubyQuill`); local pointers, WAL, and git under `projects_dir` | Canonical manuscript + Story Bible |
+
+**Desktop launcher:** one process. uvicorn runs on a background thread with a socket the launcher already bound on `127.0.0.1`, and the window loads that address.
+
+- **Order matters.** Importing `app.main` loads settings and can migrate the library. So the launcher first takes the instance lock and sets `RUBYQUILL_LOG_FILE` and `RUBYQUILL_STATIC_DIR`, and it reports import errors in a native dialog.
+- **Second launch:** it reads `desktop.json`, calls `POST /api/desktop/show` with the token, and exits.
+- **Local access:** only the launcher adds `TrustedHostMiddleware` (`127.0.0.1`, `localhost`). Every deployment checks the WebSocket `Origin`; see [`API.md`](./API.md#websocket).
+- **Log file:** only the launcher sets one, because Windows cannot rotate a file that a second process has open.
 
 **IDE layout:** Binder (~22%) | Editor (~50%) | Story Bible Inspector (~28%, collapsible via toolbar or `Ctrl+\`).
 
@@ -36,6 +44,7 @@ On-disk layouts and schemas: [`SPEC.md`](./SPEC.md). HTTP/WebSocket contracts: [
 - **`shared: true`:** Request/Yield/Deny via `.rq.lock.req`; force only after sync-warning or stale; `lock_id` fencing. History is published to `_meta/rq-git.bundle` after every commit.
 - Heartbeat / WS send `{ session_id, tab_id, active? }`. Shared mode rewrites disk `heartbeat_at` only when active (throttled). Lock is **stale** after `lock_stale` (default 30m).
 - **Close / switch:** checkpoint (git on explicit Save/Close), `POST .../lock/release`, tear down WS, clear app session project. `beforeunload` best-effort beacon flush when holding the lock.
+- **Desktop close:** `IdeShell` sets `window.rubyquillPrepareClose` while a project is open. It runs the normal close in strict mode, where a failed save throws before the lock is released, and returns `closed`, `cancelled`, or `busy`. The launcher cancels the window's `closing` event and calls the function from a worker thread, because calling the page on the GUI thread deadlocks. There is no timeout, since the page may be showing a prompt; a second click on close offers to close without waiting.
 
 Lock file shape: [`SPEC.md`](./SPEC.md#8-lock-files-rqlock--rqlockreq).
 

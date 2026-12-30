@@ -180,6 +180,25 @@ CORS already allows `localhost` / `127.0.0.1` on ports **5173** and **4173**. LA
 
 ---
 
+## 2a. Desktop window (optional)
+
+`backend/desktop.py` runs the server and shows the built UI in its own window. Windows is the tested platform so far, and it needs the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 includes.
+
+```bash
+cd frontend && npm ci && npm run build
+cd ../backend                                # with the backend venv active
+pip install -r requirements-desktop.txt
+python desktop.py
+```
+
+- Closing the window saves and closes the open project first. If the save fails, RubyQuill asks before closing.
+- Starting it again brings the running window to the front.
+- It uses the same config and projects as the server. To try it on separate data, set `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, and `XDG_STATE_HOME` to a test folder.
+- The log is `rubyquill.log` in the platform log folder (Windows: `%LOCALAPPDATA%\RubyQuill\Logs`), or `$XDG_STATE_HOME/RubyQuill/log`.
+- The local port, saved in `desktop.json`, stays the same between launches because theme and layout are stored per address.
+
+---
+
 ## 2b. Docker / container (optional)
 
 Multi-stage build: `node:26-slim` compiles the frontend; a Sphinx stage builds the user manual; final `python:3.15-slim` installs backend deps and runs uvicorn + Dulwich, serving the SPA (and manual) on port **8000**. Running from source still supports 3.12+. Examples use **Docker**; **Podman** is fine — substitute `podman` for `docker`. Prefer `-p 127.0.0.1:8000:8000` (localhost only). Volume `:Z` is for SELinux hosts.
@@ -325,7 +344,7 @@ secret_access_key = "YOUR_SECRET"
 | `cloud_backup.credentials_file` | managed default | Advanced path override; UI does not expose this — use Set credentials |
 | `cloud_backup.path_style` | `true` | Retained for compatibility; MinIO SDK uses virtual-hosted for AWS and path-style for custom endpoints |
 | `keep_print_workdir` | `false` | Keep the Typst print workdir under `_exports/{job_id}/print/` after PDF compile (debugging) |
-| `log_level` | `info` | Server log detail on stderr: `debug`, `info`, `warning`, or `error`. `info` prints one startup line plus warnings and errors; `debug` adds HTTP requests and uvicorn lifecycle messages. Overrides uvicorn's `--log-level`. Restart to apply |
+| `log_level` | `info` | Server log detail on stderr, and in the desktop app's log file: `debug`, `info`, `warning`, or `error`. `info` prints one startup line plus warnings and errors; `debug` adds HTTP requests and uvicorn lifecycle messages. Overrides uvicorn's `--log-level`. Restart to apply |
 | `font_cache_max` | `128m` | App-wide LRU cap for derived embed fonts. Integer bytes or `128m` / `1g`. `0` disables |
 
 Durations accept bare seconds or `s` / `m` / `h` / `d` / `w` / `1y` (365d max) and are **round-tripped** to TOML in that suffixed form. Legacy `*_seconds` integer keys are still read, then rewritten as human keys on save. Change via **App Config** in the UI or `GET` / `PUT` `/api/config`. End-user prose: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html).
@@ -376,6 +395,9 @@ Archives must contain `rq.project_config.json`. New backups carry a `RubyQuill-b
 | Shared stayed off | Sync folder was not detected | Enable Shared in Project Settings → General |
 | Lock request never answers | Remote asleep or cloud paused | Resume sync; use sync-warning takeover only after verifying |
 | Config / projects in unexpected places | `XDG_*` env vars | Check `XDG_CONFIG_HOME` and `XDG_DATA_HOME`, or set `projects_dir` and `manuscripts_dir` in `config.toml`. Every project uses local `projects_dir/<slug>/` for WAL and git |
+| Live updates fail behind a reverse proxy; log says `Rejected WebSocket from origin` | The proxy replaces the `Host` header | Pass the original `Host`, or set `X-Forwarded-Host` |
+| Desktop app does not start | See the error window | Details are in `rubyquill.log` (see [Desktop window](#2a-desktop-window-optional)) |
+| Desktop theme and layout reset | Another program was using the saved port | None needed; RubyQuill saved a new port. Set them again |
 | Spellcheck always empty / errors | `spylls` not installed | Re-run `pip install -r requirements.txt` in the backend venv |
 | Proper names flagged as misspelled | Not in lore cards or project dict | Add a Story Bible card (name/aliases) or right-click **Add to Dictionary** |
 

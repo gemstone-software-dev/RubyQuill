@@ -1,6 +1,6 @@
 # Third-party licenses (MPL-2.0 compatibility)
 
-**Audit date:** 2026-12-26  
+**Audit date:** 2026-12-26 (desktop packages added 2026-12-30)  
 **Project license:** [Mozilla Public License 2.0](./LICENSE)  
 **Verdict:** All reviewed runtime and build dependencies, plus bundled fonts,
 the CRPC1 print ICC profile, and the spellcheck dictionary shipped via Spylls,
@@ -50,6 +50,23 @@ LICENSE files in the local venv used for this audit):
 Notable transitive licenses (also compatible): Starlette (BSD-3-Clause),
 httpcore2 (BSD-3-Clause), truststore (MIT), certifi (MPL-2.0),
 `typing_extensions` (PSF-2.0), packaging (Apache-2.0 OR BSD-2-Clause).
+
+### Desktop window (optional)
+
+From `backend/requirements-desktop.txt`. The container does not install these.
+
+| Package | License | Notes |
+|---------|---------|--------|
+| pywebview | BSD-3-Clause | Native window |
+| pythonnet | MIT | Windows only; used by pywebview |
+
+Transitive: `clr_loader` (MIT), `proxy_tools` (MIT), `bottle` (MIT), `cffi`
+(MIT-0), `pycparser` (BSD-3-Clause).
+
+The pywebview wheel also contains Microsoft's WebView2 SDK libraries
+(`Microsoft.Web.WebView2.*.dll`, `WebView2Loader.dll`) without their license
+text. Add that notice before shipping a packaged app. The WebView2 Runtime is a
+separate Microsoft component that RubyQuill does not include.
 
 ### Spellcheck dictionary (via Spylls)
 

@@ -16,6 +16,7 @@ Auth today: `get_current_user()` returns `{ id: user_name, machine: machine_name
 |--------|------|---------|
 | GET | `/api/health` | Liveness |
 | GET | `/api/me` | Current user stub |
+| POST | `/api/desktop/show` | Bring the desktop window to the front. Needs the `X-RubyQuill-Desktop-Token` header (**403** if wrong); **404** when not running as the desktop app |
 
 ---
 
@@ -216,6 +217,8 @@ rewrites cleaned HTML.
 ## WebSocket
 
 `WS /ws/projects/{slug}`
+
+A browser `Origin` must match `Host`, `X-Forwarded-Host`, or `cors_origins`; otherwise the connection is refused (**403**). Clients that send no `Origin` are accepted. A reverse proxy must pass one of those two host headers.
 
 JSON messages:
 
