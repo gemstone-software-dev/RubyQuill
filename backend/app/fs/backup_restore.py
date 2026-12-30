@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import tempfile
 import zipfile
@@ -63,9 +64,9 @@ class RestoreResult:
 
 
 def recovery_kit_dir() -> Path:
-    """Repo ``tools/recovery`` directory (stdlib scripts shipped in backups)."""
-    # backend/app/fs/backup_restore.py -> parents[3] == repo root
-    return Path(__file__).resolve().parents[3] / "tools" / "recovery"
+    """App package directory of stdlib scripts shipped in backups."""
+    # backend/app/fs/backup_restore.py -> parents[1] == backend/app
+    return Path(__file__).resolve().parents[1] / "recovery"
 
 
 def download_basename(title: str | None, *, fallback: str = "project") -> str:
@@ -107,7 +108,9 @@ def backup_project(
         raise FileNotFoundError(f"Project not found: {project_slug}")
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    out = Path(tempfile.mkstemp(prefix=f"{project_slug}_", suffix=f"_{stamp}.zip")[1])
+    fd, tmp_name = tempfile.mkstemp(prefix=f"{project_slug}_", suffix=f"_{stamp}.zip")
+    os.close(fd)
+    out = Path(tmp_name)
     kit_dir = recovery_kit_dir()
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.comment = BACKUP_ZIP_COMMENT

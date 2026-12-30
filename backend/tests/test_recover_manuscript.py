@@ -14,8 +14,8 @@ from app.fs.tree import create_node, load_manuscript_tree
 
 
 def _load_recover_module():
-    repo = Path(__file__).resolve().parents[2]
-    script = repo / "tools" / "recovery" / "recover_manuscript.py"
+    backend = Path(__file__).resolve().parents[1]
+    script = backend / "app" / "recovery" / "recover_manuscript.py"
     spec = importlib.util.spec_from_file_location("recover_manuscript", script)
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)

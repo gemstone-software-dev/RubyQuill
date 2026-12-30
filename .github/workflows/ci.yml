@@ -16,10 +16,11 @@ env:
 
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, windows-latest]
         # Oldest supported version, and the one the container ships.
         python-version: ["3.12", "3.15"]
     steps:
@@ -43,6 +44,7 @@ jobs:
           pip install pytest
 
       - name: Download EPUBCheck
+        shell: bash
         env:
           EPUBCHECK_VERSION: "5.4.0"
         run: |
@@ -58,7 +60,11 @@ jobs:
           test -f "$DIST/epubcheck.jar"
           test -d "$DIST/lib"
           cp -a "$DIST/epubcheck.jar" "$DIST/lib" tools/epubcheck/
-          echo "RQ_EPUBCHECK_JAR=$PWD/tools/epubcheck/epubcheck.jar" >> "$GITHUB_ENV"
+          JAR="$PWD/tools/epubcheck/epubcheck.jar"
+          if command -v cygpath >/dev/null 2>&1; then
+            JAR=$(cygpath -w "$JAR")
+          fi
+          echo "RQ_EPUBCHECK_JAR=$JAR" >> "$GITHUB_ENV"
 
       - name: Pytest
         working-directory: backend

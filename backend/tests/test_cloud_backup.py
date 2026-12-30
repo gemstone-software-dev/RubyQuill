@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from unittest.mock import patch
 
@@ -360,7 +361,8 @@ def test_save_clear_credentials(
     path = save_credentials("AKIATEST", "sekrit", settings=settings)
     assert path == cred_path
     assert path.is_file()
-    assert (path.stat().st_mode & 0o777) == 0o600
+    if os.name != "nt":
+        assert (path.stat().st_mode & 0o777) == 0o600
     assert credentials_configured(settings) is True
     loaded = load_credentials(path)
     assert loaded.access_key_id == "AKIATEST"
