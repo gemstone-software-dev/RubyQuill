@@ -27,6 +27,19 @@
   uvicorn's own messages, including its "running on" address, no longer
   appear by default. Set `log_level = "debug"` in `config.toml` and restart
   to see them. Failed compiles are logged with the job and project.
+- **Desktop window (from source)** — `python desktop.py` opens RubyQuill
+  in its own window, tested on Windows. Closing the window saves and
+  closes the project first, and asks before closing if the save fails.
+  Starting it again brings the running window forward. It writes a log
+  file. There is no installer yet; see `INSTALL.md`.
+- **Live connection fix** — the server dropped a project's live
+  connection right after opening it. Edit-lock heartbeats, lock requests
+  from other computers, and crash-recovery data for Chapter Edit were
+  lost; single-scene edits used a fallback. The connection now stays
+  open.
+- **WebSocket origin check** — the live connection now refuses web pages
+  that RubyQuill did not serve. If you use a reverse proxy, it must pass
+  the original `Host` header or set `X-Forwarded-Host`.
 
 # RubyQuill 0.8.0a1 — Feature alpha
 

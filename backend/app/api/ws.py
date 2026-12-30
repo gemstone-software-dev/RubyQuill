@@ -4,17 +4,48 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from typing import Any, Optional
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.auth import get_current_user
 from app.compile.hub import subscribe, unsubscribe
+from app.config import get_settings
 from app.fs.lock import LockService
 from app.fs.paths import normalize_api_slug
 from app.fs.scenes import SceneService
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(tags=["websocket"])
+
+
+def origin_allowed(websocket: WebSocket) -> bool:
+    """Whether the page that opened this socket was served by RubyQuill.
+
+    CORS does not cover WebSockets, so without this check any website open in
+    the user's browser could connect. Clients that are not browsers send no Origin.
+    """
+    origin = websocket.headers.get("origin")
+    if origin is None:
+        return True
+    origin = origin.lower()
+    if origin in {allowed.lower() for allowed in get_settings().cors_origins}:
+        return True
+    parts = urlsplit(origin)
+    if parts.scheme not in ("http", "https") or not parts.netloc:
+        return False
+    default_port = ":443" if parts.scheme == "https" else ":80"
+    page_host = parts.netloc.removesuffix(default_port)
+    # Browsers do not let a page set X-Forwarded-Host, so only a proxy sends it.
+    forwarded = websocket.headers.get("x-forwarded-host", "").split(",")[0]
+    return any(
+        page_host == host.strip().lower().removesuffix(default_port)
+        for host in (websocket.headers.get("host", ""), forwarded)
+        if host.strip()
+    )
 
 
 @router.websocket("/ws/projects/{slug}")
@@ -40,6 +71,12 @@ async def project_socket(websocket: WebSocket, slug: str) -> None:
       {"type": "error", "message": "..."}
       {"type": "lock_lost", ...}
     """
+    if not origin_allowed(websocket):
+        logger.warning(
+            "Rejected WebSocket from origin %s", websocket.headers.get("origin")
+        )
+        await websocket.close(code=1008)
+        return
     await websocket.accept()
     user = get_current_user()
     locks = LockService()
@@ -319,13 +356,13 @@ async def project_socket(websocket: WebSocket, slug: str) -> None:
     try:
         while True:
             get_task = asyncio.create_task(outbound.get())
-            done, pending = await asyncio.wait(
+            done, _ = await asyncio.wait(
                 {reader_task, get_task},
                 return_when=asyncio.FIRST_COMPLETED,
             )
-            for task in pending:
-                task.cancel()
+            # The reader keeps running: it serves the whole connection.
             if reader_task in done:
+                get_task.cancel()
                 exc = reader_task.exception()
                 if isinstance(exc, WebSocketDisconnect):
                     return

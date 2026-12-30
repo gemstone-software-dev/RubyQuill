@@ -1,0 +1,6 @@
+# Extra dependencies for the desktop window (desktop.py). The container and CI
+# do not need these.
+-r requirements.txt
+pywebview==6.2.1
+# 3.2 is the first pythonnet release that supports Python 3.15.
+pythonnet>=3.2.1,<3.3; sys_platform == "win32"

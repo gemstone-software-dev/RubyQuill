@@ -21,6 +21,22 @@ from app.fs.paths import PROJECT_CONFIG_NAME  # noqa: E402
 from app.fs.project import create_project_layout  # noqa: E402
 
 
+def _import_app_with_temp_dirs() -> None:
+    """Import ``app.main`` without loading, or migrating, the developer's library.
+
+    The import reads settings, and most test modules do it before any fixture runs.
+    """
+    with tempfile.TemporaryDirectory() as tmp, pytest.MonkeyPatch.context() as patch:
+        for name in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
+            patch.setenv(name, tmp)
+        import app.main  # noqa: F401
+
+        get_settings.cache_clear()
+
+
+_import_app_with_temp_dirs()
+
+
 def pytest_configure(config: pytest.Config) -> None:
     """Keep Windows temp trees short enough for nested manuscript paths."""
     if os.name != "nt" or config.option.basetemp:
@@ -127,6 +143,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
         "app.api.scenes",
         "app.api.config_routes",
         "app.api.session_routes",
+        "app.api.ws",
     ]
     for mod_name in modules:
         mod = sys.modules.get(mod_name)

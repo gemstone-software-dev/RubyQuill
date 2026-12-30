@@ -109,6 +109,16 @@ type Props = {
   onProjectMeta?: (meta: { slug: string; title: string }) => void;
 };
 
+/** `cancelled`: the user declined a prompt. `busy`: already closing. */
+type CloseOutcome = "closed" | "cancelled" | "busy";
+
+declare global {
+  interface Window {
+    /** Set while a project is open. Rejects if the last save fails. */
+    rubyquillPrepareClose?: () => Promise<CloseOutcome>;
+  }
+}
+
 type CloudBackupBanner =
   | { kind: "error"; detail: string }
   | { kind: "success"; message: string }
@@ -1817,8 +1827,12 @@ export function IdeShell({
   );
 
   const closeProject = useCallback(
-    async (opts?: { gitCommit?: boolean }) => {
-      if (closingRef.current) return;
+    async (opts?: {
+      gitCommit?: boolean;
+      /** Throw if saving fails, keeping the project open and locked. */
+      strict?: boolean;
+    }): Promise<CloseOutcome> => {
+      if (closingRef.current) return "busy";
       closingRef.current = true;
       setFileBusy(true);
       try {
@@ -1826,12 +1840,13 @@ export function IdeShell({
           const committed = await commitChapterEdit({
             confirmStructural: true,
           });
-          if (!committed && chapterEditRef.current) return;
+          if (!committed && chapterEditRef.current) return "cancelled";
         }
         if (modeRef.current === "read_write" && (opts?.gitCommit ?? true)) {
           try {
             await createRestorePoint("close");
-          } catch {
+          } catch (e) {
+            if (opts?.strict) throw e;
             /* best effort — still release lock */
           }
         }
@@ -1848,8 +1863,14 @@ export function IdeShell({
           /* ignore */
         }
         wsRef.current = null;
-        await patchAppSession({ clear_project: true, active_tab_id: callerTabId });
+        try {
+          await patchAppSession({ clear_project: true, active_tab_id: callerTabId });
+        } catch (e) {
+          // The text is saved and the lock released, so a strict close is done.
+          if (!opts?.strict) throw e;
+        }
         onClose();
+        return "closed";
       } finally {
         setFileBusy(false);
         closingRef.current = false;
@@ -1857,6 +1878,14 @@ export function IdeShell({
     },
     [createRestorePoint, commitChapterEdit, projectSlug, callerSessionId, callerTabId, onClose]
   );
+
+  // The desktop launcher calls this before it closes the window.
+  useEffect(() => {
+    window.rubyquillPrepareClose = () => closeProject({ strict: true });
+    return () => {
+      delete window.rubyquillPrepareClose;
+    };
+  }, [closeProject]);
 
   const enterRevisionCompare = useCallback(async () => {
     if (chapterEditRef.current) {

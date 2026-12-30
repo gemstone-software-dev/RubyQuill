@@ -16,6 +16,7 @@ from app.api import (
     assets,
     compile_routes,
     config_routes,
+    desktop,
     fonts_routes,
     lore,
     preferences,
@@ -60,7 +61,7 @@ def _resolve_help_dir(static_dir: Path | None) -> Path | None:
 
 
 settings = get_settings()
-configure_logging(settings.log_level)
+configure_logging(settings.log_level, os.environ.get("RUBYQUILL_LOG_FILE"))
 logger.info("RubyQuill %s starting (log_level=%s)", __version__, settings.log_level)
 
 app = FastAPI(
@@ -90,6 +91,7 @@ app.include_router(lore.router)
 app.include_router(spellcheck.router)
 app.include_router(compile_routes.router)
 app.include_router(ws.router)
+app.include_router(desktop.router)
 
 
 @app.on_event("startup")
