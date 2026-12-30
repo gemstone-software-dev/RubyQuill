@@ -1,0 +1,265 @@
+# License texts that scripts/collect_licenses.py cannot find by itself.
+#
+# Each [[component]] has a folder here with the same name as `folder`.
+#
+#   name, license, source   shown in the index; `source` is where the text is from
+#   version                 version of the component the text was taken from
+#   covers                  package that ships without its own license text
+#   inside                  installed package that contains this component; the
+#                           entry is skipped when that package is not installed
+#   reviewed                version of `inside` that was checked; the collector
+#                           warns when a different version is installed
+#   platform                only applies on this sys.platform
+#
+# `standard/` holds generic SPDX texts, used only for Rust packages that name a
+# license but do not include its text.
+
+# Compiled Python packages whose bundled libraries have been checked. The
+# collector fails on any other compiled package, because a wheel can contain
+# libraries that its own license file does not mention.
+#
+# After checking a new one, add it here, plus a [[component]] for anything its
+# license files leave out.
+compiled_reviewed = [
+  "argon2-cffi-bindings",
+  "brotli",
+  "cffi",
+  "clr-loader",
+  "dulwich",
+  "fonttools",
+  "httptools",
+  "lxml",
+  "pillow",
+  "pycryptodome",
+  "pydantic-core",
+  "pythonnet",
+  "pywebview",
+  "pyyaml",
+  "resvg-py",
+  "typst",
+  "uharfbuzz",
+  "uvloop",
+  "watchfiles",
+  "zopfli",
+]
+
+# --- Packages that ship without a license file ---
+
+[[component]]
+name = "proxy_tools"
+folder = "proxy_tools"
+license = "BSD-3-Clause"
+version = "0.1.0"
+source = "https://github.com/jtushman/proxy_tools/blob/master/LICENSE.txt"
+covers = "python:proxy-tools"
+
+[[component]]
+name = "react-remove-scroll-bar"
+folder = "react-remove-scroll-bar"
+license = "MIT"
+version = "master"
+source = "https://github.com/theKashey/react-remove-scroll-bar/blob/master/LICENSE"
+covers = "npm:react-remove-scroll-bar"
+
+# --- Libraries inside compiled Python packages ---
+
+[[component]]
+name = "WebView2 SDK"
+folder = "webview2-sdk"
+license = "BSD-3-Clause"
+version = "1.0.3856.49"
+source = "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3856.49/License"
+inside = "python:pywebview"
+reviewed = "6.2.1"
+
+[[component]]
+name = "HarfBuzz"
+folder = "harfbuzz"
+license = "MIT-Modern-Variant"
+version = "14.5.0"
+source = "https://github.com/harfbuzz/harfbuzz/blob/14.5.0/COPYING"
+inside = "python:uharfbuzz"
+reviewed = "0.57.0"
+
+[[component]]
+name = "GNU libiconv"
+folder = "libiconv"
+license = "LGPL-2.1"
+version = "1.18 / 1.19"
+source = "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt"
+inside = "python:lxml"
+reviewed = "6.2.1"
+
+# lxml's LICENSES.txt only links to the zlib license.
+[[component]]
+name = "zlib"
+folder = "zlib"
+license = "Zlib"
+version = "1.3.1"
+source = "https://github.com/madler/zlib/blob/v1.3.1/LICENSE"
+inside = "python:lxml"
+reviewed = "6.2.1"
+
+[[component]]
+name = "libffi"
+folder = "libffi"
+license = "MIT"
+version = "3.4.6"
+source = "https://github.com/libffi/libffi/blob/v3.4.6/LICENSE"
+inside = "python:cffi"
+reviewed = "2.1.1"
+
+[[component]]
+name = "LibYAML"
+folder = "libyaml"
+license = "MIT"
+version = "0.2.5"
+source = "https://github.com/yaml/libyaml/blob/0.2.5/License"
+inside = "python:pyyaml"
+reviewed = "6.0.5"
+
+[[component]]
+name = "Argon2"
+folder = "argon2"
+license = "CC0-1.0 OR Apache-2.0"
+version = "20190702"
+source = "https://github.com/P-H-C/phc-winner-argon2/blob/20190702/LICENSE"
+inside = "python:argon2-cffi-bindings"
+reviewed = "26.2.0"
+
+[[component]]
+name = "libuv"
+folder = "libuv"
+license = "MIT"
+version = "1.48.0"
+source = "https://github.com/libuv/libuv/blob/v1.48.0/LICENSE"
+inside = "python:uvloop"
+reviewed = "0.24.0"
+
+# Typst's Rust packages leave out the notice from its repository. The notice for
+# its built-in fonts is separate and comes with the typst-assets package.
+[[component]]
+name = "Typst"
+folder = "typst"
+license = "Apache-2.0"
+version = "0.15.1"
+source = "https://github.com/typst/typst/blob/v0.15.1/NOTICE"
+inside = "python:typst"
+reviewed = "0.15.2"
+
+# Only in Pillow's Linux wheels.
+[[component]]
+name = "libxcb"
+folder = "libxcb"
+license = "X11"
+version = "1.17.0"
+source = "https://gitlab.freedesktop.org/xorg/lib/libxcb/-/blob/libxcb-1.17.0/COPYING"
+inside = "python:pillow"
+reviewed = "13.0.0"
+platform = "linux"
+
+[[component]]
+name = "libXau"
+folder = "libXau"
+license = "MIT-open-group"
+version = "1.0.9"
+source = "https://gitlab.freedesktop.org/xorg/lib/libxau/-/blob/libXau-1.0.9/COPYING"
+inside = "python:pillow"
+reviewed = "13.0.0"
+platform = "linux"
+
+[[component]]
+name = "Microsoft Visual C++ runtime"
+folder = "msvc-runtime"
+license = "Microsoft Distributable Code"
+version = "14"
+source = "https://visualstudio.microsoft.com/license-terms/"
+inside = "python:zopfli"
+reviewed = "0.4.3"
+platform = "win32"
+
+# Every compiled Rust module includes parts of it, and component lists omit it.
+[[component]]
+name = "Rust standard library"
+folder = "rust-std"
+license = "MIT OR Apache-2.0"
+version = "1.90.0"
+source = "https://github.com/rust-lang/rust/blob/1.90.0/COPYRIGHT"
+
+# --- Data ---
+
+[[component]]
+name = "en_US spelling dictionary (SCOWL and Ispell)"
+folder = "hunspell-en_US"
+license = "SCOWL and BSD-3-Clause"
+version = "2020.12.07"
+source = "https://github.com/LibreOffice/dictionaries/blob/master/en/README_en_US.txt"
+inside = "python:spylls"
+reviewed = "0.1.7"
+
+# --- Code that build tools add to the frontend ---
+
+[[component]]
+name = "Tailwind CSS base styles"
+folder = "tailwindcss"
+license = "MIT"
+version = "3.4.15"
+source = "https://github.com/tailwindlabs/tailwindcss/blob/v3.4.15/LICENSE"
+
+[[component]]
+name = "Vite runtime helpers"
+folder = "vite"
+license = "MIT"
+version = "8.4.0"
+source = "https://github.com/vitejs/vite/blob/v8.4.0/LICENSE"
+
+[[component]]
+name = "Rolldown runtime helpers"
+folder = "rolldown"
+license = "MIT"
+version = "1.3.4"
+source = "https://github.com/rolldown/rolldown/blob/main/LICENSE"
+
+# --- Files in the help pages ---
+
+[[component]]
+name = "Sphinx"
+folder = "sphinx"
+license = "BSD-2-Clause"
+version = "8.2.3"
+source = "https://github.com/sphinx-doc/sphinx/blob/v8.2.3/LICENSE.rst"
+
+[[component]]
+name = "Snowball stemmer (Sphinx search)"
+folder = "snowball"
+license = "BSD-3-Clause"
+version = "master"
+source = "https://github.com/snowballstem/snowball/blob/master/COPYING"
+
+[[component]]
+name = "Furo"
+folder = "furo"
+license = "MIT"
+version = "2025.9.25"
+source = "https://github.com/pradyunsg/furo/blob/2025.09.25/LICENSE"
+
+[[component]]
+name = "sphinx-basic-ng"
+folder = "sphinx-basic-ng"
+license = "MIT"
+version = "main"
+source = "https://github.com/pradyunsg/sphinx-basic-ng/blob/main/LICENSE"
+
+[[component]]
+name = "Gumshoe (Furo)"
+folder = "gumshoe"
+license = "MIT"
+version = "master"
+source = "https://github.com/cferdinandi/gumshoe/blob/master/LICENSE.md"
+
+[[component]]
+name = "normalize.css (Furo)"
+folder = "normalize.css"
+license = "MIT"
+version = "8.0.1"
+source = "https://github.com/necolas/normalize.css/blob/8.0.1/LICENSE.md"

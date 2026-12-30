@@ -1,0 +1,16 @@
+Microsoft Visual C++ runtime
+============================
+
+The Windows wheel of the Python package "zopfli" includes a copy of Microsoft's
+C++ runtime library (msvcp140.dll). Python for Windows also uses Microsoft
+runtime files.
+
+These files are Microsoft "Distributable Code". They are copyright Microsoft
+Corporation and are redistributed unmodified under the license terms for
+Microsoft Visual Studio:
+
+  https://visualstudio.microsoft.com/license-terms/
+
+The conditions that apply to the copy used by Python are in the section
+"Additional Conditions for this Windows binary build" of Python's own license,
+which is included in this folder under Python.

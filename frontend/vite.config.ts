@@ -12,11 +12,16 @@ export default defineConfig({
       "@": path.resolve(rootDir, "src"),
     },
   },
+  build: {
+    // Lists the npm packages in the bundle for scripts/collect_licenses.py.
+    license: { fileName: ".vite/license.json" },
+  },
   server: {
     port: 5173,
     proxy: {
       "/api": "http://127.0.0.1:8000",
       "/help": "http://127.0.0.1:8000",
+      "/licenses": "http://127.0.0.1:8000",
       "/ws": {
         target: "ws://127.0.0.1:8000",
         ws: true,

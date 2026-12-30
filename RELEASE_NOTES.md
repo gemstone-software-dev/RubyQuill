@@ -40,6 +40,10 @@
 - **WebSocket origin check** — the live connection now refuses web pages
   that RubyQuill did not serve. If you use a reverse proxy, it must pass
   the original `Host` header or set `X-Forwarded-Host`.
+- **Third-party licenses** — the container now includes the full license
+  texts of the software it ships. Open them from the About dialog or at
+  `/licenses/`. It no longer includes two spelling dictionaries, Russian
+  and Swedish, that RubyQuill never used.
 
 # RubyQuill 0.8.0a1 — Feature alpha
 

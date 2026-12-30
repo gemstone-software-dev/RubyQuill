@@ -1,14 +1,45 @@
 # Third-party licenses (MPL-2.0 compatibility)
 
-**Audit date:** 2026-12-26 (desktop packages added 2026-12-30)  
+**Audit date:** 2026-12-26 (desktop packages and compiled packages 2026-12-30)  
 **Project license:** [Mozilla Public License 2.0](./LICENSE)  
-**Verdict:** All reviewed runtime and build dependencies, plus bundled fonts,
-the CRPC1 print ICC profile, and the spellcheck dictionary shipped via Spylls,
-use licenses that are compatible with distributing RubyQuill under MPL-2.0. No
-GPL-only, AGPL, SSPL, BUSL, or proprietary dependencies were found.
+**Verdict:** The direct dependencies, bundled fonts, the CRPC1 print ICC
+profile, and the `en_US` spellcheck dictionary use permissive licenses or
+MPL-2.0. No AGPL, SSPL, or BUSL components were found. Three things inside
+compiled Python packages have other terms and are described in
+[Inside compiled packages](#inside-compiled-packages): GNU libiconv (LGPL-2.1),
+one Typst font (GPL-3.0 with exceptions), and Microsoft's C++ runtime.
 
 This is a compatibility / attribution record for a public release, not legal
 advice. Re-run the inventory below when adding dependencies.
+
+## Collecting the license texts
+
+This file is a summary. The full texts are collected at build time by
+`scripts/collect_licenses.py`. The container serves them at `/licenses/`, and
+the About dialog links there.
+
+To generate them for a copy run from source, from the repo root with the backend
+venv active:
+
+```bash
+cd frontend && npm ci && npm run build && cd ..
+python scripts/collect_licenses.py --out build/licenses
+```
+
+It needs internet access the first time, to download the texts of Rust packages
+from crates.io. It stops without writing anything if a component has no license
+text. Common causes:
+
+- **"unused spelling dictionaries are installed"** — Spylls installs Russian and
+  Swedish dictionaries that must not ship. Delete the folders it names.
+- **"has no license text"** — find the text in the project's own repository and
+  add it to `licenses/`, with an entry in `licenses/manifest.toml`.
+- **"has not been checked for bundled libraries"** — a new compiled package. See
+  the comment at the top of `licenses/manifest.toml`.
+
+A warning that a component "was checked against" another version means a package
+was updated. Check whether its bundled libraries changed, then update `reviewed`
+in the manifest.
 
 ## How MPL-2.0 interacts with dependencies
 
@@ -64,9 +95,28 @@ Transitive: `clr_loader` (MIT), `proxy_tools` (MIT), `bottle` (MIT), `cffi`
 (MIT-0), `pycparser` (BSD-3-Clause).
 
 The pywebview wheel also contains Microsoft's WebView2 SDK libraries
-(`Microsoft.Web.WebView2.*.dll`, `WebView2Loader.dll`) without their license
-text. Add that notice before shipping a packaged app. The WebView2 Runtime is a
-separate Microsoft component that RubyQuill does not include.
+(`Microsoft.Web.WebView2.*.dll`, `WebView2Loader.dll`; BSD-3-Clause) without
+their license text, so it is kept in `licenses/webview2-sdk/`. The WebView2
+Runtime is a separate Microsoft component that RubyQuill does not include.
+
+### Inside compiled packages
+
+Compiled Python packages contain other libraries. Most are permissive, including
+about 450 Rust packages in `typst`, `resvg_py`, `pydantic_core`, `watchfiles`,
+and `dulwich`. These have other terms:
+
+- **GNU libiconv (LGPL-2.1)**, linked into the `lxml` wheels. The LGPL requires
+  its text, access to the source, and that users can replace the library.
+  `licenses/libiconv/NOTICE.txt` covers the first two and explains how to
+  replace it. A packaged app must keep `lxml`'s modules as separate files: do
+  not use PyInstaller's one-file mode without reviewing this again.
+- **NewCM10-Regular (GPL-3.0-or-later with font and distribution exceptions)**,
+  a font built into `typst`. The exceptions allow documents that use it, and
+  unmodified copies inside a program under a GPLv3-compatible license, which
+  MPL-2.0 is. RubyQuill's PDF templates use its own fonts. The full terms are in
+  the `typst-assets` notice.
+- **Microsoft Visual C++ runtime**, one DLL in the Windows `zopfli` wheel. It is
+  redistributed unmodified as Microsoft Distributable Code.
 
 ### Spellcheck dictionary (via Spylls)
 
@@ -74,8 +124,12 @@ RubyQuill loads Spylls’ bundled Hunspell `en_US` dictionary. That word list is
 derived from [SCOWL](https://wordlist.aspell.net/) (Kevin Atkinson; permissive
 “as-is” notice requiring copyright + permission notice in supporting
 documentation). The affix file lineage includes Geoff Kuenning’s Ispell
-BSD-style license. Include this file when redistributing the app or containers
-that embed Spylls’ data.
+BSD-style license. Both notices are in `licenses/hunspell-en_US/`.
+
+Spylls also installs Russian and Swedish dictionaries without license texts.
+LibreOffice lists its Swedish dictionary as LGPL-3.0. RubyQuill does not use
+either one, so the container build deletes them and the license collector fails
+if they are present.
 
 ## Frontend (npm) — direct dependencies
 
@@ -150,6 +204,10 @@ is added.
   requirements.
 
 ## Re-audit checklist
+
+CI runs the license collector on Linux and Windows and keeps the result as a
+build artifact. Its `index.html` lists every component with its license. For a
+quick tally of direct metadata:
 
 ```bash
 # Frontend license tally from the lockfile

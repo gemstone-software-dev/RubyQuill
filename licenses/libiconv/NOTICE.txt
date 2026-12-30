@@ -1,0 +1,25 @@
+GNU libiconv, inside the lxml binary wheels
+===========================================
+
+The lxml wheels published on PyPI include GNU libiconv, which is covered by the
+GNU Lesser General Public License, version 2.1. The license text is in
+LGPL-2.1.txt beside this file. lxml states this in its own LICENSES.txt.
+
+RubyQuill uses the lxml wheels exactly as published and does not modify
+libiconv or lxml.
+
+Versions used by lxml 6.2.1:
+
+  Linux and macOS wheels: libiconv 1.18
+  Windows wheels:         libiconv 1.19
+
+Source code:
+
+  libiconv:       https://ftp.gnu.org/pub/gnu/libiconv/
+  lxml:           https://github.com/lxml/lxml
+  Windows builds: https://github.com/lxml/libxml2-win-binaries
+
+libiconv is linked into lxml's extension modules, which are separate files in
+the "lxml" package folder. To use a modified libiconv, build lxml from source
+against it (lxml's documentation covers static and shared builds) and replace
+the installed lxml package.

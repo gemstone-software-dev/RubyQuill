@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from app import __version__
@@ -58,6 +59,40 @@ def _resolve_help_dir(static_dir: Path | None) -> Path | None:
     if repo_build.is_dir() and (repo_build / "index.html").is_file():
         return repo_build
     return None
+
+
+def _resolve_licenses_dir(static_dir: Path | None) -> Path | None:
+    """Third-party licenses: static/licenses, then the repo's build/licenses."""
+    candidates = [Path(__file__).resolve().parents[2] / "build" / "licenses"]
+    if static_dir is not None:
+        candidates.insert(0, static_dir / "licenses")
+    return next((p for p in candidates if (p / "index.html").is_file()), None)
+
+
+_LICENSES_MISSING_HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>RubyQuill licenses</title></head>
+<body style="font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto">
+<h1>Licenses not generated</h1>
+<p>This copy of RubyQuill was run from source, so the third-party license texts
+have not been collected yet. See &ldquo;Collecting the license texts&rdquo; in
+<code>THIRD_PARTY.md</code>, then restart RubyQuill.</p>
+</body></html>
+"""
+
+
+def _mount_licenses(target: FastAPI, licenses_dir: Path | None) -> None:
+    if licenses_dir is not None:
+        target.mount(
+            "/licenses",
+            StaticFiles(directory=str(licenses_dir), html=True),
+            name="licenses",
+        )
+        return
+
+    @target.get("/licenses", include_in_schema=False)
+    @target.get("/licenses/", include_in_schema=False)
+    def licenses_missing() -> HTMLResponse:
+        return HTMLResponse(_LICENSES_MISSING_HTML, status_code=404)
 
 
 settings = get_settings()
@@ -122,8 +157,9 @@ if _help_dir is not None:
         StaticFiles(directory=str(_help_dir), html=True),
         name="help",
     )
+_mount_licenses(app, _resolve_licenses_dir(_static_dir))
 
-# Mount SPA last so /api, /ws, and /help keep precedence. Absent in pure-API dev.
+# Mount SPA last so /api, /ws, /help, and /licenses keep precedence. Absent in pure-API dev.
 if _static_dir is not None:
     app.mount(
         "/",

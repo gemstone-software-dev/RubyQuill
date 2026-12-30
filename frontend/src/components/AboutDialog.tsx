@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api } from "@/api/client";
-import { openHelp } from "@/lib/help";
+import { openHelp, openLicenses } from "@/lib/help";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -77,7 +77,7 @@ export function AboutDialog({ open, onOpenChange }: Props) {
             <li>License: MPL-2.0</li>
           </ul>
 
-          <div className="mt-4">
+          <div className="mt-4 flex flex-wrap gap-2">
             <Button
               type="button"
               size="sm"
@@ -85,6 +85,14 @@ export function AboutDialog({ open, onOpenChange }: Props) {
               onClick={() => openHelp("index")}
             >
               User manual
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => openLicenses()}
+            >
+              Third-party licenses
             </Button>
           </div>
 

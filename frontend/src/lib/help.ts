@@ -93,3 +93,8 @@ export function helpUrl(topic: HelpTopic): string {
 export function openHelp(topic: HelpTopic = "index"): void {
   window.open(helpUrl(topic), "_blank", "noopener,noreferrer");
 }
+
+/** Open the third-party license texts in a new tab. */
+export function openLicenses(): void {
+  window.open("/licenses/", "_blank", "noopener,noreferrer");
+}
