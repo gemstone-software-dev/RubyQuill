@@ -47,6 +47,7 @@ class CloudBackupCredentialsBody(BaseModel):
 
 class UpdateConfigBody(BaseModel):
     projects_dir: Optional[str] = None
+    manuscripts_dir: Optional[str] = None
     user_name: Optional[str] = Field(default=None, min_length=1)
     machine_name: Optional[str] = Field(default=None, min_length=1)
     lock_stale: Optional[DurationValue] = None
@@ -118,6 +119,10 @@ def put_config(body: UpdateConfigBody) -> dict[str, Any]:
     updates = body.model_dump(exclude_none=True)
     if "projects_dir" in updates:
         updates["projects_dir"] = str(Path(updates["projects_dir"]).expanduser())
+    if "manuscripts_dir" in updates:
+        updates["manuscripts_dir"] = str(
+            Path(updates["manuscripts_dir"]).expanduser()
+        )
     try:
         cfg = update_app_config(updates)
     except DurationError as exc:

@@ -66,15 +66,16 @@ Scenes split on first open       A 0.5.x project migrated leftover in-scene
                                  minor/major breaks. Use the Restore Point
                                  from that open, or restore a backup. See
                                  :ref:`help_scene_break_migration`.
-Unexpected project location      Check **Default project dir** in App Config
-                                 or ``projects_dir`` in ``config.toml``
-                                 (:ref:`help_app_settings`). Custom-path
-                                 projects still use local XDG space for WAL
-                                 and git — see :ref:`help_cloud_shared`.
-Cannot enable Shared             Shared requires a **custom project path**.
-                                 Create with a custom path or **Link existing
-                                 folder**, then toggle Shared in General
-                                 settings.
+Unexpected project location      Check **Manuscript folder** and **Local
+                                 project data** in App Config, or
+                                 ``manuscripts_dir`` / ``projects_dir`` in
+                                 ``config.toml`` (:ref:`help_app_settings`).
+                                 WAL and git stay in local project data —
+                                 see :ref:`help_cloud_shared`.
+Shared stayed off                Shared turns on automatically only for
+                                 detected sync folders. Enable it in General
+                                 settings for Syncthing, a network share, or
+                                 another folder the detector misses.
 ===============================  ===========================================
 
 Still stuck?

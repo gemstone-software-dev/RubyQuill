@@ -34,7 +34,7 @@ def test_backup_download_filename_utc_date():
 
 def test_backup_and_restore_create(settings: Settings, user_id: str):
     root = create_project_layout(user_id, title="Backup Me", settings=settings)
-    slug = root.name
+    slug = json.loads((root / PROJECT_CONFIG_NAME).read_text(encoding="utf-8"))["slug"]
     archive = backup_project(slug, settings=settings)
     assert archive.suffix == ".zip"
 
@@ -47,10 +47,13 @@ def test_backup_and_restore_create(settings: Settings, user_id: str):
     import shutil
 
     shutil.rmtree(root)
+    from app.fs.paths import project_local_dir
+
+    shutil.rmtree(project_local_dir(slug, settings), ignore_errors=True)
     result = restore_project(archive, confirm_overwrite=False, settings=settings)
     assert result.slug == slug
     assert result.overwritten is False
-    restored = settings.projects_dir / slug
+    restored = __import__("app.fs.paths", fromlist=["project_content_dir"]).project_content_dir(slug, settings)
     assert (restored / PROJECT_CONFIG_NAME).is_file()
     cfg = json.loads((restored / PROJECT_CONFIG_NAME).read_text(encoding="utf-8"))
     assert "scene_breaks_as_scenes" not in cfg
@@ -61,7 +64,7 @@ def test_backup_and_restore_create(settings: Settings, user_id: str):
 def test_restore_reassigns_owner_to_current_user(settings: Settings, user_id: str):
     """A restore keeps the byline and gives ownership to this install."""
     root = create_project_layout(user_id, title="Foreign Novel", settings=settings)
-    slug = root.name
+    slug = json.loads((root / PROJECT_CONFIG_NAME).read_text(encoding="utf-8"))["slug"]
     cfg_path = root / PROJECT_CONFIG_NAME
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     cfg["owner"] = "Other Author"
@@ -74,12 +77,15 @@ def test_restore_reassigns_owner_to_current_user(settings: Settings, user_id: st
     import shutil
 
     shutil.rmtree(root)
+    from app.fs.paths import project_local_dir
+
+    shutil.rmtree(project_local_dir(slug, settings), ignore_errors=True)
     result = restore_project(archive, confirm_overwrite=False, settings=settings)
     assert result.overwritten is False
     assert result.config["owner"] == settings.user_name
     assert result.config["author"] == "Pen Name"
     restored_cfg = json.loads(
-        (settings.projects_dir / slug / PROJECT_CONFIG_NAME).read_text(
+        (__import__("app.fs.paths", fromlist=["project_content_dir"]).project_content_dir(slug, settings) / PROJECT_CONFIG_NAME).read_text(
             encoding="utf-8"
         )
     )
@@ -89,7 +95,7 @@ def test_restore_reassigns_owner_to_current_user(settings: Settings, user_id: st
 
 def test_restore_conflict_requires_confirm(settings: Settings, user_id: str):
     root = create_project_layout(user_id, title="Conflict Novel", settings=settings)
-    slug = root.name
+    slug = json.loads((root / PROJECT_CONFIG_NAME).read_text(encoding="utf-8"))["slug"]
     archive = backup_project(slug, settings=settings)
 
     with pytest.raises(RestoreConflictError) as excinfo:
@@ -104,7 +110,10 @@ def test_restore_conflict_requires_confirm(settings: Settings, user_id: str):
 
 def test_restore_rejects_wrong_zip_comment(settings: Settings, user_id: str, tmp_path: Path):
     root = create_project_layout(user_id, title="Comment Guard", settings=settings)
-    archive = backup_project(root.name, settings=settings)
+    archive = backup_project(
+        json.loads((root / PROJECT_CONFIG_NAME).read_text(encoding="utf-8"))["slug"],
+        settings=settings,
+    )
 
     bad = tmp_path / "not-rq.zip"
     with zipfile.ZipFile(archive, "r") as src, zipfile.ZipFile(bad, "w") as dst:
@@ -120,7 +129,7 @@ def test_restore_accepts_legacy_empty_comment(
     settings: Settings, user_id: str, tmp_path: Path
 ):
     root = create_project_layout(user_id, title="Legacy Zip", settings=settings)
-    slug = root.name
+    slug = json.loads((root / PROJECT_CONFIG_NAME).read_text(encoding="utf-8"))["slug"]
     archive = backup_project(slug, settings=settings)
 
     legacy = tmp_path / "legacy.zip"
@@ -134,6 +143,9 @@ def test_restore_accepts_legacy_empty_comment(
     import shutil
 
     shutil.rmtree(root)
+    from app.fs.paths import project_local_dir
+
+    shutil.rmtree(project_local_dir(slug, settings), ignore_errors=True)
     result = restore_project(legacy, confirm_overwrite=False, settings=settings)
     assert result.slug == slug
-    assert (settings.projects_dir / slug / PROJECT_CONFIG_NAME).is_file()
+    assert (__import__("app.fs.paths", fromlist=["project_content_dir"]).project_content_dir(slug, settings) / PROJECT_CONFIG_NAME).is_file()

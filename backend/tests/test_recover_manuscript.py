@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
 from app.config import Settings
+from app.fs.paths import PROJECT_CONFIG_NAME
 from app.fs.project import create_project_layout
 from app.fs.tree import create_node, load_manuscript_tree
 
@@ -24,7 +26,7 @@ def _load_recover_module():
 
 def test_recover_manuscript_headings_and_breaks(settings: Settings, user_id: str, tmp_path: Path):
     root = create_project_layout(user_id, title="Recover Me", settings=settings)
-    slug = root.name
+    slug = json.loads((root / PROJECT_CONFIG_NAME).read_text(encoding="utf-8"))["slug"]
 
     create_node(
         slug,

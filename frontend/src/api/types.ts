@@ -349,6 +349,7 @@ export type OpenProjectResult = {
   custom_path?: boolean;
   role?: "owner" | "editor" | string;
   git_conflict?: GitConflict | null;
+  history_missing?: boolean;
   bundle_import?: {
     status: string;
     local_sha?: string | null;
@@ -402,6 +403,7 @@ export type CloudBackupResult = {
 
 export type AppConfig = {
   projects_dir: string;
+  manuscripts_dir?: string;
   user_name: string;
   machine_name: string;
   instance_id?: string;

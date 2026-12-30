@@ -95,6 +95,46 @@ def has_custom_path(slug: str, settings: Settings | None = None) -> bool:
     return custom_path_pointer(slug, settings).is_file()
 
 
+def manuscripts_root(settings: Settings | None = None) -> Path:
+    root = (settings or get_settings()).manuscripts_dir
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def manuscript_folder_name(title: str) -> str:
+    """Filesystem folder name from a project title."""
+    cleaned = "".join(
+        " " if (ch in '<>:"/\\|?*' or ord(ch) < 32) else ch for ch in title
+    )
+    cleaned = " ".join(cleaned.split()).strip(" .")
+    reserved = {
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
+        *(f"COM{i}" for i in range(1, 10)),
+        *(f"LPT{i}" for i in range(1, 10)),
+    }
+    if not cleaned or cleaned.upper() in reserved:
+        cleaned = "Untitled"
+    return cleaned
+
+
+def allocate_manuscript_dir(title: str, settings: Settings | None = None) -> Path:
+    """Pick an unused folder under manuscripts_dir for *title*."""
+    root = manuscripts_root(settings)
+    base = manuscript_folder_name(title)
+    candidate = root / base
+    if not candidate.exists():
+        return candidate
+    index = 2
+    while True:
+        candidate = root / f"{base} ({index})"
+        if not candidate.exists():
+            return candidate
+        index += 1
+
+
 def project_content_dir(
     slug: str,
     settings: Settings | None = None,
@@ -130,7 +170,7 @@ def wal_dir(slug: str, settings: Settings | None = None) -> Path:
 
 
 def git_controldir(slug: str, settings: Settings | None = None) -> Path:
-    """Git control directory: local when custom path; else under content root."""
+    """Git control directory. Split projects keep ``.git`` in the local folder."""
     if has_custom_path(slug, settings):
         return project_local_dir(slug, settings) / ".git"
     return project_content_dir(slug, settings) / ".git"
@@ -173,9 +213,7 @@ def project_config_path(slug: str, settings: Settings | None = None) -> Path:
 
 
 def is_project_shared(slug: str, settings: Settings | None = None) -> bool:
-    """True when custom path is set and project config has ``shared: true``."""
-    if not has_custom_path(slug, settings):
-        return False
+    """True when project config has ``shared: true``."""
     cfg_path = project_config_path(slug, settings)
     if not cfg_path.is_file():
         return False

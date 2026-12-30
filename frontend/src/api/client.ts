@@ -296,6 +296,15 @@ export const api = {
       }),
     }),
 
+  confirmProjectHistory: (slug: string) =>
+    request<{ started: boolean; slug: string }>(
+      `/api/projects/${encodeSlug(slug)}/history/confirm`,
+      {
+        method: "POST",
+        body: JSON.stringify({ confirm: true }),
+      }
+    ),
+
   forceLock: (
     slug: string,
     sessionId?: string,

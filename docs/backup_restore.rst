@@ -35,9 +35,8 @@ Restore
 Choose **Restore…** and pick a ``.zip`` (or legacy ``.rquill``) archive.
 Archives must contain ``rq.project_config.json``.
 
-Restored projects land as **local** projects under your projects directory
-(Shared is turned off; re-link a custom path afterward if you need cloud
-handoff again).
+Restored projects land in the manuscript folder, with local project data
+created beside them. Shared is turned off.
 
 If the project slug already exists, RubyQuill asks how to proceed:
 

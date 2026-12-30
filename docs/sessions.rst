@@ -25,8 +25,7 @@ That takes write ownership for the current tab.
 Shared projects (cloud / collaborators)
 ---------------------------------------
 
-When the project uses a **custom path** and **Shared** is on
-(:ref:`help_cloud_shared`):
+When **Shared** is on (:ref:`help_cloud_shared`):
 
 * Read-only clients use **Request Edit Lock** instead of an immediate force.
 * The current holder is prompted to **Save & Yield** or **Deny**. Idle holders

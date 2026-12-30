@@ -20,12 +20,12 @@ General
   App Config user name). Ownership transfer is not available in the UI yet.
 * **Author** — export / byline metadata used in compile templates and imprint
   fields. Independent of who currently holds the edit lock.
-* **Custom / cloud path** — when the project was created or linked with a
-  folder outside the default project dir, that path is shown
+* **Manuscript folder** — the folder that holds the manuscript. Shown
   read-only here.
 * **Shared (between computers or collaborators e.g. through cloud drive)** —
-  Off by default. Requires a custom project path. Enables lock request/yield
-  and syncing revision history for multi-machine or multi-person *handoff*.
+  Off by default. Turns on automatically when the manuscript folder is inside
+  a detected sync folder, unless you set it yourself. Enables lock
+  request/yield for multi-machine or multi-person *handoff*.
   It does **not** allow two people to edit the same project at once.
   Walkthrough: :ref:`help_cloud_shared`.
 

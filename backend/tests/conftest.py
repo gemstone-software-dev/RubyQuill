@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -17,6 +19,16 @@ from app.config import Settings, get_settings  # noqa: E402
 from app.demo.cinder_crown import seed_project  # noqa: E402
 from app.fs.paths import PROJECT_CONFIG_NAME  # noqa: E402
 from app.fs.project import create_project_layout  # noqa: E402
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Keep Windows temp trees short enough for nested manuscript paths."""
+    if os.name != "nt" or config.option.basetemp:
+        return
+    # Title folders plus ``*.annotations/<uuid>.json`` sit just over MAX_PATH
+    # under the default user Temp tree when LongPathsEnabled is off.
+    short_root = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / "rq"
+    config.option.basetemp = str(short_root)
 
 
 @pytest.fixture(autouse=True)
@@ -34,8 +46,12 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
     xdg_config = tmp_path / "config"
     xdg_data = tmp_path / "data"
     xdg_cache = tmp_path / "cache"
-    projects = xdg_data / "RubyQuill"
+    # Keep project roots short: Windows MAX_PATH is easy to exceed once
+    # manuscript folders use the project title instead of the URL slug.
+    projects = tmp_path / "p"
+    manuscripts = tmp_path / "m"
     projects.mkdir(parents=True)
+    manuscripts.mkdir(parents=True)
     xdg_config.mkdir(parents=True)
     xdg_cache.mkdir(parents=True, exist_ok=True)
 
@@ -48,6 +64,8 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
     save_app_config(
         {
             "projects_dir": str(projects),
+            "manuscripts_dir": str(manuscripts),
+            "layout_version": 2,
             "lock_stale": "30m",
             "session_cookie_max_age": "30d",
             "session_store_ttl": "5w",
@@ -58,6 +76,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
 
     s = Settings(
         projects_dir=projects,
+        manuscripts_dir=manuscripts,
         user_name="local_admin",
         default_user_id="local_admin",
         machine_name="test-host",
@@ -86,10 +105,13 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
         "app.fs.wal",
         "app.fs.scenes",
         "app.fs.gitops",
+        "app.fs.sync_detect",
         "app.fs.backup_restore",
         "app.fs.cloud_backup",
         "app.fs.trash",
         "app.fs.tree",
+        "app.fs.annotations",
+        "app.api.annotations",
         "app.fs.lore",
         "app.fs.ops_wal",
         "app.fs.lineage",

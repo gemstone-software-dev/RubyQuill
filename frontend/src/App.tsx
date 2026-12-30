@@ -3,6 +3,7 @@ import { api } from "@/api/client";
 import type { OpenProjectResult } from "@/api/types";
 import { IdeShell } from "@/components/IdeShell";
 import { ProjectHome } from "@/components/ProjectHome";
+import { openProjectReady } from "@/lib/openProject";
 import { ensureAppSession, getTabId } from "@/lib/session";
 import { useThemeBoot } from "@/lib/theme";
 
@@ -57,7 +58,7 @@ export default function App() {
     } catch {
       /* ignore */
     }
-    const result = await api.openProject(
+    const result = await openProjectReady(
       session.slug,
       forced.lock.session_id,
       forced.lock.tab_id || tabId

@@ -35,12 +35,12 @@ cookie namespace (existing browser sessions for the old id stop matching).
 Default project dir
 -------------------
 
-**Default project dir** is where new projects are created unless you choose a
-**custom / cloud folder path**. It defaults to ``$XDG_DATA_HOME/RubyQuill``
-(fallback ``~/.local/share/RubyQuill/``).
+**Manuscript folder** is where new manuscripts are created unless you choose a
+custom path. On a desktop it defaults to ``Documents/RubyQuill``. When
+``XDG_DATA_HOME`` is set, it stays under that data root.
 
-Custom-path projects still use space under this directory for crash
-protection (``_wal/``) and local revision history — see
+**Local project data** (``projects_dir``) holds the path pointer, crash
+protection (``_wal/``), and local revision history for every project. See
 :ref:`help_cloud_shared`.
 
 Durations
@@ -81,6 +81,7 @@ and **Save**. Prefer the suffixed duration keys:
 .. code-block:: toml
 
    projects_dir = "/home/you/.local/share/RubyQuill"
+   manuscripts_dir = "/home/you/Documents/RubyQuill"
    # user_name = "you"
    # machine_name = "laptop"
    # lock_stale = "30m"

@@ -20,7 +20,7 @@ from app.main import app
 
 def test_matter_folder_seeded(project: dict, settings: Settings):
     slug = project["slug"]
-    root = settings.projects_dir / slug
+    root = __import__("app.fs.paths", fromlist=["project_content_dir"]).project_content_dir(slug, settings)
     assert (root / "front_matter" / "default" / "_folder.json").is_file()
     assert (root / "back_matter" / "default" / "_folder.json").is_file()
     assert (root / "front_matter" / "variations" / "default" / "_folder.json").is_file()
@@ -130,7 +130,7 @@ def test_trash_scene_restore_and_empty(project: dict, settings: Settings):
     emptied = trash_fs.empty_trash(slug, confirm=True)
     assert emptied["removed"] >= 1
     assert trash_fs.list_trash(slug) == []
-    assert not (settings.projects_dir / slug / "_trash" / f"{scene_id}.scene.json").exists()
+    assert not (__import__("app.fs.paths", fromlist=["project_content_dir"]).project_content_dir(slug, settings) / "_trash" / f"{scene_id}.scene.json").exists()
 
 
 def test_trash_break_restore(project: dict, settings: Settings):
@@ -152,7 +152,7 @@ def test_trash_break_restore(project: dict, settings: Settings):
     assert trashed["trash_type"] == "break"
     assert trashed["trashed"] is True
     assert not (
-        settings.projects_dir / slug / chapter_path / f"{break_id}.json"
+        __import__("app.fs.paths", fromlist=["project_content_dir"]).project_content_dir(slug, settings) / chapter_path / f"{break_id}.json"
     ).exists()
 
     items = trash_fs.list_trash(slug)
@@ -161,7 +161,7 @@ def test_trash_break_restore(project: dict, settings: Settings):
     restored = trash_fs.restore_break(slug, break_id)
     assert restored["id"] == break_id
     assert (
-        settings.projects_dir / slug / chapter_path / f"{break_id}.json"
+        __import__("app.fs.paths", fromlist=["project_content_dir"]).project_content_dir(slug, settings) / chapter_path / f"{break_id}.json"
     ).is_file()
     reloaded = load_manuscript_tree(slug)
     kids = reloaded.root.children[0].children[0].children  # type: ignore[union-attr]

@@ -17,7 +17,10 @@ from app.fs.lock import LockService
 from app.fs.paths import (
     CUSTOM_PATH_POINTER,
     PROJECT_CONFIG_NAME,
+    allocate_manuscript_dir,
     has_custom_path,
+    manuscript_folder_name,
+    manuscripts_root,
     project_content_dir,
     project_local_dir,
     projects_root,
@@ -270,16 +273,10 @@ def create_project_layout(
         if content.exists() and any(content.iterdir()):
             raise FileExistsError(f"Custom path is not empty: {content}")
         content.mkdir(parents=True, exist_ok=True)
-        write_custom_path_pointer(project_slug, content, settings)
-        if shared and not has_custom_path(project_slug, settings):
-            raise ValueError("shared=true requires a custom path")
     else:
-        content = local
-        if shared:
-            raise ValueError(
-                "shared=true requires a custom project path "
-                "(cloud / shared folder)"
-            )
+        content = allocate_manuscript_dir(title, settings)
+        content.mkdir(parents=True, exist_ok=True)
+    write_custom_path_pointer(project_slug, content, settings)
 
     _seed_content_tree(content, title)
 
@@ -290,7 +287,8 @@ def create_project_layout(
         "title": title,
         "author": user_id,
         "owner": user_id,
-        "shared": bool(shared) if custom_path is not None else False,
+        "shared": bool(shared),
+        "shared_manual": bool(shared),
         "created_at": _now_iso(),
         "updated_at": _now_iso(),
     }
@@ -310,9 +308,20 @@ def create_project_layout(
             "",
         ]
     )
+    gitignore = gitignore.rstrip() + "\n" + "\n".join(
+        [
+            "_meta/rq-git.bundle",
+            "_meta/rq-git.inc.bundle",
+            "_meta/rq-git.json",
+            "",
+        ]
+    )
     atomic_write_text(content / ".gitignore", gitignore)
 
     init_project_repo(project_slug, author_user_id=user_id, settings=settings)
+    from app.fs.sync_detect import maybe_enable_shared
+
+    maybe_enable_shared(project_slug, settings)
     return content
 
 
@@ -355,6 +364,17 @@ def link_existing_project(
     local.mkdir(parents=True, exist_ok=True)
     write_custom_path_pointer(slug, content, settings)
     wal_dir(slug, settings)
+
+    bundle = content / "_meta" / "rq-git.bundle"
+    control = local / ".git"
+    if bundle.is_file() and not control.exists():
+        from app.fs.gitops import import_git_bundle
+
+        import_git_bundle(slug, settings)
+
+    from app.fs.sync_detect import maybe_enable_shared
+
+    maybe_enable_shared(slug, settings)
 
     # Ensure owner/shared keys exist without changing ownership
     svc = ProjectService(settings)
@@ -432,7 +452,7 @@ class ProjectService:
         with open(content / PROJECT_CONFIG_NAME, encoding="utf-8") as fh:
             data = json.load(fh)
         data["path"] = str(content)
-        data["custom_path"] = custom_path is not None
+        data["custom_path"] = True
         return data
 
     def get(self, slug: str) -> dict[str, Any]:
@@ -446,10 +466,6 @@ class ProjectService:
         if _migrate_owner_shared(
             data, user_fallback=self.settings.user_name
         ):
-            dirty = True
-        # shared without custom path is invalid — coerce off
-        if data.get("shared") and not has_custom_path(slug, self.settings):
-            data["shared"] = False
             dirty = True
         if "project_fonts" not in data or not isinstance(data["project_fonts"], list):
             data["project_fonts"] = []
@@ -606,6 +622,12 @@ class ProjectService:
             if ".rq.lock.req" not in text:
                 text = text.rstrip() + "\n.rq.lock.req\n"
                 changed = True
+            if "_meta/rq-git.bundle" not in text:
+                text = (
+                    text.rstrip()
+                    + "\n_meta/rq-git.bundle\n_meta/rq-git.inc.bundle\n_meta/rq-git.json\n"
+                )
+                changed = True
             if changed:
                 gi.write_text(text, encoding="utf-8")
                 dirty = True
@@ -717,12 +739,8 @@ class ProjectService:
                 patch.get("docx_embed_fonts"), strict=True
             )
         if "shared" in patch:
-            if data.get("shared") and not has_custom_path(slug, self.settings):
-                raise ValueError(
-                    "shared=true requires a custom project path "
-                    "(cloud / shared folder)"
-                )
             data["shared"] = bool(data.get("shared"))
+            data["shared_manual"] = True
         if "custom_styles" in patch:
             data["custom_styles"] = migrate_custom_styles(data["custom_styles"])
         data["updated_at"] = _now_iso()
@@ -789,6 +807,7 @@ class ProjectService:
         if new_slug != slug and target_local.exists():
             raise FileExistsError(f"Project already exists: {new_slug}")
 
+        old_title = str(data.get("title") or "")
         data["title"] = cleaned
         data["slug"] = new_slug
         data["updated_at"] = _now_iso()
@@ -802,6 +821,40 @@ class ProjectService:
 
         if new_slug != slug:
             local.rename(target_local)
+
+        # Default library folders follow the title. A folder the writer chose
+        # keeps its name.
+        library = manuscripts_root(self.settings).resolve()
+        try:
+            in_library = content.resolve().is_relative_to(library)
+        except (OSError, ValueError):
+            in_library = False
+        if in_library and content.name in {
+            manuscript_folder_name(old_title),
+            old_title,
+        }:
+            wanted = library / manuscript_folder_name(cleaned)
+            if wanted.resolve() != content.resolve():
+                dest = (
+                    wanted
+                    if not wanted.exists()
+                    else allocate_manuscript_dir(cleaned, self.settings)
+                )
+                content.rename(dest)
+                write_custom_path_pointer(new_slug, dest, self.settings)
+                try:
+                    from app.fs.gitops import open_project_repo
+
+                    repo = open_project_repo(new_slug, self.settings)
+                    git_config = repo.get_config()
+                    git_config.set(
+                        (b"core",),
+                        b"worktree",
+                        str(dest.resolve()).encode("utf-8"),
+                    )
+                    git_config.write_to_path()
+                except FileNotFoundError:
+                    pass
         return self.get(new_slug)
 
     def delete(
@@ -823,18 +876,24 @@ class ProjectService:
 
         content = resolve_project(slug, self.settings)
         local = project_local_dir(slug, self.settings)
-        custom = has_custom_path(slug, self.settings)
 
         lock_path = content / ".rq.lock"
         lock_path.unlink(missing_ok=True)
         req_path = content / ".rq.lock.req"
         req_path.unlink(missing_ok=True)
 
-        if custom:
-            # Always remove local pointer + WAL + local git
-            if local.is_dir():
-                shutil.rmtree(local)
-            if delete_content and content.is_dir():
-                shutil.rmtree(content)
-        else:
+        # Always remove local pointer + WAL + local git.
+        if local.is_dir():
             shutil.rmtree(local)
+        library = manuscripts_root(self.settings).resolve()
+        try:
+            in_library = content.resolve().is_relative_to(library)
+        except (OSError, ValueError):
+            in_library = False
+        # Default library manuscripts are removed with the project. A folder
+        # the writer linked stays unless the caller asks to delete it.
+        if content.is_dir() and content.resolve() != local.resolve():
+            if delete_content or in_library:
+                shutil.rmtree(content)
+        elif content.resolve() == local.resolve() and content.is_dir():
+            shutil.rmtree(content)

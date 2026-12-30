@@ -36,6 +36,7 @@ def _patch_settings(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None
         "app.config",
         "app.fs.paths",
         "app.fs.project",
+        "app.fs.sync_detect",
         "app.fs.lock",
         "app.fs.sessions",
         "app.fs.backup_restore",
@@ -269,13 +270,15 @@ def test_rename_moves_directory(
 ):
     _patch_settings(settings, monkeypatch)
     root = create_project_layout(user_id, title="Old Title", settings=settings)
-    old_slug = root.name
+    old_slug = json.loads((root / PROJECT_CONFIG_NAME).read_text(encoding="utf-8"))["slug"]
     svc = ProjectService(settings=settings)
     data = svc.rename(old_slug, "New Title Book")
     assert data["title"] == "New Title Book"
     assert data["slug"] == quote("New Title Book", safe="")
     assert not root.exists()
-    assert (settings.projects_dir / data["slug"] / PROJECT_CONFIG_NAME).is_file()
+    from app.fs.paths import project_content_dir
+
+    assert (project_content_dir(data["slug"], settings) / PROJECT_CONFIG_NAME).is_file()
 
 
 def test_delete_removes_tree(
@@ -283,7 +286,7 @@ def test_delete_removes_tree(
 ):
     _patch_settings(settings, monkeypatch)
     root = create_project_layout(user_id, title="Doomed", settings=settings)
-    slug = root.name
+    slug = json.loads((root / PROJECT_CONFIG_NAME).read_text(encoding="utf-8"))["slug"]
     ProjectService(settings=settings).delete(slug, confirm=True)
     assert not root.exists()
 
@@ -292,7 +295,7 @@ def test_restore_as_new_title(
     settings: Settings, user_id: str
 ):
     root = create_project_layout(user_id, title="Source Novel", settings=settings)
-    slug = root.name
+    slug = json.loads((root / PROJECT_CONFIG_NAME).read_text(encoding="utf-8"))["slug"]
     # Simulate a backup from another machine/user so restore-as must reassign owner.
     cfg_path = root / PROJECT_CONFIG_NAME
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
@@ -309,9 +312,11 @@ def test_restore_as_new_title(
     assert result.title == "Fresh Copy"
     assert result.overwritten is False
     assert result.config["owner"] == settings.user_name
-    assert (settings.projects_dir / slug / PROJECT_CONFIG_NAME).is_file()
+    from app.fs.paths import project_content_dir
+
+    assert (project_content_dir(slug, settings) / PROJECT_CONFIG_NAME).is_file()
     restored_cfg = json.loads(
-        (settings.projects_dir / result.slug / PROJECT_CONFIG_NAME).read_text(
+        (project_content_dir(result.slug, settings) / PROJECT_CONFIG_NAME).read_text(
             encoding="utf-8"
         )
     )

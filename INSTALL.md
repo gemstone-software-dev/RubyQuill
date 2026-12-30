@@ -17,7 +17,7 @@ RubyQuill is a local story IDE: a Python FastAPI backend owns the filesystem, an
 Optional:
 
 - **Git** (CLI) — not required to run RubyQuill; checkpoints use embedded [Dulwich](https://www.dulwich.io/). Install only if you want to inspect project repos from a shell.
-- **Cloud / shared folders** — create or link a project with a custom path, then enable **Shared** in Project Settings → General for multi-machine or multi-collaborator *handoff* (still one writer at a time; history syncs via `_meta/rq-git.bundle`). Each machine still needs local space under `projects_dir` for `_wal/` and git. User manual: [Cloud drives and shared projects](https://docs.rubyquill.org/cloud_shared.html).
+- **Cloud / shared folders** — manuscripts default to `Documents/RubyQuill`. Shared turns on when that folder is inside a detected sync root, and stays available in Project Settings → General for other synced folders. Handoff is still one writer at a time; history syncs via `_meta/rq-git.bundle`. Each machine still needs local space under `projects_dir` for `_wal/` and git. User manual: [Cloud drives and shared projects](https://docs.rubyquill.org/cloud_shared.html).
 - **Docker** (or Podman) — single-container deploy via [`Containerfile`](./Containerfile)
 
 HTML manuscript export, EPUB 3 compile, print PDF compile, and DOCX compile are built into the backend (no Pandoc, no EbookLib). DOCX uses python-docx-ng (`import docx`); do not install stock `python-docx` beside it. CI validates fixture EPUBs with EPUBCheck (BSD-3-Clause; not a runtime dependency).
@@ -244,13 +244,16 @@ App-wide settings live in TOML (created automatically on first backend start):
 | Path | Purpose |
 |------|---------|
 | `$XDG_CONFIG_HOME/RubyQuill/config.toml` | App config (fallback `~/.config/RubyQuill/config.toml`) |
-| `$XDG_DATA_HOME/RubyQuill/` | Default projects directory (fallback `~/.local/share/RubyQuill/`) |
+| Platform data directory, or `$XDG_DATA_HOME/RubyQuill/` | Default `projects_dir` for local pointers, WAL, and git |
+| Documents/`RubyQuill` | Default manuscript folder. With `XDG_DATA_HOME` set, `$XDG_DATA_HOME/RubyQuill/manuscripts` |
 | `$XDG_CACHE_HOME/RubyQuill/fonts/` | Derived embed-font cache (fallback `~/.cache/RubyQuill/fonts/`) |
 
 Example first-run `config.toml` (duration defaults are commented out — uncomment to override):
 
 ```toml
 projects_dir = "/home/you/.local/share/RubyQuill"
+manuscripts_dir = "/home/you/Documents/RubyQuill"
+layout_version = 2
 # user_name = "you"
 # machine_name = "workstation"
 
@@ -298,7 +301,8 @@ secret_access_key = "YOUR_SECRET"
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `projects_dir` | `$XDG_DATA_HOME/RubyQuill` | Default project dir (machine-local roots; always used — see below) |
+| `projects_dir` | Platform data directory for RubyQuill | Machine-local root: pointers, `_wal/`, and git |
+| `manuscripts_dir` | Documents/`RubyQuill` | Default manuscript folder. A custom path on create still overrides this |
 | `user_name` | OS username or `local_admin` | Local actor id (locks, Restore Points, git) |
 | `machine_name` | hostname | Shown in lock negotiation dialogs |
 | `lock_stale` | `30m` | When a project edit lock is considered abandoned |
@@ -326,9 +330,9 @@ secret_access_key = "YOUR_SECRET"
 
 Durations accept bare seconds or `s` / `m` / `h` / `d` / `w` / `1y` (365d max) and are **round-tripped** to TOML in that suffixed form. Legacy `*_seconds` integer keys are still read, then rewritten as human keys on save. Change via **App Config** in the UI or `GET` / `PUT` `/api/config`. End-user prose: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html).
 
-Projects are addressed by a **URL-encoded slug** of the title (e.g. `My Novel` → `My%20Novel`). By default the full tree lives under `projects_dir/<slug>/`. With a **custom path** (cloud folder), manuscript content lives at that path while `projects_dir/<slug>/` still holds `_wal/`, the path pointer, and local git — **XDG / `projects_dir` disk space is always required** on each machine that opens the project.
+Projects are addressed by a **URL-encoded slug** of the title (e.g. `My Novel` → `My%20Novel`). The manuscript lives in `manuscripts_dir/<title>` by default, or at a custom path. `projects_dir/<slug>/` holds `_wal/`, the path pointer, and local git — **local `projects_dir` disk space is always required** on each machine that opens the project.
 
-**Shared** projects (custom path + project setting `shared: true`) use lock request/yield for handoff between computers or collaborators. Still **one writer at a time**. See the user manual *Cloud drives and shared projects*.
+**Shared** projects (`shared: true`) use lock request/yield for handoff between computers or collaborators. Still **one writer at a time**. Shared turns on automatically when the manuscript folder is inside a detected sync root. See the user manual *Cloud drives and shared projects*.
 
 ---
 
@@ -369,9 +373,9 @@ Archives must contain `rq.project_config.json`. New backups carry a `RubyQuill-b
 | Container UI blank / only API works | Static assets missing from image | Rebuild with `Containerfile`; confirm `/app/static/index.html` exists in the image |
 | `/help/` missing in container | Docs stage failed or image outdated | Rebuild with `Containerfile`; confirm `/app/static/help/index.html` exists in the image |
 | Stuck read-only | Another session holds the lock | Non-shared: **Force Acquire Lock** or wait for stale. Shared: **Request Edit Lock**; verify cloud sync before force. Do not delete `.rq.lock` unless you know no other writer is active |
-| Shared checkbox disabled | No custom path | Create/link with a custom folder path first |
+| Shared stayed off | Sync folder was not detected | Enable Shared in Project Settings → General |
 | Lock request never answers | Remote asleep or cloud paused | Resume sync; use sync-warning takeover only after verifying |
-| Config / projects in unexpected places | `XDG_*` env vars | Check `XDG_CONFIG_HOME` and `XDG_DATA_HOME`, or set `projects_dir` in `config.toml`. Custom-path projects still use local `projects_dir/<slug>/` for WAL/git |
+| Config / projects in unexpected places | `XDG_*` env vars | Check `XDG_CONFIG_HOME` and `XDG_DATA_HOME`, or set `projects_dir` and `manuscripts_dir` in `config.toml`. Every project uses local `projects_dir/<slug>/` for WAL and git |
 | Spellcheck always empty / errors | `spylls` not installed | Re-run `pip install -r requirements.txt` in the backend venv |
 | Proper names flagged as misspelled | Not in lore cards or project dict | Add a Story Bible card (name/aliases) or right-click **Add to Dictionary** |
 

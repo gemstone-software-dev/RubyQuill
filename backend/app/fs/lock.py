@@ -365,7 +365,7 @@ class LockService:
         requester_tab_id: str,
     ) -> LockRequestInfo:
         if not self.is_shared(project_slug):
-            raise ValueError("Lock request requires shared=true and a custom path")
+            raise ValueError("Lock request requires shared=true")
         existing = self.read(project_slug)
         if existing is None or self._is_stale(existing):
             raise ValueError("No active lock to request; acquire directly")

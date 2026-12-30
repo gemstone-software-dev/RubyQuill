@@ -15,9 +15,8 @@ from urllib.parse import unquote
 import tomli_w
 
 from app.app_config import (
-    APP_NAME,
+    app_data_dir,
     default_cloud_backup_credentials_file,
-    xdg_data_home,
 )
 from app.config import CloudBackupSettings, Settings, get_settings
 from app.fs.backup_restore import backup_project
@@ -51,7 +50,7 @@ class CloudCredentials:
 
 
 def cloud_backup_state_path() -> Path:
-    return xdg_data_home() / APP_NAME / "cloud_backup_state.json"
+    return app_data_dir() / "cloud_backup_state.json"
 
 
 def managed_credentials_path(settings: Settings | None = None) -> Path:

@@ -28,6 +28,7 @@ from app.app_config import (
     DEFAULT_WAL_MAX_FLUSH_SECONDS,
     default_cloud_backup_credentials_file,
     default_machine_name,
+    default_manuscripts_dir,
     default_projects_dir,
     default_user_name,
     load_app_config,
@@ -55,6 +56,7 @@ class Settings(BaseModel):
     """Runtime settings for the local RubyQuill server."""
 
     projects_dir: Path = Field(default_factory=default_projects_dir)
+    manuscripts_dir: Path = Field(default_factory=default_manuscripts_dir)
     default_user_id: str = DEFAULT_USER_ID
     user_name: str = Field(default_factory=default_user_name)
     machine_name: str = Field(default_factory=default_machine_name)
@@ -87,6 +89,7 @@ def settings_from_app_config(*, create_if_missing: bool = True) -> Settings:
     cb = cfg.get("cloud_backup") or {}
     return Settings(
         projects_dir=Path(str(cfg["projects_dir"])).expanduser(),
+        manuscripts_dir=Path(str(cfg["manuscripts_dir"])).expanduser(),
         user_name=str(cfg["user_name"]),
         machine_name=str(cfg["machine_name"]),
         default_user_id=str(cfg["user_name"]),
@@ -128,7 +131,14 @@ def settings_from_app_config(*, create_if_missing: bool = True) -> Settings:
 
 @lru_cache
 def get_settings() -> Settings:
-    return settings_from_app_config(create_if_missing=True)
+    settings = settings_from_app_config(create_if_missing=True)
+    # One-time split of combined project folders. Imported here to avoid a cycle.
+    from app.fs.layout_migrate import migrate_library
+
+    settings = migrate_library(settings)
+    settings.projects_dir.mkdir(parents=True, exist_ok=True)
+    settings.manuscripts_dir.mkdir(parents=True, exist_ok=True)
+    return settings
 
 
 def reload_settings() -> Settings:

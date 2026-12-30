@@ -31,6 +31,7 @@ LICENSE files in the local venv used for this audit):
 | websockets | BSD-3-Clause | |
 | httpx2 | BSD-3-Clause | Font download client; Starlette `TestClient` |
 | tomli-w | MIT | |
+| platformdirs | MIT | User documents, config, data, cache, and log directories |
 | python-multipart | Apache-2.0 | |
 | pytest | MIT | dev |
 | pytest-asyncio | Apache-2.0 | dev |

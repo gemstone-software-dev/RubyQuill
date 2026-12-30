@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-from app.app_config import APP_NAME, xdg_data_home
+from app.app_config import app_data_dir
 from app.auth import get_current_user
 from app.config import get_settings
 from app.fs.atomic import atomic_write_text
@@ -26,7 +26,7 @@ def current_session_cookie_name() -> str:
 
 
 def sessions_root() -> Path:
-    root = xdg_data_home() / APP_NAME / "sessions"
+    root = app_data_dir() / "sessions"
     root.mkdir(parents=True, exist_ok=True)
     return root
 

@@ -20,7 +20,6 @@ export function GeneralPanel({
   const [shared, setShared] = useState(Boolean(config.shared));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const hasCustomPath = Boolean(config.custom_path);
 
   useEffect(() => {
     if (!active) return;
@@ -34,7 +33,7 @@ export function GeneralPanel({
     setError(null);
     try {
       const patch: { author: string; shared?: boolean } = { author };
-      if (hasCustomPath) patch.shared = shared;
+      if (shared !== Boolean(config.shared)) patch.shared = shared;
       const res = await api.patchProjectConfig(projectSlug, patch);
       onSaved(res.project);
     } catch (e) {
@@ -82,32 +81,20 @@ export function GeneralPanel({
               onChange={(e) => setAuthor(e.target.value)}
             />
           </label>
-          {hasCustomPath && (
-            <label className="flex flex-col gap-1">
-              <span className="text-ink-700">Custom / cloud path</span>
-              <input
-                className="rounded border border-ink-200 bg-ink-50 px-2 py-1.5 text-ink-700"
-                value={config.custom_target_path || config.path || ""}
-                readOnly
-                disabled
-              />
-            </label>
-          )}
-          <label
-            className={`flex items-start gap-2 ${
-              hasCustomPath ? "" : "opacity-60"
-            }`}
-            title={
-              hasCustomPath
-                ? undefined
-                : "Shared mode requires a custom project path (cloud / shared folder)."
-            }
-          >
+          <label className="flex flex-col gap-1">
+            <span className="text-ink-700">Manuscript folder</span>
+            <input
+              className="rounded border border-ink-200 bg-ink-50 px-2 py-1.5 text-ink-700"
+              value={config.custom_target_path || config.path || ""}
+              readOnly
+              disabled
+            />
+          </label>
+          <label className="flex items-start gap-2">
             <input
               type="checkbox"
               className="mt-1"
               checked={shared}
-              disabled={!hasCustomPath}
               onChange={(e) => setShared(e.target.checked)}
             />
             <span>
@@ -115,12 +102,10 @@ export function GeneralPanel({
                 Shared (between computers or collaborators e.g. through cloud
                 drive)
               </span>
-              {!hasCustomPath && (
-                <span className="mt-1 block text-xs text-ink-500">
-                  Enable by creating or linking a project with a custom folder
-                  path.
-                </span>
-              )}
+              <span className="mt-1 block text-xs text-ink-500">
+                Turns on automatically when the manuscript folder is inside a
+                detected sync folder. You can also set it here.
+              </span>
             </span>
           </label>
           {error && <p className="text-sm text-red-700">{error}</p>}

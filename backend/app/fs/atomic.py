@@ -25,6 +25,94 @@ _BLOCK_TAGS = (
 )
 
 
+def _win_long_path(path: Path) -> str:
+    """Return a path string that can exceed the legacy Windows MAX_PATH limit."""
+    text = os.path.abspath(str(path))
+    if os.name != "nt" or text.startswith("\\\\?\\"):
+        return text
+    if text.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + text[2:]
+    return "\\\\?\\" + text
+
+
+def fs_path(path: Path | str) -> str:
+    """Filesystem path string, using the Windows long-path prefix when needed."""
+    return _win_long_path(Path(path))
+
+
+def path_is_file(path: Path | str) -> bool:
+    return os.path.isfile(fs_path(path))
+
+
+def path_is_dir(path: Path | str) -> bool:
+    return os.path.isdir(fs_path(path))
+
+
+def path_exists(path: Path | str) -> bool:
+    return os.path.exists(fs_path(path))
+
+
+def path_mkdir(path: Path | str) -> None:
+    os.makedirs(fs_path(path), exist_ok=True)
+
+
+def path_open(path: Path | str, mode: str = "r", encoding: str = "utf-8"):
+    return open(fs_path(path), mode, encoding=encoding)
+
+
+def path_glob(directory: Path, pattern: str) -> list[Path]:
+    """List *directory* children matching *pattern*, including long Windows paths."""
+    import glob as glob_mod
+
+    root = Path(directory)
+    matches = glob_mod.glob(os.path.join(fs_path(root), pattern))
+    out: list[Path] = []
+    for match in matches:
+        name = os.path.basename(match)
+        out.append(root / name)
+    return out
+
+
+def path_unlink(path: Path | str, *, missing_ok: bool = False) -> None:
+    try:
+        os.unlink(fs_path(path))
+    except FileNotFoundError:
+        if not missing_ok:
+            raise
+
+
+def path_iterdir(directory: Path) -> list[Path]:
+    root = Path(directory)
+    try:
+        names = os.listdir(fs_path(root))
+    except FileNotFoundError:
+        return []
+    return [root / name for name in names]
+
+
+def path_rmdir(path: Path | str) -> None:
+    os.rmdir(fs_path(path))
+
+
+def path_walk_dirs(root: Path, name_suffix: str) -> list[Path]:
+    """Return directories under *root* whose names end with *name_suffix*."""
+    found: list[Path] = []
+    start = fs_path(root)
+    prefix = "\\\\?\\"
+    unc_prefix = "\\\\?\\UNC\\"
+    for dirpath, dirnames, _filenames in os.walk(start):
+        for name in dirnames:
+            if not name.endswith(name_suffix):
+                continue
+            raw = os.path.join(dirpath, name)
+            if raw.startswith(unc_prefix):
+                raw = "\\\\" + raw[len(unc_prefix) :]
+            elif raw.startswith(prefix):
+                raw = raw[len(prefix) :]
+            found.append(Path(raw))
+    return found
+
+
 def atomic_write_text(path: Path, content: str, encoding: str = "utf-8") -> None:
     """Write *content* to *path* atomically.
 
@@ -33,14 +121,17 @@ def atomic_write_text(path: Path, content: str, encoding: str = "utf-8") -> None
     target the same path concurrently (e.g. React Strict Mode double-fetch).
     """
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    parent = path.parent
+    parent_fs = _win_long_path(parent)
+    os.makedirs(parent_fs, exist_ok=True)
 
     fd, tmp_name = tempfile.mkstemp(
         prefix=f".{path.name}.",
         suffix=".tmp",
-        dir=str(path.parent),
+        dir=parent_fs,
     )
-    tmp = Path(tmp_name)
+    tmp_fs = tmp_name
+    target_fs = _win_long_path(path)
     try:
         with os.fdopen(fd, "w", encoding=encoding, newline="\n") as fh:
             fh.write(content)
@@ -48,17 +139,17 @@ def atomic_write_text(path: Path, content: str, encoding: str = "utf-8") -> None
                 fh.write("\n")
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        os.replace(tmp_fs, target_fs)
     except Exception:
         try:
-            tmp.unlink(missing_ok=True)
+            os.unlink(tmp_fs)
         except OSError:
             pass
         raise
 
     # Best-effort directory fsync so the rename itself is durable.
     try:
-        dir_fd = os.open(str(path.parent), os.O_RDONLY)
+        dir_fd = os.open(parent_fs, os.O_RDONLY)
         try:
             os.fsync(dir_fd)
         finally:

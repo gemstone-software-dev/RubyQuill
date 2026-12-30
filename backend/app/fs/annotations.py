@@ -12,7 +12,20 @@ from typing import Any
 
 from app.auth import get_current_user
 from app.config import Settings, get_settings
-from app.fs.atomic import atomic_write_text
+from app.fs.atomic import (
+    atomic_write_text,
+    fs_path,
+    path_exists,
+    path_glob,
+    path_is_dir,
+    path_is_file,
+    path_iterdir,
+    path_mkdir,
+    path_open,
+    path_rmdir,
+    path_unlink,
+    path_walk_dirs,
+)
 from app.fs.paths import resolve_project
 from app.fs.tree import find_scene_paths
 from app.uuid7 import uuid7_str
@@ -49,7 +62,7 @@ def annotations_dir_for_scene(
     html_path, _meta_path = paths
     path = html_path.parent / f"{scene_id}.annotations"
     if create:
-        path.mkdir(parents=True, exist_ok=True)
+        path_mkdir(path)
     return path
 
 
@@ -79,19 +92,19 @@ def _find_annotation_path(
     root = resolve_project(project_slug, settings)
     # Prefer legacy project-root store if still present (pre-layout-fix).
     legacy = root / "_annotations" / f"{annotation_id}.json"
-    if legacy.is_file():
+    if path_is_file(legacy):
         return legacy
-    for directory in root.rglob("*.annotations"):
-        if not directory.is_dir():
+    for directory in path_walk_dirs(root, ".annotations"):
+        if not path_is_dir(directory):
             continue
         candidate = directory / f"{annotation_id}.json"
-        if candidate.is_file():
+        if path_is_file(candidate):
             return candidate
     return None
 
 
 def _read_json(path: Path) -> dict[str, Any]:
-    with open(path, encoding="utf-8") as fh:
+    with path_open(path) as fh:
         data = json.load(fh)
     if not isinstance(data, dict):
         raise ValueError(f"Invalid annotation JSON: {path}")
@@ -112,10 +125,10 @@ def migrate_legacy_root_annotations(
     """Move project-root ``_annotations/*.json`` into per-scene dirs. Returns count."""
     root = resolve_project(project_slug, settings)
     legacy_dir = root / "_annotations"
-    if not legacy_dir.is_dir():
+    if not path_is_dir(legacy_dir):
         return 0
     moved = 0
-    for path in list(legacy_dir.glob("*.json")):
+    for path in path_glob(legacy_dir, "*.json"):
         try:
             data = _read_json(path)
         except (OSError, ValueError, json.JSONDecodeError):
@@ -130,15 +143,15 @@ def migrate_legacy_root_annotations(
             )
         except FileNotFoundError:
             continue
-        if not dest.exists():
-            shutil.move(str(path), str(dest))
+        if not path_exists(dest):
+            shutil.move(fs_path(path), fs_path(dest))
             moved += 1
         else:
-            path.unlink(missing_ok=True)
+            path_unlink(path, missing_ok=True)
     # Remove empty legacy dir
     try:
-        if legacy_dir.is_dir() and not any(legacy_dir.iterdir()):
-            legacy_dir.rmdir()
+        if path_is_dir(legacy_dir) and not path_iterdir(legacy_dir):
+            path_rmdir(legacy_dir)
     except OSError:
         pass
     return moved
@@ -171,9 +184,9 @@ def list_for_scene(
     except FileNotFoundError:
         raise
     out: list[dict[str, Any]] = []
-    if not directory.is_dir():
+    if not path_is_dir(directory):
         return out
-    for path in directory.glob("*.json"):
+    for path in path_glob(directory, "*.json"):
         try:
             data = _read_json(path)
         except (OSError, ValueError, json.JSONDecodeError):
@@ -278,14 +291,14 @@ def delete_annotation(
     path = _find_annotation_path(project_slug, annotation_id, settings=settings)
     if path is None:
         raise FileNotFoundError(f"Annotation not found: {annotation_id}")
-    path.unlink()
+    path_unlink(path)
     # Remove empty annotations dir
     parent = path.parent
     try:
-        if parent.is_dir() and parent.name.endswith(".annotations") and not any(
-            parent.iterdir()
+        if path_is_dir(parent) and parent.name.endswith(".annotations") and not path_iterdir(
+            parent
         ):
-            parent.rmdir()
+            path_rmdir(parent)
     except OSError:
         pass
 
@@ -303,10 +316,10 @@ def read_annotations_bundle(
         )
     except FileNotFoundError:
         return []
-    if not directory.is_dir():
+    if not path_is_dir(directory):
         return []
     out: list[dict[str, Any]] = []
-    for path in directory.glob("*.json"):
+    for path in path_glob(directory, "*.json"):
         try:
             out.append(_read_json(path))
         except (OSError, ValueError, json.JSONDecodeError):
@@ -346,8 +359,8 @@ def remove_annotations_dir(
         )
     except FileNotFoundError:
         return
-    if directory.is_dir():
-        shutil.rmtree(directory, ignore_errors=True)
+    if path_is_dir(directory):
+        shutil.rmtree(fs_path(directory), ignore_errors=True)
 
 
 def migrate_marks_from_html(

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { openHelp } from "@/lib/help";
 import { saveBackupBlob } from "@/lib/downloadBackup";
+import { openProjectReady } from "@/lib/openProject";
 import { getTabId, patchAppSession } from "@/lib/session";
 import { Icon } from "@/components/ui/Icon";
 
@@ -70,7 +71,7 @@ export function ProjectHome({ onOpened }: Props) {
     setError(null);
     try {
       const tabId = getTabId();
-      const result = await api.openProject(slug, undefined, tabId);
+      const result = await openProjectReady(slug, undefined, tabId);
       await patchAppSession({ open_project_slug: slug, active_tab_id: tabId });
       onOpened({ slug, title: projectTitle, result });
     } catch (e) {
@@ -95,7 +96,7 @@ export function ProjectHome({ onOpened }: Props) {
         shared: false,
       });
       const tabId = getTabId();
-      const result = await api.openProject(project.slug, undefined, tabId);
+      const result = await openProjectReady(project.slug, undefined, tabId);
       await patchAppSession({
         open_project_slug: project.slug,
         active_tab_id: tabId,
@@ -119,7 +120,7 @@ export function ProjectHome({ onOpened }: Props) {
     try {
       const { project } = await api.linkProject(path);
       const tabId = getTabId();
-      const result = await api.openProject(project.slug, undefined, tabId);
+      const result = await openProjectReady(project.slug, undefined, tabId);
       await patchAppSession({
         open_project_slug: project.slug,
         active_tab_id: tabId,

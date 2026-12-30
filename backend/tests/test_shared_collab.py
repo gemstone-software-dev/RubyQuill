@@ -46,14 +46,19 @@ def test_custom_path_keeps_wal_local(settings, user_id, tmp_path):
     assert cfg["shared"] is False
 
 
-def test_shared_requires_custom_path(settings, user_id):
-    try:
-        create_project_layout(
-            user_id, title="No Share", settings=settings, shared=True
-        )
-        assert False, "expected ValueError"
-    except ValueError:
-        pass
+def test_default_project_uses_manuscripts_dir(settings, user_id):
+    content = create_project_layout(
+        user_id, title="Library Novel", settings=settings, shared=True
+    )
+    slug = "Library%20Novel"
+    assert content.parent == settings.manuscripts_dir
+    assert has_custom_path(slug, settings)
+    assert (project_local_dir(slug, settings) / "_wal").is_dir()
+    assert (project_local_dir(slug, settings) / ".git").is_dir()
+    assert not (content / "_wal").exists()
+    assert not (content / ".git").exists()
+    cfg = json.loads((content / "rq.project_config.json").read_text(encoding="utf-8"))
+    assert cfg["shared"] is True
 
 
 def test_link_existing_project(settings, user_id, tmp_path):

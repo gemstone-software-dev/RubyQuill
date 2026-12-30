@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import getpass
+import io
 import os
 import re
 import socket
@@ -10,6 +11,7 @@ import tomllib
 from pathlib import Path
 from typing import Any, Union
 
+import platformdirs
 import tomli_w
 
 from app.duration import DurationError, format_duration, parse_duration
@@ -182,41 +184,86 @@ def default_machine_name() -> str:
     return name or "localhost"
 
 
-def xdg_config_home() -> Path:
-    raw = os.environ.get("XDG_CONFIG_HOME")
-    if raw:
+def _env_dir(name: str) -> Path | None:
+    raw = os.environ.get(name)
+    if raw and str(raw).strip():
         return Path(raw).expanduser()
-    return Path.home() / ".config"
+    return None
+
+
+def app_config_dir() -> Path:
+    """Per-user config directory. ``XDG_CONFIG_HOME`` wins on every OS."""
+    base = _env_dir("XDG_CONFIG_HOME")
+    if base is not None:
+        return base / APP_NAME
+    return Path(platformdirs.user_config_path(APP_NAME, appauthor=False))
+
+
+def app_data_dir() -> Path:
+    """Per-user data directory. ``XDG_DATA_HOME`` wins on every OS."""
+    base = _env_dir("XDG_DATA_HOME")
+    if base is not None:
+        return base / APP_NAME
+    return Path(platformdirs.user_data_path(APP_NAME, appauthor=False))
+
+
+def app_cache_dir() -> Path:
+    """Per-user cache directory. ``XDG_CACHE_HOME`` wins on every OS."""
+    base = _env_dir("XDG_CACHE_HOME")
+    if base is not None:
+        return base / APP_NAME
+    return Path(platformdirs.user_cache_path(APP_NAME, appauthor=False))
+
+
+def app_log_dir() -> Path:
+    """Per-user log directory."""
+    base = _env_dir("XDG_STATE_HOME")
+    if base is not None:
+        return base / APP_NAME / "log"
+    return Path(platformdirs.user_log_path(APP_NAME, appauthor=False))
+
+
+def xdg_config_home() -> Path:
+    """Parent of the app config directory (XDG override, else platform parent)."""
+    return app_config_dir().parent
 
 
 def xdg_data_home() -> Path:
-    raw = os.environ.get("XDG_DATA_HOME")
-    if raw:
-        return Path(raw).expanduser()
-    return Path.home() / ".local" / "share"
+    """Parent of the app data directory (XDG override, else platform parent)."""
+    return app_data_dir().parent
 
 
 def xdg_cache_home() -> Path:
-    raw = os.environ.get("XDG_CACHE_HOME")
-    if raw:
-        return Path(raw).expanduser()
-    return Path.home() / ".cache"
+    """Parent of the app cache directory (XDG override, else platform parent)."""
+    return app_cache_dir().parent
 
 
 def font_cache_dir() -> Path:
-    return xdg_cache_home() / APP_NAME / "fonts"
+    return app_cache_dir() / "fonts"
 
 
 def default_projects_dir() -> Path:
-    return xdg_data_home() / APP_NAME
+    """Machine-local project root: pointers, WAL, and local git."""
+    return app_data_dir()
+
+
+def default_manuscripts_dir() -> Path:
+    """Default folder for new manuscript trees.
+
+    When ``XDG_DATA_HOME`` is set (container, tests), manuscripts stay under
+    that data root. Otherwise they default to the user's Documents folder.
+    """
+    if _env_dir("XDG_DATA_HOME") is not None:
+        return app_data_dir() / "manuscripts"
+    return Path(platformdirs.user_documents_path()) / APP_NAME
 
 
 def app_config_path() -> Path:
-    return xdg_config_home() / APP_NAME / "config.toml"
+    return app_config_dir() / "config.toml"
 
 
 def default_cloud_backup_credentials_file() -> str:
-    return str(xdg_config_home() / APP_NAME / "cloud_backup.credentials.toml")
+    return str(app_config_dir() / "cloud_backup.credentials.toml")
 
 
 def default_cloud_backup_config() -> dict[str, Any]:
@@ -374,6 +421,11 @@ def resolve_app_config(raw: dict[str, Any]) -> dict[str, Any]:
     projects = str(
         Path(str(raw.get("projects_dir") or default_projects_dir())).expanduser()
     )
+    manuscripts = str(
+        Path(
+            str(raw.get("manuscripts_dir") or default_manuscripts_dir())
+        ).expanduser()
+    )
 
     user_name = str(raw.get("user_name") or default_user_name()).strip() or default_user_name()
     machine_name = (
@@ -383,9 +435,15 @@ def resolve_app_config(raw: dict[str, Any]) -> dict[str, Any]:
 
     out: dict[str, Any] = {
         "projects_dir": projects,
+        "manuscripts_dir": manuscripts,
         "user_name": user_name,
         "machine_name": machine_name,
     }
+    layout_raw = raw.get("layout_version", 1)
+    try:
+        out["layout_version"] = int(layout_raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("layout_version must be an integer") from exc
 
     for human, (legacy, default_display, default_seconds) in _DURATION_SPECS.items():
         display, seconds = _pick_duration(
@@ -415,15 +473,37 @@ def resolve_app_config(raw: dict[str, Any]) -> dict[str, Any]:
 
 def default_app_config() -> dict[str, Any]:
     """Resolved defaults (used when keys are omitted)."""
-    return resolve_app_config({"projects_dir": str(default_projects_dir())})
+    return resolve_app_config(
+        {
+            "projects_dir": str(default_projects_dir()),
+            "manuscripts_dir": str(default_manuscripts_dir()),
+            "layout_version": 2,
+        }
+    )
 
 
-def default_config_toml_text(projects_dir: str | None = None) -> str:
-    """First-run config file: projects_dir live; duration defaults commented out."""
+def default_config_toml_text(
+    projects_dir: str | None = None,
+    manuscripts_dir: str | None = None,
+) -> str:
+    """First-run config file: directory keys live; duration defaults commented out."""
     root = str(Path(projects_dir or default_projects_dir()).expanduser())
+    manuscripts = str(
+        Path(manuscripts_dir or default_manuscripts_dir()).expanduser()
+    )
+    buf = io.BytesIO()
+    tomli_w.dump(
+        {
+            "projects_dir": root,
+            "manuscripts_dir": manuscripts,
+            "layout_version": 2,
+        },
+        buf,
+    )
+    live = buf.getvalue().decode("utf-8").rstrip() + "\n"
     return (
-        f'projects_dir = "{root}"\n'
-        f'# user_name = "{default_user_name()}"\n'
+        live
+        + f'# user_name = "{default_user_name()}"\n'
         f'# machine_name = "{default_machine_name()}"\n'
         "\n"
         "# Durations: seconds, or 30m / 12h / 7d / 2w / 1y (max 1y = 365d)\n"
@@ -500,8 +580,10 @@ def _normalize_updates(updates: dict[str, Any]) -> dict[str, Any]:
             else:
                 raw[human] = _display_for_seconds(seconds, default_display)
             raw.pop(key, None)
-        elif key == "projects_dir":
+        elif key in ("projects_dir", "manuscripts_dir"):
             raw[key] = str(Path(str(value)).expanduser())
+        elif key == "layout_version":
+            raw[key] = int(value)
         elif key in ("user_name", "machine_name"):
             cleaned = str(value).strip()
             if not cleaned:
@@ -531,9 +613,12 @@ def save_app_config(config: dict[str, Any]) -> Path:
     resolved = resolve_app_config(config)
     payload: dict[str, Any] = {
         "projects_dir": resolved["projects_dir"],
+        "manuscripts_dir": resolved["manuscripts_dir"],
         "user_name": resolved["user_name"],
         "machine_name": resolved["machine_name"],
     }
+    if int(resolved.get("layout_version") or 1) >= 2:
+        payload["layout_version"] = int(resolved["layout_version"])
     for human in _DURATION_SPECS:
         payload[human] = resolved[human]
     payload["cloud_backup"] = cloud_backup_toml_payload(resolved["cloud_backup"])

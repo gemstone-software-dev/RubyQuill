@@ -20,7 +20,7 @@ On-disk layouts and schemas: [`SPEC.md`](./SPEC.md). HTTP/WebSocket contracts: [
 |-------|--------|------|
 | **Frontend SPA** | React 18 + TypeScript + Vite 8 + Tailwind; TipTap 3; shadcn/ui (Radix); `react-resizable-panels`; DnD binder | Editor UI, binder, inspector, metrics, WS/HTTP clients |
 | **Backend** | Python 3.12+ / FastAPI / WebSockets; Dulwich for Git checkpoints | All filesystem I/O, WAL, locks, Git, spellcheck, assets/fonts, (future) compile |
-| **Storage** | Flat HTML + JSON under configurable `projects_dir` | Canonical manuscript + Story Bible |
+| **Storage** | Manuscripts under `manuscripts_dir` (default Documents/`RubyQuill`); local pointers, WAL, and git under `projects_dir` | Canonical manuscript + Story Bible |
 
 **IDE layout:** Binder (~22%) | Editor (~50%) | Story Bible Inspector (~28%, collapsible via toolbar or `Ctrl+\`).
 
@@ -32,8 +32,8 @@ On-disk layouts and schemas: [`SPEC.md`](./SPEC.md). HTTP/WebSocket contracts: [
 - App-wide session store under XDG (see SPEC). `GET`/`POST` `/api/session` ensures cookie + store; lazy GC by `session_store_ttl`; `PATCH` refreshes `last_seen_at` and optional tab/project fields.
 - Local identity: `config.toml` `user_name` / `machine_name`. Project **`owner`** gates rename/delete/overwrite; edit lock does not transfer ownership (transfer is future work).
 - On project open, backend verifies `.rq.lock`. **One writer only** — ownership by `tab_id`. Same-tab reload resumes write; a second tab opens **read-only**.
-- **Default or custom path with `shared: false`:** “Force Acquire Lock.”
-- **Custom path + `shared: true`:** Request/Yield/Deny via `.rq.lock.req`; force only after sync-warning or stale; `lock_id` fencing; Dulwich `_meta/rq-git.bundle` on RP/yield.
+- **`shared: false`:** “Force Acquire Lock.”
+- **`shared: true`:** Request/Yield/Deny via `.rq.lock.req`; force only after sync-warning or stale; `lock_id` fencing. History is published to `_meta/rq-git.bundle` after every commit.
 - Heartbeat / WS send `{ session_id, tab_id, active? }`. Shared mode rewrites disk `heartbeat_at` only when active (throttled). Lock is **stale** after `lock_stale` (default 30m).
 - **Close / switch:** checkpoint (git on explicit Save/Close), `POST .../lock/release`, tear down WS, clear app session project. `beforeunload` best-effort beacon flush when holding the lock.
 

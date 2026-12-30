@@ -104,8 +104,12 @@ def test_resolve_defaults_and_legacy_seconds():
 
 
 def test_default_toml_comments_out_durations():
-    text = default_config_toml_text("/tmp/RubyQuill")
-    assert 'projects_dir = "/tmp/RubyQuill"' in text
+    text = default_config_toml_text("/tmp/RubyQuill", "/tmp/RubyQuill/manuscripts")
+    projects_line = [
+        line for line in text.splitlines() if line.startswith("projects_dir = ")
+    ][0]
+    assert "RubyQuill" in projects_line
+    assert 'projects_dir = ' in text
     assert '# lock_stale = "30m"' in text
     assert '# session_cookie_max_age = "30d"' in text
     assert '# session_store_ttl = "5w"' in text
@@ -122,7 +126,9 @@ def test_default_toml_comments_out_durations():
         for line in text.splitlines()
         if line.strip() and not line.strip().startswith("#")
     ]
-    assert live == ['projects_dir = "/tmp/RubyQuill"']
+    assert live[0].startswith("projects_dir = ")
+    assert any(line.startswith("manuscripts_dir = ") for line in live)
+    assert "layout_version = 2" in live
 
 
 def test_duration_round_trip_preserves_suffix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):

@@ -214,16 +214,23 @@ def restore_project(
                 content = resolve_project(slug, settings)
             except FileNotFoundError:
                 content = target
-            if content.resolve() == target.resolve():
-                shutil.rmtree(target)
-            else:
+            if content.resolve() != target.resolve() and content.is_dir():
+                library = settings.manuscripts_dir.resolve()
+                try:
+                    in_library = content.resolve().is_relative_to(library)
+                except (OSError, ValueError):
+                    in_library = False
+                if in_library:
+                    shutil.rmtree(content)
+            if target.exists():
                 shutil.rmtree(target)
             overwritten = True
 
-        # Restores always land as local (non-custom) projects; shared off.
+        # Restores land in the manuscript library with local WAL and git.
         config["slug"] = slug
         config["title"] = title
         config["shared"] = False
+        config.pop("shared_manual", None)
         # Next read-write open migrates leftover in-scene break pills.
         config.pop("scene_breaks_as_scenes", None)
         # Every restore lands on this install, so the current user becomes owner.
@@ -234,16 +241,47 @@ def restore_project(
             encoding="utf-8",
         )
 
-        staging = target.with_name(target.name + ".restoring.tmp")
+        from app.fs.paths import allocate_manuscript_dir, wal_dir, write_custom_path_pointer
+
+        content = allocate_manuscript_dir(title, settings)
+        # Stage beside the library under a short name so Windows paths stay
+        # within reach of tools that still honor MAX_PATH.
+        staging = settings.manuscripts_dir / ".rq-restoring"
         if staging.exists():
             shutil.rmtree(staging)
         shutil.copytree(project_src, staging)
-        staging.rename(target)
+        staging.rename(content)
+
+        target.mkdir(parents=True, exist_ok=True)
+        write_custom_path_pointer(slug, content, settings)
+        wal_dir(slug, settings)
+
+        bundled_git = content / ".git"
+        local_git = target / ".git"
+        bundle = content / "_meta" / "rq-git.bundle"
+        if bundled_git.is_dir():
+            shutil.move(str(bundled_git), str(local_git))
+            from dulwich.repo import Repo
+
+            repo = Repo(controldir=str(local_git), worktree=str(content))
+            git_config = repo.get_config()
+            git_config.set((b"core",), b"worktree", str(content).encode("utf-8"))
+            git_config.write_to_path()
+        elif bundle.is_file():
+            from app.fs.gitops import import_git_bundle
+
+            import_git_bundle(slug, settings, update_worktree=False)
+        else:
+            from app.fs.gitops import init_project_repo
+
+            init_project_repo(
+                slug, author_user_id=settings.user_name, settings=settings
+            )
 
         return RestoreResult(
             slug=slug,
             title=str(config.get("title", title)),
-            path=str(target),
+            path=str(content),
             overwritten=overwritten,
             config=config,
         )

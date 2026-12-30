@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from app.app_config import APP_NAME, xdg_data_home
+from app.app_config import app_data_dir
 from app.fs.atomic import atomic_write_text
 
 INSTANCE_ID_FILENAME = "instance_id.json"
@@ -19,7 +19,7 @@ _ALNUM = string.ascii_lowercase + string.digits
 
 
 def instance_id_path() -> Path:
-    root = xdg_data_home() / APP_NAME
+    root = app_data_dir()
     root.mkdir(parents=True, exist_ok=True)
     return root / INSTANCE_ID_FILENAME
 

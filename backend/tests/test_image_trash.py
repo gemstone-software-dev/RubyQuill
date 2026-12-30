@@ -70,7 +70,9 @@ def test_soft_delete_restore_empty_image(settings: Settings, monkeypatch) -> Non
         i["id"] == token and i["trash_type"] == "image" for i in trash.json()["items"]
     )
 
-    root = settings.projects_dir / slug
+    from app.fs.paths import project_content_dir
+
+    root = project_content_dir(slug, settings)
     assert (root / "_trash" / f"{token}.image.json").is_file()
     assert (root / "_trash" / "assets" / "images" / f"{token}__{name}").is_file()
 

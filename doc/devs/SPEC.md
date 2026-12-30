@@ -12,7 +12,8 @@ This document is the canonical reference for paths, file naming, and on-disk JSO
 | Path | Purpose |
 |------|---------|
 | `$XDG_CONFIG_HOME/RubyQuill/config.toml` | App config (fallback `~/.config/RubyQuill/config.toml`) |
-| `$XDG_DATA_HOME/RubyQuill/` | Default `projects_dir` (fallback `~/.local/share/RubyQuill/`) |
+| Platform data dir / `$XDG_DATA_HOME/RubyQuill/` | Default `projects_dir`: machine-local pointers, WAL, and git |
+| Documents/`RubyQuill` | Default `manuscripts_dir` on a desktop. When `XDG_DATA_HOME` is set, `$XDG_DATA_HOME/RubyQuill/manuscripts` |
 | `$XDG_CACHE_HOME/RubyQuill/fonts/` | Derived embed-font cache (fallback `~/.cache/RubyQuill/fonts/`) |
 | `$XDG_DATA_HOME/RubyQuill/instance_id.json` | Stable per-data-dir instance id used to namespace the session cookie |
 | `$XDG_DATA_HOME/RubyQuill/sessions/<session_id>.json` | App-wide session store files |
@@ -23,7 +24,9 @@ Durations use a shared parser: bare seconds or `30m` / `12h` / `7d` / `2w` / `1y
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `projects_dir` | `$XDG_DATA_HOME/RubyQuill` | Default project dir (machine-local roots) |
+| `projects_dir` | Platform data directory for RubyQuill | Machine-local root: pointers, `_wal/`, and local git |
+| `manuscripts_dir` | Documents/`RubyQuill` | Default folder for manuscript trees. `XDG_DATA_HOME` keeps this under the data root |
+| `layout_version` | `2` | `2` means the split layout. Missing or `1` triggers a one-time migration |
 | `user_name` | OS username or `local_admin` | Local actor id (locks, RPs, git) |
 | `machine_name` | hostname | Displayed in lock negotiation |
 | `lock_stale` | `30m` | Edit lock abandoned without heartbeat |
@@ -89,16 +92,18 @@ Projects are addressed by a **URL-encoded slug** of the title (`urllib.parse.quo
 - `"My Novel"` → `My%20Novel`
 - `"My_Novel"` → `My_Novel` (distinct from the above)
 
-Each slug always has a **machine-local** directory under `projects_dir`. Content may live there or at a **custom path** (cloud / shared folder) pointed to by `.rq.custom.path.json`:
+Each slug always has a **machine-local** directory under `projects_dir` and a **manuscript** directory. The local folder holds `.rq.custom.path.json` pointing at the manuscript:
 
 ```json
-{ "target_path": "/path/to/CloudDrive/My Novel" }
+{ "target_path": "/path/to/Documents/RubyQuill/My Novel" }
 ```
 
-- `project_local_dir` → `projects_dir/<slug>/` — always contains `_wal/`; with a custom path also `.rq.custom.path.json` and `.git/`
-- `project_content_dir` → custom `target_path` if present, else `project_local_dir` — manuscript, config, locks, `_meta/`
+- `project_local_dir` → `projects_dir/<slug>/` — `_wal/`, `.rq.custom.path.json`, and `.git/`
+- `project_content_dir` → the pointer’s `target_path` — manuscript, config, locks, `_meta/` including `rq-git.bundle`
 
-**Shared collaboration** requires both a custom path and `shared: true` in `rq.project_config.json` (default `false`). UI label: *Shared (between computers or collaborators e.g. through cloud drive)*.
+New manuscripts default to `manuscripts_dir/<title>`. A custom path remains an override. After every commit, RubyQuill publishes a full git bundle, then an incremental bundle whose prerequisite is the previously published tip. Opening a project imports that bundle.
+
+**Shared** is `shared: true` in `rq.project_config.json`. It turns on automatically when the manuscript folder is inside a detected sync root, unless the writer set Shared by hand (`shared_manual`). UI label: *Shared (between computers or collaborators e.g. through cloud drive)*.
 
 API routes use the slug. An internal UUIDv7 `id` is stored in `rq.project_config.json`.
 
@@ -106,22 +111,26 @@ API routes use the slug. An internal UUIDv7 `id` is stored in `rq.project_config
 
 ## 3. Project directory tree
 
-Default (content = local):
+Local folder and manuscript folder:
 
 ```text
-~/.local/share/RubyQuill/My%20Novel/
-├── .git/
+<projects_dir>/My%20Novel/
+├── .rq.custom.path.json            # Pointer to the manuscript folder
+├── .git/                           # Local history; core.worktree is the manuscript
+└── _wal/                           # Always machine-local
+    ├── 0195f8a2-7c4b-7...ndjson    # Append-only ProseMirror Step WAL per scene
+    ├── active_chapter_edit.json    # Open Chapter Edit session sidecar
+    └── chapter_<id>.html/.ndjson   # Stitched chapter buffer + WAL
+
+<manuscripts_dir>/My Novel/
 ├── .rq.lock                        # Active tab lock file
 ├── .rq.lock.req                    # Shared: lock request semaphore
 ├── rq.project_config.json          # Project settings, styles, fonts, compile targets
-├── _wal/                           # Always machine-local (even with custom path)
-│   ├── 0195f8a2-7c4b-7...ndjson    # Append-only ProseMirror Step WAL per scene
-│   ├── active_chapter_edit.json    # Open Chapter Edit session sidecar
-│   └── chapter_<id>.html/.ndjson   # Stitched chapter buffer + WAL
 ├── _meta/
 │   ├── restore_points.json         # Intentional revision timeline (Save/Close/Compare)
-│   ├── rq-git.bundle               # Shared: Dulwich git bundle
-│   └── rq-git.json                 # Shared: { git_sha, created_at, machine_name, ... }
+│   ├── rq-git.bundle               # Full Dulwich git bundle
+│   ├── rq-git.inc.bundle           # Incremental bundle after the first publish
+│   └── rq-git.json                 # { git_sha, base_sha, incremental, ... }
 ├── _trash/                         # Soft-deleted scenes and lore cards (never hard-unlink)
 │   └── _folder.json
 ├── _lineage/                       # Combine/split/rewrite id maps + parked scene payloads (not trash)
@@ -318,7 +327,8 @@ Default seed on project create:
 |-------|--------|
 | `owner` | Project controller (rename/delete/overwrite). Seeded at create from `user_name`. Ownership transfer is future work. |
 | `author` | Export byline (`<$author>`). Independent of lock actor. |
-| `shared` | Default `false`. Requires custom path. Enables lock negotiation + git bundle sync. |
+| `shared` | Default `false`. Enables lock negotiation. Auto-enabled inside a detected sync root unless `shared_manual` is set. Git bundles are published for every project. |
+| `shared_manual` | Set when the writer toggles Shared, so a later open does not override that choice. |
 
 Existing projects migrate missing `owner` from `author`/`user_name`, `shared: false`, `odt` out of `compile_targets`, missing `docx_mode` / `docx_manuscript_font` / `docx_scene_break` / `docx_embed_fonts` defaults, missing manuscript contact fields as empty strings, and drop `export.odt_style` from `custom_styles` on open.
 
@@ -680,5 +690,5 @@ written into scene HTML. Compile ignores the annotation store. Legacy
 
 - **Backup:** zip of the project content directory (excludes lock files, `_wal/`, custom-path pointer). Archive comment is `RubyQuill-backup;v1`. Suggested download name `{title}-YYYY-MM-DD.zip` (UTC date; human title, not slug).
 - **Recovery kit** (injected at archive root, not stored in the live project tree): `Recover_my_manuscript.txt`, `recover_manuscript.py`, `recover_manuscript.ps1`. Scripts walk `_folder.json` order, emit H1/H2/H3 + `section-break` / `chapter-break` / `scene-break` separators, accept an output filepath, and leave `assets/images/` for manual recovery.
-- **Restore:** valid zip; must contain `rq.project_config.json`. Zip comment must start with `RubyQuill-backup;` **or** be empty/absent (legacy). Wrong non-empty comment → reject. Recovery kit files are stripped before writing into `projects_dir`. Existing slug → **409** unless `confirm_overwrite=true` (delete-and-replace). `new_title` restores as a new project (new slug) without deleting the source. Legacy `.rquill` uploads remain accepted.
+- **Restore:** valid zip; must contain `rq.project_config.json`. Zip comment must start with `RubyQuill-backup;` **or** be empty/absent (legacy). Wrong non-empty comment → reject. Recovery kit files are stripped before writing into `projects_dir`. Restore writes the manuscript under `manuscripts_dir` and creates the local pointer, WAL, and git. If the archive contains `_meta/rq-git.bundle`, that history is imported. Existing slug → **409** unless `confirm_overwrite=true` (delete-and-replace). `new_title` restores as a new project (new slug) without deleting the source. Legacy `.rquill` uploads remain accepted.
 - **Cloud backup (optional):** Same zip uploaded via the MinIO Python SDK to S3-compatible storage (thin adapter in `app.fs.s3_compat`). Only the open lock holder uploads. Object key `{prefix}{title}/{title}-YYYYMMDD-HHMMSSffffffZ.zip` where `{title}` is the URL-decoded project slug (filesystem `My%20Novel` → `My Novel`; `/`/`\` replaced with `_`). Prefix is normalized (no leading slash, collapsed `//`, trailing `/`). Do **not** embed the percent-encoded slug — MinIO encodes once for HTTP; double-encoding (`%2520`) breaks RustFS/MinIO consoles. Skips when content mtime ≤ last successful watermark (`$XDG_DATA_HOME/RubyQuill/cloud_backup_state.json`). After put, prune oldest beyond `keep`. Soft-fail (status `error`); no restore-from-bucket UI (download object + local restore). Credentials are app-managed (`PUT/DELETE /api/config/cloud-backup/credentials`); GET config exposes `credentials_configured` only. `frequency` `0` disables the IdeShell timer (on-demand ribbon only).

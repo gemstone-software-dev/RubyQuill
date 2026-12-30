@@ -79,9 +79,11 @@ def test_annotation_crud_and_migrate(settings: Settings, monkeypatch):
     assert paths
     html_path, _meta = paths
     ann_path = html_path.parent / f"{scene_id}.annotations" / f"{ann_id}.json"
-    assert ann_path.is_file()
+    from app.fs.atomic import path_exists, path_is_file
+
+    assert path_is_file(ann_path)
     legacy = resolve_project(slug) / "_annotations" / f"{ann_id}.json"
-    assert not legacy.exists()
+    assert not path_exists(legacy)
 
     listed = client.get(f"/api/projects/{slug}/scenes/{scene_id}/annotations")
     assert listed.status_code == 200

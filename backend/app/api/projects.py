@@ -11,7 +11,8 @@ from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
 from app.auth import get_current_user
-from app.fs.gitops import auto_commit, import_git_bundle
+from app.fs.atomic import path_unlink
+from app.fs.gitops import auto_commit, history_is_missing, import_git_bundle, init_project_repo
 from app.fs.restore_points import RestorePointService, VALID_REASONS
 from app.fs.backup_restore import (
     RestoreConflictError,
@@ -22,7 +23,7 @@ from app.fs.backup_restore import (
 )
 from app.fs.cloud_backup import run_cloud_backup
 from app.fs.lock import LockService
-from app.fs.paths import is_project_shared, normalize_api_slug, resolve_project
+from app.fs.paths import normalize_api_slug, resolve_project
 from app.fs.project import ProjectService, link_existing_project
 from app.fs.tree import (
     create_node,
@@ -45,6 +46,22 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 
+def _unlink_when_released(path: Path) -> None:
+    """Delete a temp download after FileResponse closes it (Windows keeps a lock)."""
+    import time
+
+    for _ in range(8):
+        try:
+            path_unlink(path, missing_ok=True)
+            return
+        except PermissionError:
+            time.sleep(0.05)
+    try:
+        path_unlink(path, missing_ok=True)
+    except PermissionError:
+        logger.debug("Backup zip still locked: %s", path)
+
+
 class CreateProjectBody(BaseModel):
     title: str = Field(default="Untitled Manuscript", min_length=1)
     custom_path: Optional[str] = None
@@ -58,6 +75,10 @@ class LinkProjectBody(BaseModel):
 class OpenProjectBody(BaseModel):
     session_id: Optional[str] = None
     tab_id: Optional[str] = None
+
+
+class ConfirmHistoryBody(BaseModel):
+    confirm: bool = False
 
 
 class ForceLockBody(BaseModel):
@@ -361,7 +382,7 @@ def backup_project_zip(slug: str) -> FileResponse:
         path,
         media_type="application/zip",
         filename=filename,
-        background=BackgroundTask(lambda: path.unlink(missing_ok=True)),
+        background=BackgroundTask(_unlink_when_released, path),
     )
 
 
@@ -411,22 +432,53 @@ def open_project(slug: str, body: OpenProjectBody) -> dict[str, Any]:
         prune_compile_jobs(project_slug)
     except Exception:
         logger.exception("compile job prune failed for %s", project_slug)
-    bundle_import = None
+    from app.fs.sync_detect import maybe_enable_shared
+
+    maybe_enable_shared(project_slug)
+    imported = import_git_bundle(project_slug)
+    bundle_import = {
+        "status": imported.status,
+        "local_sha": imported.local_sha,
+        "imported_sha": imported.imported_sha,
+        "conflict_branch": imported.conflict_branch,
+    }
     git_conflict = None
-    if is_project_shared(project_slug):
-        imported = import_git_bundle(project_slug)
-        bundle_import = {
-            "status": imported.status,
+    if imported.status == "diverged":
+        git_conflict = {
             "local_sha": imported.local_sha,
             "imported_sha": imported.imported_sha,
             "conflict_branch": imported.conflict_branch,
         }
-        if imported.status == "diverged":
-            git_conflict = {
-                "local_sha": imported.local_sha,
-                "imported_sha": imported.imported_sha,
-                "conflict_branch": imported.conflict_branch,
-            }
+    if history_is_missing(project_slug):
+        project = ProjectService().get(project_slug)
+        role_user = get_current_user(project_owner=str(project.get("owner") or ""))
+        return {
+            "mode": "read_only",
+            "owned_by_caller": False,
+            "message": (
+                "Revision history is not on this computer yet. "
+                "Wait for the folder to finish syncing, or confirm a new history."
+            ),
+            "lock": {
+                "user_id": "",
+                "session_id": "",
+                "tab_id": "",
+                "acquired_at": "",
+                "heartbeat_at": "",
+                "lock_id": "",
+                "machine_name": "",
+            },
+            "caller_session_id": body.session_id or "",
+            "caller_tab_id": body.tab_id or "",
+            "shared": bool(project.get("shared")),
+            "custom_path": bool(project.get("custom_path")),
+            "role": role_user["role"],
+            "bundle_import": bundle_import,
+            "git_conflict": None,
+            "history_missing": True,
+            "tree": _binder_tree_payload(project_slug),
+            "chapter_edit": None,
+        }
     result = LockService().open_project(
         user["id"],
         project_slug,
@@ -452,9 +504,27 @@ def open_project(slug: str, body: OpenProjectBody) -> dict[str, Any]:
         "role": role_user["role"],
         "bundle_import": bundle_import,
         "git_conflict": git_conflict,
+        "history_missing": False,
         "tree": _binder_tree_payload(project_slug),
         "chapter_edit": _active_chapter_edit(project_slug),
     }
+
+
+@router.post("/{slug}/history/confirm")
+def confirm_project_history(slug: str, body: ConfirmHistoryBody) -> dict[str, Any]:
+    """Start a new local history when the manuscript has no repo and no bundle."""
+    user = get_current_user()
+    project_slug = _slug_param(slug)
+    if not body.confirm:
+        raise HTTPException(status_code=400, detail="confirm=true required")
+    try:
+        resolve_project(project_slug)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    if not history_is_missing(project_slug):
+        return {"started": False, "slug": project_slug}
+    init_project_repo(project_slug, author_user_id=user["id"])
+    return {"started": True, "slug": project_slug}
 
 
 def _active_chapter_edit(project_slug: str) -> dict[str, Any] | None:
@@ -593,23 +663,16 @@ def force_lock(slug: str, body: ForceLockBody) -> dict[str, Any]:
         )
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
-    if is_project_shared(project_slug):
-        imported = import_git_bundle(project_slug)
-    else:
-        imported = None
+    imported = import_git_bundle(project_slug)
     return {
         "lock": result.lock.to_dict(),
         "previous": result.previous.to_dict() if result.previous else None,
-        "bundle_import": (
-            {
-                "status": imported.status,
-                "local_sha": imported.local_sha,
-                "imported_sha": imported.imported_sha,
-                "conflict_branch": imported.conflict_branch,
-            }
-            if imported
-            else None
-        ),
+        "bundle_import": {
+            "status": imported.status,
+            "local_sha": imported.local_sha,
+            "imported_sha": imported.imported_sha,
+            "conflict_branch": imported.conflict_branch,
+        },
     }
 
 
@@ -712,32 +775,31 @@ def lock_complete(slug: str, body: LockCompleteBody) -> dict[str, Any]:
     """Requester finishes acquisition after a yield (fetch bundle first)."""
     user = get_current_user()
     project_slug = _slug_param(slug)
-    if is_project_shared(project_slug):
-        imported = import_git_bundle(project_slug)
-        if body.expected_git_sha and imported.imported_sha:
-            if imported.status == "diverged":
-                return {
-                    "acquired": False,
-                    "git_conflict": {
-                        "local_sha": imported.local_sha,
-                        "imported_sha": imported.imported_sha,
-                        "conflict_branch": imported.conflict_branch,
-                    },
-                }
-            if (
-                imported.status not in ("noop", "fast_forward", "initialized")
-                or (
-                    body.expected_git_sha
-                    and imported.local_sha != body.expected_git_sha
-                    and imported.imported_sha != body.expected_git_sha
+    imported = import_git_bundle(project_slug)
+    if body.expected_git_sha and imported.imported_sha:
+        if imported.status == "diverged":
+            return {
+                "acquired": False,
+                "git_conflict": {
+                    "local_sha": imported.local_sha,
+                    "imported_sha": imported.imported_sha,
+                    "conflict_branch": imported.conflict_branch,
+                },
+            }
+        if (
+            imported.status not in ("noop", "fast_forward", "initialized")
+            or (
+                body.expected_git_sha
+                and imported.local_sha != body.expected_git_sha
+                and imported.imported_sha != body.expected_git_sha
+            )
+        ):
+            # Still waiting for sync / objects
+            if imported.status == "missing":
+                raise HTTPException(
+                    status_code=409,
+                    detail="Git bundle not synced yet",
                 )
-            ):
-                # Still waiting for sync / objects
-                if imported.status == "missing":
-                    raise HTTPException(
-                        status_code=409,
-                        detail="Git bundle not synced yet",
-                    )
     try:
         lock = LockService().complete_yield_acquire(
             project_slug,

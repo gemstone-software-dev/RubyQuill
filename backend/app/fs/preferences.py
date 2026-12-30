@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from app.app_config import APP_NAME, xdg_config_home
+from app.app_config import app_config_dir
 from app.fs.atomic import atomic_write_text
 
 PREFERENCES_FILE = "user_prefs.json"
@@ -38,7 +38,7 @@ BUILTIN_TYPOGRAPHY_KEYS = {
 
 
 def preferences_path() -> Path:
-    return xdg_config_home() / APP_NAME / PREFERENCES_FILE
+    return app_config_dir() / PREFERENCES_FILE
 
 
 def _normalize_typography(raw: Any) -> dict[str, Any]:

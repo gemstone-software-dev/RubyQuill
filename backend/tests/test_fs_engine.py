@@ -40,16 +40,22 @@ def test_slug_url_encoding_distinguishes_space_and_underscore(settings: Settings
 
 
 def test_project_layout_structure(project: dict, settings: Settings):
+    from app.fs.paths import project_content_dir, project_local_dir
+
     slug = project["slug"]
-    root = settings.projects_dir / slug
+    root = project_content_dir(slug, settings)
+    local = project_local_dir(slug, settings)
     assert (root / PROJECT_CONFIG_NAME).is_file()
     assert (root / "manuscript" / "_folder.json").is_file()
-    assert (root / "_wal").is_dir()
+    assert (local / "_wal").is_dir()
+    assert not (root / "_wal").exists()
     assert (root / "_trash" / "_folder.json").is_file()
     assert (root / "story_bible" / "characters").is_dir()
-    assert (root / ".git").is_dir()
+    assert (local / ".git").is_dir()
+    assert not (root / ".git").exists()
     assert not (root / ".rq.lock").exists()
     assert project["slug"] == title_to_slug("Test Manuscript")
+    assert root.parent == settings.manuscripts_dir
 
 
 def test_manuscript_tree_loader(project: dict):
@@ -167,7 +173,9 @@ def test_create_node_section_chapter_scene_ordering(project: dict, settings: Set
     assert ch2["parent_order"][-1] == ch2["node"]["id"]
     assert len(ch2["parent_order"]) == 3
 
-    root = settings.projects_dir / slug
+    from app.fs.paths import project_content_dir
+
+    root = project_content_dir(slug, settings)
     assert (root / "manuscript" / sec["node"]["id"] / "_folder.json").is_file()
     assert (root / section_path / ch["node"]["id"] / "_folder.json").is_file()
     assert (root / chapter_path / f"{sc['node']['id']}.html").is_file()
@@ -215,7 +223,9 @@ def test_create_break_json_only_and_reload(project: dict, settings: Settings):
     assert br["node"]["title"] == "Act II"
     assert br["parent_order"] == [scene.id, br["node"]["id"]]  # type: ignore[union-attr]
 
-    root = settings.projects_dir / slug
+    from app.fs.paths import project_content_dir
+
+    root = project_content_dir(slug, settings)
     meta_path = root / chapter_path / f"{br['node']['id']}.json"
     html_path = root / chapter_path / f"{br['node']['id']}.html"
     assert meta_path.is_file()

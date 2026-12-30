@@ -3,9 +3,11 @@
 Cloud drives and shared projects
 ================================
 
-RubyQuill can keep a project’s manuscript in a **custom folder** — including a
-cloud-synced directory (OneDrive, Google Drive, Dropbox, Syncthing, and
-similar) — so you can move between computers or hand work to a collaborator.
+Every project keeps its manuscript in a visible folder, by default under
+``Documents/RubyQuill``. That folder may sit on a cloud-synced directory
+(OneDrive, Google Drive, Dropbox, Syncthing, and similar) so you can move
+between computers or hand work to a collaborator. A custom path is still
+available when you want the manuscript somewhere else.
 
 This is **handoff**, not simultaneous co-editing.
 
@@ -36,18 +38,18 @@ What lives where (XDG space is still required)
 ----------------------------------------------
 
 Every computer that opens the project still needs space under your local
-**default project dir** (``$XDG_DATA_HOME/RubyQuill``, or ``projects_dir`` in
-App Config / ``config.toml`` — see :ref:`help_app_settings`).
+**project data** directory (``projects_dir`` in App Config /
+``config.toml`` — see :ref:`help_app_settings`).
 
 ==============================  ===============================================
 Location                        Contents
 ==============================  ===============================================
-**Custom / cloud folder**       Manuscript, Story Bible, project config, trash,
-                                ``_meta/`` (restore points; when Shared, also
-                                the git history bundle), lock files
-**Local under projects_dir**    Crash-protection WAL (``_wal/``), custom-path
-                                pointer, and — for custom-path projects — the
-                                local Git directory used for Restore Points
+**Manuscript folder**           Manuscript, Story Bible, project config, trash,
+                                ``_meta/`` (restore points and the git history
+                                bundle), lock files
+**Local under projects_dir**    Crash-protection WAL (``_wal/``), path pointer,
+                                and the local Git directory used for Restore
+                                Points
 ==============================  ===============================================
 
 Keystroke history stays **machine-local** on purpose so cloud clients are not
@@ -59,15 +61,15 @@ Setup on the first computer
 
 1. Open **App Config** (home screen or project header) and set **User name**
    and **Machine name** so lock dialogs show who is writing.
-2. On the home screen, create a project with an optional **custom / cloud
-   folder path**, *or* move/create the tree in the cloud folder and use
+2. On the home screen, create a project. It lands in the manuscript folder
+   unless you choose a custom path. To use a folder that already exists, choose
    **Link existing folder**.
-3. Open **Project Settings → General** and enable
+3. If the manuscript folder is inside a detected sync folder, **Shared** turns
+   on automatically. Otherwise open **Project Settings → General** and enable
    **Shared (between computers or collaborators e.g. through cloud drive)**.
-   The checkbox is available only when the project has a custom path.
 
-Shared defaults to **off**. Turning it on enables lock request/yield and
-syncing revision history via a git bundle in the project’s ``_meta/`` folder.
+Revision history is published into the project’s ``_meta/`` folder after every
+commit. Shared enables lock request/yield for handoff.
 
 Setup on a second computer
 --------------------------

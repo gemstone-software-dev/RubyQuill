@@ -43,6 +43,7 @@ export function AppConfigDialog({
     try {
       const res = await api.putAppConfig({
         projects_dir: config.projects_dir,
+        manuscripts_dir: config.manuscripts_dir,
         user_name: config.user_name,
         machine_name: config.machine_name,
         wal_checkpoint_interval: String(
@@ -151,9 +152,14 @@ export function AppConfigDialog({
                     </div>
                   </div>
                   {field(
+                    "manuscripts_dir",
+                    "Manuscript folder",
+                    "Where new manuscripts are stored unless you choose a custom path"
+                  )}
+                  {field(
                     "projects_dir",
-                    "Default project dir",
-                    "Where new projects are stored unless you choose a custom path"
+                    "Local project data",
+                    "Machine-local pointers, crash-protection WAL, and git history"
                   )}
                   {field(
                     "wal_checkpoint_interval",

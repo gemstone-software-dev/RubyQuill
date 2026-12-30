@@ -54,11 +54,12 @@ path is visible inside the container. Example mounting a Dropbox tree at
      -v "$HOME/Dropbox/RubyQuill:/shared:Z" \
      ghcr.io/gemstone-software-dev/rubyquill:latest
 
-Then create or **Link** a project with a custom path under ``/shared/…``
-and enable **Shared** in Project Settings → General when you want
-multi-machine handoff. The ``/data`` volume is still required: crash
-protection and revision history stay under the default projects directory
-even when the manuscript lives on ``/shared``. Full walkthrough:
+Then create or **Link** a project whose manuscript folder is under
+``/shared/…``. **Shared** turns on automatically when that path is inside
+a detected sync root; otherwise enable it in Project Settings → General.
+The ``/data`` volume is still required: crash protection and local git
+stay under the default projects directory even when the manuscript lives
+on ``/shared``. Full walkthrough:
 :ref:`help_cloud_shared`.
 
 Omit the ``/shared`` mount if you are not using a host cloud folder.

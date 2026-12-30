@@ -104,7 +104,9 @@ def test_scene_at_restore_point_and_restore(
     assert "Rusty Anvil." in live.body_html
     assert "revised" not in live.body_html
 
-    index_path = settings.projects_dir / slug / "_meta" / "restore_points.json"
+    from app.fs.paths import project_content_dir
+
+    index_path = project_content_dir(slug, settings) / "_meta" / "restore_points.json"
     data = json.loads(Path(index_path).read_text(encoding="utf-8"))
     reasons = [p["reason"] for p in data["points"]]
     assert reasons.count("save") == 2

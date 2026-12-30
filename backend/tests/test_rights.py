@@ -54,7 +54,7 @@ def test_new_project_seeds_rights_dir(settings: Settings, monkeypatch) -> None:
     _patch_settings(settings, monkeypatch)
     client = TestClient(app)
     slug = _new_project(client, "Rights Seed")
-    assert (settings.projects_dir / slug / "rights").is_dir()
+    assert (__import__("app.fs.paths", fromlist=["project_content_dir"]).project_content_dir(slug, settings) / "rights").is_dir()
     assert client.get(f"/api/projects/{slug}/rights").json() == {"files": []}
 
 
@@ -150,7 +150,7 @@ def test_html_upload_is_stored_as_zip(settings: Settings, monkeypatch) -> None:
         assert zf.namelist() == ["Font_License.html"]
         assert zf.read("Font_License.html") == page
 
-    root = settings.projects_dir / slug
+    root = __import__("app.fs.paths", fromlist=["project_content_dir"]).project_content_dir(slug, settings)
     assert not (root / "rights" / "Font_License.html").exists()
     (root / "rights" / "dropped.html").write_bytes(page)
     names = [f["name"] for f in client.get(f"/api/projects/{slug}/rights").json()["files"]]
@@ -175,7 +175,7 @@ def test_path_traversal_and_hidden_files(settings: Settings, monkeypatch) -> Non
     assert escaped.status_code in (400, 404)
     assert client.get(f"/api/projects/{slug}/rights/_notes.json").status_code == 404
 
-    root = settings.projects_dir / slug
+    root = __import__("app.fs.paths", fromlist=["project_content_dir"]).project_content_dir(slug, settings)
     (root / "rights" / ".DS_Store").write_bytes(b"x")
     (root / "rights" / "dropped-in.pdf").write_bytes(_PDF)
     names = [f["name"] for f in client.get(f"/api/projects/{slug}/rights").json()["files"]]
@@ -187,7 +187,7 @@ def test_note_set_clear_and_survives_trash(settings: Settings, monkeypatch) -> N
     _patch_settings(settings, monkeypatch)
     client = TestClient(app)
     slug = _new_project(client, "Rights Notes")
-    root = settings.projects_dir / slug
+    root = __import__("app.fs.paths", fromlist=["project_content_dir"]).project_content_dir(slug, settings)
     _upload(client, slug, "font-eula.pdf")
 
     set_ = client.put(
