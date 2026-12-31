@@ -3,8 +3,8 @@
 Getting started
 ===============
 
-This page assumes RubyQuill is already running. To install the prebuilt
-container (recommended) or mount a cloud folder, see :ref:`help_install`.
+This page assumes RubyQuill is already running. To install the Windows
+app, the prebuilt container, or mount a cloud folder, see :ref:`help_install`.
 
 Home screen
 -----------

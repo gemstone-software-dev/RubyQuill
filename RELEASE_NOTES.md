@@ -1,6 +1,7 @@
 # Unreleased
 
-- **Windows desktop build** — a PyInstaller one-folder `RubyQuill.exe` bundles the UI, user manual, and license texts. The app icon is generated from the existing logo. This is a local developer build; the installer and signing are not in this step.
+- **Windows installer** — `RubyQuill-Setup.exe` installs the one-folder desktop app for the current user, adds Start Menu shortcuts, and installs the WebView2 Runtime when it is missing. Uninstall leaves manuscripts and other user data. `SHA256SUM.txt` lists the zip and installer hashes. The installer is unsigned; signing comes later.
+- **Windows desktop build** — a PyInstaller one-folder `RubyQuill.exe` bundles the UI, user manual, and license texts. The app icon is generated from the existing logo.
 - **Save and Import labels** — Compile, Backup, and Rights now say **Save**
   instead of Download. Images and fonts now say **Import** instead of Upload.
   The same labels are used in the browser and in the desktop window.
@@ -47,7 +48,7 @@
   in its own window, tested on Windows. Closing the window saves and
   closes the project first, and asks before closing if the save fails.
   Starting it again brings the running window forward. It writes a log
-  file. There is no installer yet; see `INSTALL.md`.
+  file. See `INSTALL.md`.
 - **Live connection fix** — the server dropped a project's live
   connection right after opening it. Edit-lock heartbeats, lock requests
   from other computers, and crash-recovery data for Chapter Edit were

@@ -7,11 +7,40 @@ This page is for running RubyQuill as a writer. For building from source,
 contributing, or local Vite/uvicorn development, see ``INSTALL.md`` in the
 repository (developer guide).
 
+Recommended: Windows installer
+------------------------------
+
+On Windows, run ``RubyQuill-Setup.exe``. The installer is per-user and does
+not need administrator rights. It puts the program under
+``%LOCALAPPDATA%\Programs\RubyQuill`` and adds a Start Menu shortcut.
+
+Windows 11 already includes the Microsoft Edge WebView2 Runtime. On Windows
+10, setup installs that runtime if it is missing; that step needs an
+internet connection.
+
+This build is unsigned. Windows SmartScreen may show **Windows protected
+your PC**. Choose **More info**, then **Run anyway**, only if you trust the
+download.
+
+Check the download against ``SHA256SUM.txt`` from the same place you got the
+installer. On Windows:
+
+.. code-block:: bat
+
+   CertUtil -hashfile RubyQuill-Setup.exe SHA256
+
+The hash should match the ``RubyQuill-Setup.exe`` line in ``SHA256SUM.txt``.
+The same file also lists ``RubyQuill-windows.zip``, a one-folder copy of the
+program for people who do not want the installer.
+
+Uninstalling RubyQuill removes the program files. Manuscripts under
+``Documents\RubyQuill`` and other user data stay in place.
+
+Container: prebuilt image
+-------------------------
+
 Examples below use **Docker**. **Podman** works the same way — substitute
 ``podman`` for ``docker`` if that is what you use.
-
-Recommended: prebuilt container
--------------------------------
 
 Images are published to ``ghcr.io/gemstone-software-dev/rubyquill``:
 

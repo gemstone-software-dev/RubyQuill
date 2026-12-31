@@ -27,6 +27,7 @@ On-disk layouts and schemas: [`SPEC.md`](./SPEC.md). HTTP/WebSocket contracts: [
 
 - **Order matters.** Importing `app.main` loads settings and can migrate the library. So the launcher first takes the instance lock and sets `RUBYQUILL_LOG_FILE` and `RUBYQUILL_STATIC_DIR`, and it reports import errors in a native dialog.
 - **Packaged Windows app.** `scripts/build_windows.py` freezes the launcher with PyInstaller in one-folder mode. The frozen process sets `RUBYQUILL_STATIC_DIR` to the bundled `static` folder, which also holds `help/` and `licenses/`. One-folder mode keeps `lxml`'s extension modules as separate files. See [`INSTALL.md`](../../INSTALL.md).
+- **Windows installer.** `scripts/build_windows_installer.py` wraps that folder in a per-user Inno Setup installer. Setup installs the WebView2 Runtime with Microsoft's Evergreen Bootstrapper when the runtime is missing. Uninstall leaves manuscripts and other user data. `SHA256SUM.txt` lists the zip and installer hashes. The installer is unsigned.
 - **Second launch:** it reads `desktop.json`, calls `POST /api/desktop/show` with the token, and exits.
 - **Local access:** only the launcher adds `TrustedHostMiddleware` (`127.0.0.1`, `localhost`). Every deployment checks the WebSocket `Origin`; see [`API.md`](./API.md#websocket).
 - **Log file:** only the launcher sets one, because Windows cannot rotate a file that a second process has open.

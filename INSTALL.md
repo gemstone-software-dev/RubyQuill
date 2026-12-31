@@ -210,7 +210,21 @@ python scripts/smoke_packaged.py
 
 The build writes `dist/RubyQuill/RubyQuill.exe` and `dist/RubyQuill-windows.zip`. It is a one-folder PyInstaller tree: keep the whole `dist/RubyQuill` folder together. The UI, user manual, and license texts are inside that folder (`static/`, `static/help/`, `static/licenses/`). Spylls' unused Russian and Swedish dictionaries are left out. `lxml`'s modules stay separate files so the LGPL libiconv inside those wheels can be replaced; see `THIRD_PARTY.md`.
 
-This is a local developer build. The Windows installer, WebView2 setup, and signing come later.
+### Windows installer
+
+Inno Setup 6 is required to compile the installer. From the repo root, after the one-folder build:
+
+```bash
+python scripts/build_windows_installer.py
+python scripts/write_sha256sums.py
+python scripts/smoke_installer.py
+```
+
+The installer build writes `dist/RubyQuill-Setup.exe`. `SHA256SUM.txt` lists the SHA-256 of that file and of `RubyQuill-windows.zip`. On Windows, compare a download with `CertUtil -hashfile RubyQuill-Setup.exe SHA256`.
+
+The installer is per-user and does not need administrator rights. It installs under `%LOCALAPPDATA%\Programs\RubyQuill`. If the Microsoft Edge WebView2 Runtime is missing, setup runs Microsoft's Evergreen Bootstrapper, which needs an internet connection. Uninstall removes the program folder and shortcuts, and leaves manuscripts and other user data.
+
+This installer is unsigned. Windows SmartScreen may warn on first download until signing is added later.
 
 ---
 

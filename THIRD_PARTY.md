@@ -97,7 +97,9 @@ Transitive: `clr_loader` (MIT), `proxy_tools` (MIT), `bottle` (MIT), `cffi`
 The pywebview wheel also contains Microsoft's WebView2 SDK libraries
 (`Microsoft.Web.WebView2.*.dll`, `WebView2Loader.dll`; BSD-3-Clause) without
 their license text, so it is kept in `licenses/webview2-sdk/`. The WebView2
-Runtime is a separate Microsoft component that RubyQuill does not include.
+Runtime is a separate Microsoft component that RubyQuill does not bundle. The
+Windows installer runs Microsoft's Evergreen Bootstrapper when the runtime is
+missing, and that bootstrapper downloads the runtime from Microsoft.
 
 The packaged Windows app is frozen with **PyInstaller**. The bootloader is
 GPL-2.0-or-later with the PyInstaller bootloader exception, which allows

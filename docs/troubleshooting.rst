@@ -3,9 +3,9 @@
 Troubleshooting
 ===============
 
-User-facing fixes for common problems while running the app. For container
-install and cloud volume mounts, see :ref:`help_install`. From-source /
-developer troubleshooting is in repository ``INSTALL.md``.
+User-facing fixes for common problems while running the app. For the Windows
+installer, container install, and cloud volume mounts, see :ref:`help_install`.
+From-source / developer troubleshooting is in repository ``INSTALL.md``.
 
 ===============================  ===========================================
 Symptom                          What to try
@@ -15,6 +15,12 @@ API / network errors in the UI   Confirm the backend is running and healthy
 Blank UI in the container        Rebuild the image; confirm static assets
                                  exist. Open ``/help/`` to verify the manual
                                  was baked in.
+SmartScreen on the installer     This build is unsigned. If you trust the
+                                 download, choose **More info**, then
+                                 **Run anyway**. Check ``SHA256SUM.txt``.
+WebView2 missing                 Setup installs the runtime when needed.
+                                 That step needs the internet. See
+                                 :ref:`help_install`.
 Stuck read-only (ordinary)       Use **Force Acquire Lock**, wait for a stale
                                  lock, or ensure no other tab is writing.
                                  See :ref:`help_sessions`.
@@ -82,8 +88,8 @@ Shared stayed off                Shared turns on automatically only for
 Still stuck?
 ------------
 
-* Confirm the container or backend is reachable and ``/help/`` loads
-  (:ref:`help_install`).
+* Confirm the desktop app, container, or backend is reachable and ``/help/``
+  loads (:ref:`help_install`).
 * Check the terminal or container output for warnings and errors. For more
   detail, set ``log_level = "debug"`` in ``config.toml`` and restart
   (:ref:`help_app_settings`).

@@ -167,10 +167,22 @@ jobs:
       - name: Smoke-test the packaged app
         run: python scripts/smoke_packaged.py
 
+      - name: Build Windows installer
+        run: python scripts/build_windows_installer.py
+
+      - name: Write SHA256SUM.txt
+        run: python scripts/write_sha256sums.py
+
+      - name: Smoke-test the installer
+        run: python scripts/smoke_installer.py
+
       - uses: actions/upload-artifact@v7
         with:
           name: rubyquill-windows
-          path: dist/RubyQuill-windows.zip
+          path: |
+            dist/RubyQuill-windows.zip
+            dist/RubyQuill-Setup.exe
+            dist/SHA256SUM.txt
 
   edge:
     needs: [backend, frontend, licenses, desktop]
