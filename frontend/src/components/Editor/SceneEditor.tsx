@@ -41,6 +41,10 @@ import {
   LoreHighlight,
   refreshLoreHighlight,
 } from "./extensions/loreHighlight";
+import {
+  SpellcheckHighlight,
+  refreshSpellcheckHighlight,
+} from "./extensions/spellcheckHighlight";
 import { loadSceneAnnotations } from "@/lib/annotations";
 import {
   reattachAnnotations,
@@ -307,6 +311,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
       ...(chapterMode ? [SceneDivider] : []),
       AnnotationHighlight,
       LoreHighlight,
+      SpellcheckHighlight.configure({ projectSlug: projectSlug || "" }),
       RevisionDiff,
       ParagraphStyle,
       CharacterStyle,
@@ -508,7 +513,8 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
   useEffect(() => {
     if (!editor) return;
     refreshLoreHighlight(editor, loreCards);
-  }, [editor, loreCards]);
+    refreshSpellcheckHighlight(editor, projectSlug || "");
+  }, [editor, loreCards, projectSlug]);
 
   useEffect(() => {
     if (!editor) return;

@@ -361,6 +361,13 @@ body {
   border-radius: 2px;
 }
 
+.prose-editor .rq-spell-miss {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #b42318;
+  text-underline-offset: 2px;
+}
+
 /* Revision Compare decorations (ephemeral — never serialized) */
 .prose-editor .rq-diff-del {
   color: var(--rq-fg-red);

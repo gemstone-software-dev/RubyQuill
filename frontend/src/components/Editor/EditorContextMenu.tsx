@@ -7,6 +7,7 @@ import {
   createCommentFromSelection,
   removeCommentAtSelection,
 } from "@/lib/annotations";
+import { refreshSpellcheckHighlight } from "./extensions/spellcheckHighlight";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -107,6 +108,7 @@ export function EditorContextMenu({
         .focus()
         .insertContentAt({ from: range.from, to: range.to }, replacement)
         .run();
+      refreshSpellcheckHighlight(editor);
       return;
     }
     const { empty, from } = editor.state.selection;
@@ -210,6 +212,7 @@ export function EditorContextMenu({
                       projectSlug,
                       activeWord.replace(/['’]s$/i, "")
                     )
+                    .then(() => refreshSpellcheckHighlight(editor))
                     .catch(console.error);
                 },
                 !editable
