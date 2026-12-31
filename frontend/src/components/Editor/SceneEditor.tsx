@@ -135,6 +135,8 @@ export type SceneEditorHandle = {
 
 type Props = {
   html: string;
+  /** Increments only when the parent intentionally replaces document HTML. */
+  htmlEpoch?: number;
   editable: boolean;
   loreCards?: LoreCard[];
   projectSlug?: string;
@@ -189,6 +191,7 @@ function insertAnchor(editor: Editor | null) {
 export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEditor(
   {
     html,
+    htmlEpoch = 0,
     editable,
     loreCards = [],
     projectSlug,
@@ -227,6 +230,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
   const [xrefOpen, setXrefOpen] = useState(false);
   const initialHtml = migrateLegacyFootnotesHtml(html || "<p></p>");
   const lastHtml = useRef(initialHtml);
+  const appliedHtmlEpoch = useRef<number | null>(null);
   const pendingRecovery = useRef<unknown[]>(recoverySteps);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [figureEdit, setFigureEdit] = useState<{
@@ -488,6 +492,11 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
     if (!editor) return;
     const hasRecovery = (pendingRecovery.current?.length ?? 0) > 0;
     const incoming = migrateLegacyFootnotesHtml(html || "<p></p>");
+    const epochChanged =
+      appliedHtmlEpoch.current === null ||
+      appliedHtmlEpoch.current !== htmlEpoch;
+    if (!hasRecovery && !epochChanged) return;
+    appliedHtmlEpoch.current = htmlEpoch;
     if (incoming === lastHtml.current && !hasRecovery) return;
     applyingExternal.current = true;
     editor
@@ -508,7 +517,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
       if (incoming !== (html || "<p></p>")) onHtmlChange(incoming);
     }
     applyingExternal.current = false;
-  }, [editor, html, onHtmlChange, onRecoveryApplied]);
+  }, [editor, html, htmlEpoch, onHtmlChange, onRecoveryApplied]);
 
   useEffect(() => {
     if (!editor) return;

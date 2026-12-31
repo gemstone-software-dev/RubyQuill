@@ -438,6 +438,9 @@ export function IdeShell({
   );
   const [scene, setScene] = useState<SceneDocument | null>(null);
   const [html, setHtml] = useState("<p></p>");
+  const [htmlEpoch, setHtmlEpoch] = useState(0);
+  const [htmlSceneId, setHtmlSceneId] = useState<string | null>(null);
+  const loadSceneSeq = useRef(0);
   const [recoverySteps, setRecoverySteps] = useState<unknown[]>([]);
   const [metrics, setMetrics] = useState<TextMetrics>({
     words: 0,
@@ -702,10 +705,16 @@ export function IdeShell({
 
   const loadScene = useCallback(
     async (id: string) => {
+      const seq = ++loadSceneSeq.current;
       const doc = await api.getScene(projectSlug, id);
+      if (seq !== loadSceneSeq.current) return;
       setScene(doc);
       setRecoverySteps(doc.recovery_steps ?? []);
-      setHtml(doc.body_html || "<p></p>");
+      const nextHtml = doc.body_html || "<p></p>";
+      htmlRef.current = nextHtml;
+      setHtml(nextHtml);
+      setHtmlSceneId(id);
+      setHtmlEpoch((n) => n + 1);
       checkpointIdRef.current = doc.last_checkpoint_id ?? null;
       dirtyRef.current = false;
       const m = computeMetrics(doc.body_html || "");
@@ -1091,7 +1100,7 @@ export function IdeShell({
       setSaving(true);
       try {
         const result = await api.checkpoint(projectSlug, id, {
-          body_html: htmlRef.current,
+          body_html: sceneEditorRef.current?.getHTML() || htmlRef.current,
           title: scene?.meta.title,
           git_commit: Boolean(opts?.gitCommit),
           summary: opts?.gitCommit ? "manual save" : "auto checkpoint",
@@ -1130,7 +1139,10 @@ export function IdeShell({
         chapterFolderFocusFromTree(treeRef.current, payload.chapter_id, payload)
       );
       const nextHtml = payload.body_html || "<p></p>";
+      htmlRef.current = nextHtml;
       setHtml(nextHtml);
+      setHtmlSceneId(`chapter:${payload.chapter_id}`);
+      setHtmlEpoch((n) => n + 1);
       setMetrics(computeMetrics(nextHtml));
       setRecoverySteps(payload.recovery_steps ?? []);
       dirtyRef.current = Boolean(resume);
@@ -1334,11 +1346,21 @@ export function IdeShell({
     [projectSlug, readOnly, folderFocus?.id, folderFocus?.title]
   );
 
+  const onRecoveryApplied = useCallback(() => {
+    setRecoverySteps([]);
+  }, []);
+
   const onHtmlChange = useCallback((next: string) => {
     dirtyRef.current = true;
     userActiveRef.current = true;
     lastActivityRef.current = Date.now();
+    htmlRef.current = next;
     setHtml(next);
+    setHtmlSceneId(
+      chapterEditRef.current
+        ? `chapter:${chapterEditRef.current.chapter_id}`
+        : sceneIdRef.current
+    );
     startTransition(() => {
       setMetrics(computeMetrics(next));
     });
@@ -1508,7 +1530,10 @@ export function IdeShell({
       if (req.kind === "scene" && sceneIdRef.current === req.id) {
         setSceneId(null);
         setScene(null);
+        htmlRef.current = "<p></p>";
         setHtml("<p></p>");
+        setHtmlSceneId(null);
+        setHtmlEpoch((n) => n + 1);
       }
       await refreshBinder();
       // Re-select first scene if current was deleted
@@ -1954,7 +1979,9 @@ export function IdeShell({
     try {
       const result = await api.restoreSceneFromPoint(projectSlug, baseId, id);
       setHtml(result.body_html);
+      setHtmlSceneId(id);
       htmlRef.current = result.body_html;
+      setHtmlEpoch((n) => n + 1);
       dirtyRef.current = false;
       patchSceneCounts(id, {
         words: result.word_count,
@@ -2895,6 +2922,13 @@ export function IdeShell({
                     : undefined;
                 })()}
               />
+            ) : htmlSceneId !==
+              (chapterEdit
+                ? `chapter:${chapterEdit.chapter_id}`
+                : sceneId) ? (
+              <div className="flex h-full items-center justify-center bg-[var(--rq-page-bg)] text-sm text-ink-500">
+                Loading scene…
+              </div>
             ) : (
               <SceneEditor
                 ref={sceneEditorRef}
@@ -2906,6 +2940,7 @@ export function IdeShell({
                   projectConfig?.typography || {}
                 )}:${JSON.stringify(userPreferences?.typography || {})}`}
                 html={html}
+                htmlEpoch={htmlEpoch}
                 editable={!readOnly}
                 loreCards={loreCards}
                 projectSlug={projectSlug}
@@ -2933,7 +2968,7 @@ export function IdeShell({
                 recoverySteps={recoverySteps}
                 fileActions={fileActions}
                 onManageStyles={() => openSettings("styles")}
-                onRecoveryApplied={() => setRecoverySteps([])}
+                onRecoveryApplied={onRecoveryApplied}
                 onHtmlChange={onHtmlChange}
                 onSteps={onSteps}
                 onSave={() => {
