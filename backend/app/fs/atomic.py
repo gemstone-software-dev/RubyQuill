@@ -11,6 +11,9 @@ from pathlib import Path
 # WinError 5 (access denied) and 32 (sharing violation) occur when another
 # handle is open on the destination; POSIX rename does not have this limit.
 _WIN_REPLACE_RETRY_ERRORS = frozenset({5, 32})
+# ReplaceFileW can also make the destination briefly missing (WinError 2).
+_WIN_READ_RETRY_ERRORS = frozenset({2, 5, 32})
+_WIN_SHARE_ALL = 0x00000001 | 0x00000002 | 0x00000004  # READ | WRITE | DELETE
 
 
 _BLOCK_TAGS = (
@@ -61,7 +64,72 @@ def path_mkdir(path: Path | str) -> None:
     os.makedirs(fs_path(path), exist_ok=True)
 
 
+def _win_kernel32():
+    import ctypes
+
+    return ctypes.WinDLL("kernel32", use_last_error=True)
+
+
+def _win_open_read_shared(path: str, encoding: str = "utf-8"):
+    """Open *path* for reading with FILE_SHARE_DELETE so ReplaceFile can proceed."""
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    kernel32 = _win_kernel32()
+    create_file = kernel32.CreateFileW
+    create_file.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    ]
+    create_file.restype = wintypes.HANDLE
+    handle = create_file(
+        path,
+        0x80000000,  # GENERIC_READ
+        _WIN_SHARE_ALL,
+        None,
+        3,  # OPEN_EXISTING
+        0x80,  # FILE_ATTRIBUTE_NORMAL
+        None,
+    )
+    if handle == ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY)
+    except Exception:
+        kernel32.CloseHandle(handle)
+        raise
+    return os.fdopen(fd, "r", encoding=encoding)
+
+
+def _win_replace_existing(src: str, dst: str) -> None:
+    """Replace an existing *dst* with *src* using ReplaceFileW."""
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = _win_kernel32()
+    replace = kernel32.ReplaceFileW
+    replace.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.LPCWSTR,
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.LPVOID,
+    ]
+    replace.restype = wintypes.BOOL
+    if not replace(dst, src, None, 0, None, None):
+        raise ctypes.WinError(ctypes.get_last_error())
+
+
 def path_open(path: Path | str, mode: str = "r", encoding: str = "utf-8"):
+    if os.name == "nt" and mode == "r":
+        return _win_open_read_shared(fs_path(path), encoding)
     return open(fs_path(path), mode, encoding=encoding)
 
 
@@ -126,17 +194,10 @@ def replace_file(src: str | Path, dst: str | Path) -> None:
     delay = 0.005
     for attempt in range(attempts):
         try:
-            os.replace(src_s, dst_s)
-            # #region agent log
-            if attempt:
-                try:
-                    import json as _json, time as _time
-                    _payload = {"sessionId": "3d4fbc", "runId": "post-fix", "hypothesisId": "A", "location": "atomic.py:replace_file", "message": "os.replace succeeded after retry", "data": {"attempts": attempt + 1, "dst_name": os.path.basename(dst_s)}, "timestamp": int(_time.time() * 1000)}
-                    with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-3d4fbc.log", "a", encoding="utf-8") as _fh:
-                        _fh.write(_json.dumps(_payload) + "\n")
-                except Exception:
-                    pass
-            # #endregion
+            if os.name == "nt" and os.path.exists(dst_s):
+                _win_replace_existing(src_s, dst_s)
+            else:
+                os.replace(src_s, dst_s)
             return
         except OSError as exc:
             winerror = getattr(exc, "winerror", None)
@@ -145,24 +206,38 @@ def replace_file(src: str | Path, dst: str | Path) -> None:
             )
             if not retryable or attempt == attempts - 1:
                 raise
-            # #region agent log
-            try:
-                import json as _json, time as _time
-                _payload = {"sessionId": "3d4fbc", "runId": "post-fix", "hypothesisId": "A", "location": "atomic.py:replace_file", "message": "os.replace retry", "data": {"attempt": attempt + 1, "winerror": winerror, "exc_type": type(exc).__name__, "dst_name": os.path.basename(dst_s)}, "timestamp": int(_time.time() * 1000)}
-                with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-3d4fbc.log", "a", encoding="utf-8") as _fh:
-                    _fh.write(_json.dumps(_payload) + "\n")
-            except Exception:
-                pass
-            # #endregion
             time.sleep(delay)
             delay = min(delay * 1.7, 0.05)
+
+
+def read_text_retry(path: Path | str, encoding: str = "utf-8") -> str:
+    """Read *path*, retrying Windows sharing violations during atomic replace."""
+    attempts = 25 if os.name == "nt" else 1
+    delay = 0.005
+    last_exc: OSError | None = None
+    for attempt in range(attempts):
+        try:
+            with path_open(path, encoding=encoding) as fh:
+                return fh.read()
+        except OSError as exc:
+            last_exc = exc
+            retryable = os.name == "nt" and (
+                isinstance(exc, (PermissionError, FileNotFoundError))
+                or getattr(exc, "winerror", None) in _WIN_READ_RETRY_ERRORS
+            )
+            if not retryable or attempt == attempts - 1:
+                raise
+            time.sleep(delay)
+            delay = min(delay * 1.7, 0.05)
+    assert last_exc is not None
+    raise last_exc
 
 
 def atomic_write_text(path: Path, content: str, encoding: str = "utf-8") -> None:
     """Write *content* to *path* atomically.
 
     Writes to a unique sibling temp (``.<name>.*.tmp``), fsyncs, then
-    ``os.replace`` onto *path*. Unique temps avoid races when two writers
+    replaces *path*. Unique temps avoid races when two writers
     target the same path concurrently (e.g. React Strict Mode double-fetch).
     """
     path = Path(path)
@@ -184,36 +259,8 @@ def atomic_write_text(path: Path, content: str, encoding: str = "utf-8") -> None
                 fh.write("\n")
             fh.flush()
             os.fsync(fh.fileno())
-        # #region agent log
-        if "jobs" in path.parts:
-            try:
-                import json as _json, time as _time, threading as _threading
-                _payload = {"sessionId": "3d4fbc", "runId": "pre-fix", "hypothesisId": "A,B,D,E", "location": "atomic.py:atomic_write_text", "message": "before os.replace", "data": {"os_name": os.name, "target_exists": os.path.exists(target_fs), "tmp_exists": os.path.exists(tmp_fs), "target_has_long_prefix": str(target_fs).startswith("\\\\?\\"), "path_name": path.name, "thread": _threading.current_thread().name, "tid": _threading.get_ident()}, "timestamp": int(_time.time() * 1000)}
-                with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-3d4fbc.log", "a", encoding="utf-8") as _fh:
-                    _fh.write(_json.dumps(_payload) + "\n")
-            except Exception:
-                pass
-        # #endregion
         replace_file(tmp_fs, target_fs)
-    except Exception as exc:
-        # #region agent log
-        try:
-            import json as _json, time as _time, threading as _threading
-            _winerr = getattr(exc, "winerror", None)
-            _probe = {}
-            try:
-                with open(target_fs, "r", encoding="utf-8") as _rf:
-                    _rf.read(1)
-                _probe["dest_readable"] = True
-            except Exception as _pe:
-                _probe["dest_readable"] = False
-                _probe["dest_read_err"] = type(_pe).__name__
-            _payload = {"sessionId": "3d4fbc", "runId": "pre-fix", "hypothesisId": "A,B,C,D,E", "location": "atomic.py:atomic_write_text", "message": "os.replace failed", "data": {"exc_type": type(exc).__name__, "errno": getattr(exc, "errno", None), "winerror": _winerr, "strerror": str(exc), "tmp_exists": os.path.exists(tmp_fs), "target_exists": os.path.exists(target_fs), "path_name": path.name, "thread": _threading.current_thread().name, "tid": _threading.get_ident(), **_probe}, "timestamp": int(_time.time() * 1000)}
-            with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-3d4fbc.log", "a", encoding="utf-8") as _fh:
-                _fh.write(_json.dumps(_payload) + "\n")
-        except Exception:
-            pass
-        # #endregion
+    except Exception:
         try:
             os.unlink(tmp_fs)
         except OSError:

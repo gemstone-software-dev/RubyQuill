@@ -19,7 +19,7 @@ from app.compile.profiles.epub import compile_epub
 from app.compile.profiles.pdf import compile_pdf
 from app.compile.seed import ensure_export_layout
 from app.config import Settings, get_settings
-from app.fs.atomic import atomic_write_text
+from app.fs.atomic import atomic_write_text, read_text_retry
 from app.fs.backup_restore import download_basename
 from app.fs.paths import resolve_project
 from app.fs.project import ProjectService
@@ -73,19 +73,10 @@ def get_job(
 ) -> dict[str, Any]:
     root = resolve_project(project_slug, settings)
     path = _job_path(root, job_id)
-    if not path.is_file():
-        raise FileNotFoundError(f"Compile job not found: {job_id}")
-    # #region agent log
     try:
-        import json as _json, time as _time, threading as _threading
-        _payload = {"sessionId": "3d4fbc", "runId": "pre-fix", "hypothesisId": "A", "location": "jobs.py:get_job", "message": "compile job file open", "data": {"job_id": job_id, "thread": _threading.current_thread().name, "tid": _threading.get_ident()}, "timestamp": int(_time.time() * 1000)}
-        with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-3d4fbc.log", "a", encoding="utf-8") as _fh:
-            _fh.write(_json.dumps(_payload) + "\n")
-    except Exception:
-        pass
-    # #endregion
-    with open(path, encoding="utf-8") as fh:
-        return json.load(fh)
+        return json.loads(read_text_retry(path))
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"Compile job not found: {job_id}") from exc
 
 
 def _update_job(root: Path, job: dict[str, Any], **patch: Any) -> dict[str, Any]:
@@ -135,8 +126,7 @@ def prune_compile_jobs(
     jobs_dir = _jobs_dir(root)
     for path in jobs_dir.glob("*.json"):
         try:
-            with open(path, encoding="utf-8") as fh:
-                job = json.load(fh)
+            job = json.loads(read_text_retry(path))
         except (OSError, json.JSONDecodeError):
             logger.warning("skipping unreadable compile job %s", path)
             continue

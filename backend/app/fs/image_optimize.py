@@ -14,7 +14,7 @@ from typing import Any, Callable
 from app.compile.hub import publish_threadsafe
 from app.config import Settings, get_settings
 from app.fs import assets as assets_fs
-from app.fs.atomic import atomic_write_text
+from app.fs.atomic import atomic_write_text, read_text_retry
 from app.fs.paths import resolve_project
 from app.uuid7 import uuid7_str
 
@@ -72,19 +72,10 @@ def get_job(
 ) -> dict[str, Any]:
     root = resolve_project(project_slug, settings)
     path = _job_path(root, job_id)
-    if not path.is_file():
-        raise FileNotFoundError(f"Image optimize job not found: {job_id}")
-    # #region agent log
     try:
-        import json as _json, time as _time, threading as _threading
-        _payload = {"sessionId": "3d4fbc", "runId": "pre-fix", "hypothesisId": "A", "location": "image_optimize.py:get_job", "message": "optimize job file open", "data": {"job_id": job_id, "thread": _threading.current_thread().name, "tid": _threading.get_ident()}, "timestamp": int(_time.time() * 1000)}
-        with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-3d4fbc.log", "a", encoding="utf-8") as _fh:
-            _fh.write(_json.dumps(_payload) + "\n")
-    except Exception:
-        pass
-    # #endregion
-    with open(path, encoding="utf-8") as fh:
-        return json.load(fh)
+        return json.loads(read_text_retry(path))
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"Image optimize job not found: {job_id}") from exc
 
 
 def _update_job(root: Path, job: dict[str, Any], **patch: Any) -> dict[str, Any]:
