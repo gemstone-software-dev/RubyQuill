@@ -460,6 +460,12 @@ class TypstHtmlConverter:
         label = typst_label(f"fn-{fn_id}")
         return f"#super[#link(<{label}>)[{escape_typst(marker)}]]"
 
+    def _mark_footnote_block(self, emitted: str) -> str:
+        """Tag a block that starts a page-bottom footnote so compile can repair placement."""
+        if self.footnote_placement == "end-of-chapter" or "#footnote[" not in emitted:
+            return emitted
+        return '#metadata("rq-fnblock")\n' + emitted
+
     def _raw_text(self, node: HtmlNode) -> str:
         parts: list[str] = []
         for child in node.children:
@@ -508,7 +514,7 @@ class TypstHtmlConverter:
             chunks.append("\n")
             if isinstance(after, (int, float)) and after:
                 chunks.append(f"#v({after}em)\n")
-            return "".join(chunks)
+            return self._mark_footnote_block("".join(chunks))
         return self._emit_styled_paragraph(inner, attrs)
 
     def _emit_styled_paragraph(self, inner: str, attrs: dict[str, Any]) -> str:
@@ -535,7 +541,7 @@ class TypstHtmlConverter:
         chunks.append("\n")
         if isinstance(after, (int, float)) and after:
             chunks.append(f"#v({after}em)\n")
-        return "".join(chunks)
+        return self._mark_footnote_block("".join(chunks))
 
     def _emit_split_paragraph(self, node: HtmlNode, attrs: dict[str, Any]) -> str:
         """Keep figures, images, and breaks out of paragraph markup.
@@ -712,7 +718,7 @@ class TypstHtmlConverter:
             return ""
         fn = "enum" if ordered else "list"
         body = ",\n".join(f"[{item}]" for item in items)
-        return f"\n#{fn}(\n{body}\n)\n"
+        return self._mark_footnote_block(f"\n#{fn}(\n{body}\n)\n")
 
     def _emit_table(self, node: HtmlNode) -> str:
         rows: list[list[str]] = []
@@ -740,7 +746,7 @@ class TypstHtmlConverter:
             padded = row + [""] * (cols - len(row))
             cells.extend(f"[{c}]" for c in padded)
         joined = ",\n".join(cells)
-        return f"\n#table(\ncolumns: {cols},\n{joined}\n)\n"
+        return self._mark_footnote_block(f"\n#table(\ncolumns: {cols},\n{joined}\n)\n")
 
 
 def html_to_typst(

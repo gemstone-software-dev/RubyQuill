@@ -260,6 +260,47 @@ def test_print_pdf_honors_footnote_placement(
     assert svc.get(slug)["footnote_placement"] == "end-of-chapter"
 
 
+def test_print_footnote_block_marker_and_break_insert() -> None:
+    from app.compile.profiles.pdf import _insert_footnote_block_breaks
+    from app.compile.typst_html import html_to_typst
+
+    source = html_to_typst(
+        '<p>Body text<sup data-rq-fn-ref="pdf1" class="rq-footnote">'
+        '<a href="#fn-pdf1">[1]</a></sup>.</p>'
+        '<div class="rq-footnotes" data-rq-footnotes="true">'
+        '<aside id="fn-pdf1" data-rq-fn-id="pdf1" role="doc-footnote">'
+        "<p>A print footnote.</p></aside></div>"
+    )
+    assert '#metadata("rq-fnblock")' in source
+    assert "#footnote[" in source
+    repaired = _insert_footnote_block_breaks(
+        '#metadata("rq-fnblock")\n#par[Note#footnote[A print footnote.]]\n',
+        [0],
+    )
+    assert repaired.startswith("#pagebreak(weak: true)\n")
+    again = _insert_footnote_block_breaks(repaired, [0])
+    assert again == repaired
+
+
+def test_print_page_bottom_footnote_stays_with_reference(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    from app.compile.profiles.pdf import _footnote_place_rows
+
+    _patch_settings(settings, monkeypatch)
+    settings.keep_print_workdir = True
+    slug = cinder_crown_project["slug"]
+    _seed_print_footnote(slug, settings)
+    ProjectService(settings).update(slug, {"footnote_placement": "bottom-of-page"})
+    render_print_pdf(slug, job_id="pdf-fn-place", settings=settings)
+    work = resolve_project(slug, settings) / "_exports" / "pdf-fn-place" / "print"
+    source = (work / "book.typ").read_text(encoding="utf-8")
+    assert "<rq-fn-place>" in source
+    rows = _footnote_place_rows(work)
+    assert rows
+    assert all(row["entry_page"] >= row["ref_page"] for row in rows)
+
+
 def test_print_url_modes_and_back_matter(
     cinder_crown_project, settings, monkeypatch
 ) -> None:

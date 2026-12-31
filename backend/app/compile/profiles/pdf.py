@@ -360,6 +360,13 @@ def _typst_preamble(
             f'#set footnote(numbering: "{numbering}")',
             f"#show footnote.entry: set text(size: {note_pt}pt)",
             "#show footnote.entry: set par(first-line-indent: 0em, justify: false)",
+            "#show footnote.entry: it => context {",
+            "  [#metadata((",
+            "    entry_page: here().page(),",
+            "    ref_page: it.note.location().page(),",
+            "  )) <rq-fn-place>]",
+            "  it",
+            "}",
             "",
         ]
     )
@@ -1369,6 +1376,97 @@ def _build_typst_source(
     return "\n".join(chunks) + "\n"
 
 
+def _typst_query(workdir: Path, selector: str) -> list[Any]:
+    import json
+
+    import typst
+
+    raw = typst.query(
+        str(workdir / "book.typ"),
+        selector,
+        root=str(workdir),
+        font_paths=[str(workdir / "fonts")],
+        ignore_system_fonts=True,
+    )
+    if isinstance(raw, (bytes, bytearray)):
+        raw = raw.decode("utf-8")
+    data = json.loads(raw) if isinstance(raw, str) else raw
+    return data if isinstance(data, list) else []
+
+
+def _footnote_place_rows(workdir: Path) -> list[dict[str, int]]:
+    rows: list[dict[str, int]] = []
+    try:
+        items = _typst_query(workdir, "<rq-fn-place>")
+    except Exception:
+        return rows
+    for item in items:
+        value = item.get("value") if isinstance(item, dict) else None
+        if not isinstance(value, dict):
+            continue
+        try:
+            rows.append(
+                {
+                    "entry_page": int(value["entry_page"]),
+                    "ref_page": int(value["ref_page"]),
+                }
+            )
+        except (KeyError, TypeError, ValueError):
+            continue
+    return rows
+
+
+def _mismatched_footnote_indexes(rows: list[dict[str, int]]) -> list[int]:
+    return [
+        index
+        for index, row in enumerate(rows)
+        if row["entry_page"] < row["ref_page"]
+    ]
+
+
+def _insert_footnote_block_breaks(source: str, footnote_indexes: list[int]) -> str:
+    """Force the block that owns each mismatched footnote onto the next page."""
+    if not footnote_indexes:
+        return source
+    footnote_at = [match.start() for match in re.finditer(r"#footnote\[", source)]
+    inserts: list[int] = []
+    for index in footnote_indexes:
+        if index < 0 or index >= len(footnote_at):
+            continue
+        marker_at = source.rfind('#metadata("rq-fnblock")', 0, footnote_at[index])
+        if marker_at < 0:
+            continue
+        prefix = source[max(0, marker_at - 24) : marker_at]
+        if "pagebreak(weak: true)" in prefix:
+            continue
+        inserts.append(marker_at)
+    for marker_at in sorted(set(inserts), reverse=True):
+        source = source[:marker_at] + "#pagebreak(weak: true)\n" + source[marker_at:]
+    return source
+
+
+def _repair_footnote_placement(workdir: Path, pdf_path: Path) -> Path:
+    """Keep each page-bottom footnote on the same page as its reference.
+
+    Typst can leave a footnote on the previous page when orphan prevention
+    moves the citing paragraph. Detect that after layout and break before
+    the owning block, then compile again.
+    """
+    source_path = workdir / "book.typ"
+    for _ in range(4):
+        rows = _footnote_place_rows(workdir)
+        mismatched = _mismatched_footnote_indexes(rows)
+        if not mismatched:
+            return pdf_path
+        source = source_path.read_text(encoding="utf-8")
+        repaired = _insert_footnote_block_breaks(source, mismatched)
+        if repaired == source:
+            return pdf_path
+        source_path.write_text(repaired, encoding="utf-8")
+        pdf_path = _compile_typst(workdir)
+    return pdf_path
+
+
 def _compile_typst(workdir: Path) -> Path:
     import typst
 
@@ -1535,6 +1633,9 @@ def render_print_pdf(
         )
         (work / "book.typ").write_text(source, encoding="utf-8")
         pdf_path = _compile_typst(work)
+
+    if footnote_placement != "end-of-chapter":
+        pdf_path = _repair_footnote_placement(work, pdf_path)
 
     artifact = root / "_exports" / job_id / f"{job_id}-print.pdf"
     shutil.copy2(pdf_path, artifact)
