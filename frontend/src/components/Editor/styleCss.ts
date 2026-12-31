@@ -11,6 +11,7 @@ import {
   isNamedFontColor,
   normalizeFontColor,
 } from "@/lib/fontColors";
+import { withInheritedSeparation } from "@/lib/paragraphSeparation";
 
 export type EmojiStackOptions = {
   emojiFontColor?: string;
@@ -122,7 +123,8 @@ export function buildStylesheet(
 ): string {
   if (!styles) return "";
   const rules: string[] = [];
-  for (const [id, style] of Object.entries(styles.paragraph || {})) {
+  for (const [id, own] of Object.entries(styles.paragraph || {})) {
+    const style = withInheritedSeparation(styles, id, own);
     pushStyleRules(
       rules,
       `.prose-editor [data-rq-style="${id}"]`,
@@ -202,6 +204,16 @@ export function buildStylesheet(
   // with equal-or-higher specificity than the generated style selectors.
   rules.push(
     ".prose-editor li > p[data-rq-style], .prose-editor li > p:not([data-rq-style]) { text-indent: 0; }"
+  );
+  // Chapter and scene openings are flush left, matching compiled output.
+  const normal = ':is(:not([data-rq-style]), [data-rq-style="normal"])';
+  rules.push(
+    [
+      `.prose-editor > p:first-child${normal}`,
+      `.prose-editor > .rq-scene-divider + p${normal}`,
+      `.prose-editor > hr[data-rq-break="minor"] + p${normal}`,
+      `.prose-editor > hr[data-rq-break="major"] + p${normal}`,
+    ].join(", ") + " { text-indent: 0; }"
   );
   return rules.filter(Boolean).join("\n");
 }

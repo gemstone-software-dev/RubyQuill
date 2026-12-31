@@ -9,6 +9,11 @@ from app.fs.fonts import (
     DEFAULT_EMOJI_FONT_MONO,
     manuscript_font_family_stack,
 )
+from app.fs.styles import (
+    DEFAULT_PARAGRAPH_GAP_EM,
+    has_paragraph_gap,
+    paragraph_attrs,
+)
 
 PRINT_NAMED_FONT_COLORS: dict[str, str] = {
     "red": "#b42318",
@@ -20,6 +25,21 @@ PRINT_NAMED_FONT_COLORS: dict[str, str] = {
     "brown": "#78350f",
     "grey": "#4b5563",
 }
+
+
+_MATTER_LINES = ", ".join(
+    [
+        "p.rq-content-note",
+        ".rq-content-note p",
+        "p.rq-dedication",
+        ".rq-dedication p",
+        "p.rq-copyright",
+        "p.rq-isbn",
+        "p.rq-edition",
+        "p.rq-imprint-name",
+        "p.rq-printer-line",
+    ]
+)
 
 
 def _style_decls(
@@ -110,6 +130,7 @@ def build_book_style_rules(
         if not isinstance(style, dict):
             continue
         css_class = (style.get("export") or {}).get("css_class") or f"rq-{style_id}"
+        style = {**style, "attrs": paragraph_attrs(custom_styles, style_id)}
         rules.append(
             _rule(
                 f'[data-rq-style="{style_id}"]',
@@ -245,6 +266,15 @@ def build_book_style_rules(
     rules.append(
         "li > p[data-rq-style], li > p:not([data-rq-style]) { text-indent: 0; }"
     )
+    normal = paragraph_attrs(custom_styles, "normal")
+    if "space_after_em" in normal and not has_paragraph_gap(normal):
+        # Title-page matter is centered lines, not running text: keep it spaced.
+        rules.append(
+            f"{_MATTER_LINES} {{ margin-bottom: {DEFAULT_PARAGRAPH_GAP_EM}em; "
+            "text-indent: 0; }"
+        )
+    # Chapter and scene openings are flush left.
+    rules.append("p[data-rq-opening] { text-indent: 0; }")
 
     return "\n".join(r for r in rules if r)
 

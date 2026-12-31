@@ -156,6 +156,7 @@ export function ProjectSettingsDialog({
                   projectFonts={projectFonts}
                   onSaved={onSaved}
                   onStylesSaved={onStylesSaved}
+                  onOpenFonts={() => selectTab("fonts")}
                 />
               )}
               {tab === "styles" && styles && (

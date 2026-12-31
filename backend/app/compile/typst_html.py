@@ -4,11 +4,19 @@ from __future__ import annotations
 
 import html
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import Any
 
 from app.compile.css_export import PRINT_NAMED_FONT_COLORS
+from app.compile.drop_caps import DROP_CAP_BODY_CLASS, DROP_CAP_CLASS
+from app.compile.openings import OPENING_ATTR
+from app.fs.styles import (
+    HIDDEN_PARA_STYLE_IDS,
+    has_paragraph_gap,
+    paragraph_attrs,
+)
 
 _TYPST_ESCAPE_RE = re.compile(r"([\\#$*_`<>@\[\]])")
 _LABEL_SAFE_RE = re.compile(r"[^A-Za-z0-9_-]+")
@@ -20,6 +28,14 @@ _VOID = frozenset(
     {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
 )
 _SKIP = frozenset({"script", "style", "head"})
+# No opening paragraph fits more than this beside a drop cap.
+_DROP_CAP_MAX_CHARS = 800
+# Split points inside a run of text: after spaces, and after dashes in a word.
+_WORD_RE = re.compile(r"\S*?[-\u2013\u2014](?=\w)|\S+\s*|\s+")
+
+
+class _Literal(str):
+    """Text emitted as a Typst string, so no character starts any markup."""
 
 
 def escape_typst(text: str) -> str:
@@ -92,11 +108,7 @@ def parse_html_fragment(html_text: str) -> HtmlNode:
 
 
 def _style_attrs(custom_styles: dict[str, Any] | None, style_id: str) -> dict[str, Any]:
-    para = (custom_styles or {}).get("paragraph") or {}
-    style = para.get(style_id) if isinstance(para, dict) else None
-    if isinstance(style, dict) and isinstance(style.get("attrs"), dict):
-        return dict(style["attrs"])
-    return {}
+    return paragraph_attrs(custom_styles, style_id)
 
 
 def _char_attrs(custom_styles: dict[str, Any] | None, style_id: str) -> dict[str, Any]:
@@ -143,7 +155,22 @@ def _color_fill(color: Any, *, interior: str) -> str | None:
     return None
 
 
-def _par_args(attrs: dict[str, Any]) -> list[str]:
+def _leading_em(line_height: float) -> str:
+    return f"{round(max(float(line_height) - 1.0, 0.0), 4):g}em"
+
+
+def _is_tight(style_id: str, attrs: dict[str, Any]) -> bool:
+    """True for body paragraphs that touch, with no gap between them."""
+    return (
+        style_id not in HIDDEN_PARA_STYLE_IDS
+        and "space_after_em" in attrs
+        and not has_paragraph_gap(attrs)
+    )
+
+
+def _par_args(
+    attrs: dict[str, Any], *, tight: bool = False, always_indent: bool = False
+) -> list[str]:
     args: list[str] = []
     indent = attrs.get("first_line_indent_em")
     if isinstance(indent, (int, float)):
@@ -151,14 +178,18 @@ def _par_args(attrs: dict[str, Any]) -> list[str]:
     leading = attrs.get("line_height")
     if isinstance(leading, (int, float)):
         # Typst leading is extra space; CSS line-height 1.75 ≈ 0.75em leading.
-        extra = max(float(leading) - 1.0, 0.0)
-        extra_s = f"{round(extra, 4):g}"
-        args.append(f"leading: {extra_s}em")
+        args.append(f"leading: {_leading_em(leading)}")
     align = attrs.get("align")
     if align in {"left", "center", "right"}:
         args.append(f'justify: false')
     elif align == "justify":
         args.append("justify: true")
+    if tight and isinstance(leading, (int, float)):
+        # Typst adds 1.2em between paragraphs unless told otherwise.
+        args.append(f"spacing: {_leading_em(leading)}")
+    if always_indent and isinstance(indent, (int, float)) and indent:
+        # Typst otherwise drops the indent after a table, list or spacer.
+        args[0] = f"first-line-indent: (amount: {indent}em, all: true)"
     return args
 
 
@@ -258,6 +289,8 @@ class TypstHtmlConverter:
         default_font_family: str | None = None,
         footnote_size_pt: float = 9.0,
         plain_links: bool = False,
+        drop_cap_lines: int = 0,
+        drop_cap_font: str | None = None,
     ) -> None:
         self.custom_styles = custom_styles or {}
         self.interior = interior
@@ -269,6 +302,10 @@ class TypstHtmlConverter:
         self.default_font_family = default_font_family
         self.footnote_size_pt = float(footnote_size_pt or 9.0)
         self.plain_links = plain_links
+        self.drop_cap_lines = drop_cap_lines
+        self.drop_cap_font = drop_cap_font
+        self._indent_next = False
+        self._nesting = 0  # open list items, table cells and quotes
         self._plain_link_depth = 0
         self.footnotes: dict[str, str] = {}
         self.footnote_order: list[str] = []
@@ -287,7 +324,8 @@ class TypstHtmlConverter:
         self._plain_link_depth = 0
         root = parse_html_fragment(html_text)
         self._collect_footnotes(root)
-        body = self._emit_children(root).strip()
+        self._indent_next = False
+        body = self._emit_root(root).strip()
         notes = self._emit_chapter_notes()
         if notes:
             return f"{body}\n\n{notes}".strip()
@@ -328,11 +366,119 @@ class TypstHtmlConverter:
     def _emit_children(self, node: HtmlNode, *, in_note: bool = False) -> str:
         parts: list[str] = []
         for child in node.children:
-            if isinstance(child, str):
+            if isinstance(child, _Literal):
+                parts.append(f"#{typst_string(child)}")
+            elif isinstance(child, str):
                 parts.append(escape_typst(child))
             else:
                 parts.append(self._emit_node(child, in_note=in_note))
         return "".join(parts)
+
+    def _emit_nested(self, node: HtmlNode, *, in_note: bool = False) -> str:
+        """Emit a list item, table cell or quote, whose first line stays flush."""
+        self._nesting += 1
+        try:
+            return self._emit_children(node, in_note=in_note).strip()
+        finally:
+            self._nesting -= 1
+
+    def _emit_root(self, root: HtmlNode) -> str:
+        """Emit top-level blocks, giving drop cap openings the text after them."""
+        if self.drop_cap_lines < 2:
+            return self._emit_children(root)
+        parts: list[str] = []
+        children = root.children
+        index = 0
+        while index < len(children):
+            child = children[index]
+            if isinstance(child, HtmlNode) and _has_drop_cap(child):
+                body, used = self._emit_drop_cap(children, index)
+                parts.append(body)
+                index += used
+                continue
+            parts.append(self._emit_children(HtmlNode("root", children=[child])))
+            if isinstance(child, HtmlNode):
+                self._indent_next = False
+            index += 1
+        return "".join(parts)
+
+    def _emit_drop_cap(
+        self, siblings: list[HtmlNode | str], index: int
+    ) -> tuple[str, int]:
+        """Emit an opening paragraph, and how many siblings it consumed.
+
+        A short opening leaves room beside the cap, so the Normal paragraphs
+        after it come along: at most one per remaining line.
+        """
+        opening = siblings[index]
+        assert isinstance(opening, HtmlNode)
+        paragraphs = [opening]
+        used = 1
+        for offset, node in enumerate(siblings[index + 1 :], start=2):
+            if len(paragraphs) == self.drop_cap_lines:
+                break
+            if isinstance(node, str) and not node.strip():
+                continue
+            if not self._can_follow_drop_cap(node):
+                break
+            paragraphs.append(node)
+            used = offset
+
+        attrs = _style_attrs(self.custom_styles, "normal")
+        tight = _is_tight("normal", attrs)
+        splitter = _WordSplitter(self)
+        cap, first = splitter.split_opening(opening)
+        entries = [first, *(splitter.split(node) for node in paragraphs[1:])]
+
+        first_args = _par_args({**attrs, "first_line_indent_em": 0}, tight=tight)
+        next_args = _par_args(attrs, tight=tight, always_indent=True)
+        style = apply_text_style(
+            "#it",
+            attrs,
+            interior=self.interior,
+            smcp_families=self.smcp_families,
+            default_font_family=self.default_font_family,
+        )
+        font = cap
+        if self.drop_cap_font and not any(
+            DROP_CAP_BODY_CLASS in child.attrs.get("class", "").split()
+            for child in _descendants(opening)
+        ):
+            family = attrs.get("font_family") or self.default_font_family
+            stack = [self.drop_cap_font, *([str(family)] if family else [])]
+            names = ", ".join(typst_string(name) for name in stack)
+            font = f"#text(font: ({names},))[{cap}]"
+        before = attrs.get("space_before_em") or 0
+        after = attrs.get("space_after_em") or 0
+        pars = ",\n  ".join(entries)
+        body = (
+            f"#rq-drop-cap(\n  [{font}],\n  ({pars},),\n"
+            f"  lines: {self.drop_cap_lines}, style: it => [{style}],\n"
+            f"  first: ({', '.join(first_args) or ':'}),\n"
+            f"  next: ({', '.join(next_args) or ':'}),\n"
+            f"  before: {before}em, after: {after}em,\n)"
+        )
+        left = attrs.get("indent_em")
+        if isinstance(left, (int, float)) and left:
+            body = f"#pad(left: {left}em)[{body}]"
+        chunks = ["\n"]
+        if before:
+            chunks.append(f"#v({before}em)\n")
+        chunks.append(f"{body}\n")
+        if after:
+            chunks.append(f"#v({after}em)\n")
+        # The helper is a block, after which Typst would drop the indent.
+        self._indent_next = True
+        return self._mark_footnote_block("".join(chunks)), used
+
+    def _can_follow_drop_cap(self, node: HtmlNode | str) -> bool:
+        return (
+            isinstance(node, HtmlNode)
+            and node.tag == "p"
+            and self._paragraph_style_id(node) == "normal"
+            and OPENING_ATTR not in node.attrs
+            and not any(_is_print_block(child) for child in _descendants(node))
+        )
 
     def _emit_node(self, node: HtmlNode, *, in_note: bool = False) -> str:
         tag = node.tag
@@ -351,7 +497,7 @@ class TypstHtmlConverter:
         if tag == "code":
             return self._emit_code(node, in_note=in_note)
         if tag == "blockquote":
-            inner = self._emit_children(node, in_note=in_note).strip()
+            inner = self._emit_nested(node, in_note=in_note)
             attrs = _style_attrs(
                 self.custom_styles, node.attrs.get("data-rq-style") or "block_quote"
             )
@@ -493,11 +639,17 @@ class TypstHtmlConverter:
             return self._emit_children(node, in_note=True).strip()
         style_id = self._paragraph_style_id(node)
         attrs = _style_attrs(self.custom_styles, style_id)
+        tight = _is_tight(style_id, attrs)
+        if tight and attrs.get("line_height") is None:
+            normal = _style_attrs(self.custom_styles, "normal")
+            attrs["line_height"] = normal.get("line_height")
+        if OPENING_ATTR in node.attrs:
+            attrs["first_line_indent_em"] = 0
         if node.tag not in {"h1", "h2", "h3"} and any(
             isinstance(child, HtmlNode) and _is_print_block(child)
             for child in node.children
         ):
-            return self._emit_split_paragraph(node, attrs)
+            return self._emit_split_paragraph(node, attrs, tight=tight)
         inner = self._emit_children(node).strip()
         if node.tag in {"h1", "h2", "h3"}:
             level = int(node.tag[1])
@@ -515,10 +667,25 @@ class TypstHtmlConverter:
             if isinstance(after, (int, float)) and after:
                 chunks.append(f"#v({after}em)\n")
             return self._mark_footnote_block("".join(chunks))
-        return self._emit_styled_paragraph(inner, attrs)
+        always_indent, self._indent_next = self._indent_next, False
+        return self._emit_styled_paragraph(
+            inner, attrs, tight=tight, always_indent=always_indent
+        )
 
-    def _emit_styled_paragraph(self, inner: str, attrs: dict[str, Any]) -> str:
-        par_args = _par_args(attrs)
+    def _emit_styled_paragraph(
+        self,
+        inner: str,
+        attrs: dict[str, Any],
+        *,
+        tight: bool = False,
+        always_indent: bool = False,
+    ) -> str:
+        # With no gap, the indent is the only sign of a new paragraph.
+        par_args = _par_args(
+            attrs,
+            tight=tight,
+            always_indent=(tight or always_indent) and not self._nesting,
+        )
         body = apply_text_style(
             inner,
             attrs,
@@ -543,7 +710,9 @@ class TypstHtmlConverter:
             chunks.append(f"#v({after}em)\n")
         return self._mark_footnote_block("".join(chunks))
 
-    def _emit_split_paragraph(self, node: HtmlNode, attrs: dict[str, Any]) -> str:
+    def _emit_split_paragraph(
+        self, node: HtmlNode, attrs: dict[str, Any], *, tight: bool = False
+    ) -> str:
         """Keep figures, images, and breaks out of paragraph markup.
 
         Typst drops a block that sits inside ``#par`` or ``#text``.
@@ -576,7 +745,13 @@ class TypstHtmlConverter:
         chunks: list[str] = []
         for index, (kind, content) in enumerate(pieces):
             if kind == "text":
-                chunks.append(self._emit_styled_paragraph(content, attrs))
+                # Text after a figure continues the same paragraph.
+                piece_attrs = {**attrs, "first_line_indent_em": 0} if index else attrs
+                chunks.append(
+                    self._emit_styled_paragraph(
+                        content, piece_attrs if tight else attrs, tight=tight
+                    )
+                )
                 continue
             block_chunks = ["\n"]
             if index == 0 and isinstance(before, (int, float)) and before:
@@ -713,7 +888,7 @@ class TypstHtmlConverter:
         items: list[str] = []
         for child in node.children:
             if isinstance(child, HtmlNode) and child.tag == "li":
-                items.append(self._emit_children(child).strip())
+                items.append(self._emit_nested(child))
         if not items:
             return ""
         fn = "enum" if ordered else "list"
@@ -729,7 +904,7 @@ class TypstHtmlConverter:
                 cells: list[str] = []
                 for child in n.children:
                     if isinstance(child, HtmlNode) and child.tag in {"td", "th"}:
-                        cells.append(self._emit_children(child).strip())
+                        cells.append(self._emit_nested(child))
                 if cells:
                     rows.append(cells)
                 return
@@ -749,6 +924,130 @@ class TypstHtmlConverter:
         return self._mark_footnote_block(f"\n#table(\ncolumns: {cols},\n{joined}\n)\n")
 
 
+def _descendants(node: HtmlNode) -> Iterator[HtmlNode]:
+    for child in node.children:
+        if isinstance(child, HtmlNode):
+            yield child
+            yield from _descendants(child)
+
+
+def _is_drop_cap(node: HtmlNode) -> bool:
+    return node.tag == "span" and DROP_CAP_CLASS in node.attrs.get("class", "").split()
+
+
+def _has_drop_cap(node: HtmlNode) -> bool:
+    return node.tag == "p" and any(_is_drop_cap(child) for child in _descendants(node))
+
+
+class _WordSplitter:
+    """Break a paragraph into word-sized Typst content, keeping inline markup.
+
+    Each word is emitted inside copies of the elements around it. Anything that
+    can't be cut, such as a footnote or a cross-reference, joins the word it
+    touches. Every node is emitted once because footnotes are numbered by use.
+    """
+
+    def __init__(self, converter: TypstHtmlConverter) -> None:
+        self.converter = converter
+        self.items: list[str | None] = []
+        self.caps: list[str] = []
+        self._word: list[str] = []
+        self._chars = 0
+        self._prev = " "
+
+    def split_opening(self, node: HtmlNode) -> tuple[str, str]:
+        self.caps = []
+        entry = self.split(node)
+        return "".join(self.caps), entry
+
+    def split(self, node: HtmlNode) -> str:
+        self.items = []
+        self._word = []
+        self._chars = 0
+        self._prev = " "
+        self._walk(node, [])
+        self._flush()
+        items = self.items
+        while items and items[0] is None:
+            items.pop(0)
+        while items and items[-1] is None:
+            items.pop()
+        head, tail = items, []
+        if self._chars > _DROP_CAP_MAX_CHARS:
+            keep = max(1, len(items) * _DROP_CAP_MAX_CHARS // self._chars)
+            head, tail = items[:keep], items[keep:]
+        rows = "".join(f"{'none' if item is None else f'[{item}]'}, " for item in head)
+        rest = "".join("#linebreak()" if item is None else item for item in tail)
+        return f"(items: ({rows}), tail: {f'[{rest}]' if tail else 'none'})"
+
+    def _flush(self) -> None:
+        if self._word:
+            self.items.append("".join(self._word))
+            self._word = []
+
+    def _wrap(self, leaf: HtmlNode | str, chain: list[HtmlNode]) -> str:
+        for parent in reversed(chain):
+            leaf = HtmlNode(parent.tag, parent.attrs, [leaf])
+        return self.converter._emit_children(HtmlNode("root", children=[leaf]))
+
+    def _walk(self, node: HtmlNode, chain: list[HtmlNode]) -> None:
+        for child in node.children:
+            if isinstance(child, str):
+                self._text(child, chain)
+            elif child.tag == "br":
+                self._flush()
+                self.items.append(None)
+                self._prev = " "
+            elif _is_drop_cap(child):
+                text = self._typeset(self.converter._raw_text(child))
+                self.caps.append(self._wrap(_Literal(text), chain))
+            elif _is_atomic(child):
+                self._word.append(self._wrap(child, chain))
+                self._chars += len(self.converter._raw_text(child))
+                self._prev = "x"
+            else:
+                self._walk(child, [*chain, child])
+
+    def _text(self, text: str, chain: list[HtmlNode]) -> None:
+        text = re.sub(r"[ \t\r\n\f]+", " ", text)
+        at_start = not self.items and not self._word
+        if at_start or self._prev == " ":
+            text = text.lstrip(" ")
+        for match in _WORD_RE.finditer(self._typeset(text)):
+            word = match.group(0)
+            self._word.append(self._wrap(_Literal(word), chain))
+            self._chars += len(word)
+            if word[-1] in " -\u2013\u2014":
+                self._flush()
+
+    def _typeset(self, text: str) -> str:
+        """Apply the punctuation Typst markup would, which strings don't get."""
+        text = text.replace("---", "\u2014").replace("--", "\u2013").replace("...", "\u2026")
+        out: list[str] = []
+        for char in text:
+            opens = self._prev.isspace() or self._prev in "([{\u2013\u2014\u201c\u2018"
+            if char == '"':
+                char = "\u201c" if opens else "\u201d"
+            elif char == "'":
+                char = "\u2018" if opens else "\u2019"
+            out.append(char)
+            self._prev = char
+        return "".join(out)
+
+
+def _is_atomic(node: HtmlNode) -> bool:
+    attrs = node.attrs
+    return (
+        node.tag in {"sup", "sub", "code"}
+        or node.tag in _SKIP
+        or "data-rq-xref" in attrs
+        or "data-rq-scene" in attrs
+        or "data-rq-anchor" in attrs
+        or bool(attrs.get("id"))
+        or bool({"rq-url-glue", "rq-fn-marker"} & set(attrs.get("class", "").split()))
+    )
+
+
 def html_to_typst(
     html_text: str,
     *,
@@ -762,6 +1061,8 @@ def html_to_typst(
     default_font_family: str | None = None,
     footnote_size_pt: float = 9.0,
     plain_links: bool = False,
+    drop_cap_lines: int = 0,
+    drop_cap_font: str | None = None,
 ) -> str:
     converter = TypstHtmlConverter(
         custom_styles=custom_styles,
@@ -774,5 +1075,7 @@ def html_to_typst(
         default_font_family=default_font_family,
         footnote_size_pt=footnote_size_pt,
         plain_links=plain_links,
+        drop_cap_lines=drop_cap_lines,
+        drop_cap_font=drop_cap_font,
     )
     return converter.convert(html_text)

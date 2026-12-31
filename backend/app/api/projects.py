@@ -187,6 +187,7 @@ class ProjectConfigPatch(BaseModel):
     chapter_heading_format: Optional[
         Literal["bare-number", "chapter-number", "title", "chapter-number-title"]
     ] = None
+    drop_caps: Optional[dict[str, Any]] = None
     compile_targets: Optional[list[str]] = None
     export_font_colors: Optional[bool] = None
     docx_mode: Optional[Literal["manuscript", "book_import"]] = None

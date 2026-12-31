@@ -1,5 +1,17 @@
 # Unreleased
 
+- **Paragraph separation** — Styles → Normal has a preset for
+  **Indented, no gap** or **Gap, not indented**. New projects start
+  indented with no gap; existing projects keep their spacing.
+- **Drop caps** — Chapter Template can add a two- or three-line opening
+  letter at chapters, major scene breaks, or all scene breaks, in its own
+  font if you like. HTML, EPUB, and PDF only.
+- **Flush openings** — the first paragraph after a minor or major scene
+  break is no longer indented, matching chapter openings. This also
+  applies to existing books.
+- **Custom styles based on Normal** — these now use Normal's indent and
+  paragraph spacing in exports unless they set their own, which can shift
+  pages in an existing PDF.
 - **Rights & Permissions folder** — a new binder region keeps license
   and permission records with the book: font EULAs and receipts,
   commissioned-art agreements, quotation permissions, and supporting

@@ -44,27 +44,23 @@ jobs:
           pip install pytest
 
       - name: Download EPUBCheck
-        shell: bash
+        # pwsh is on every runner; unzip is missing from windows-latest.
+        shell: pwsh
         env:
           EPUBCHECK_VERSION: "5.4.0"
         run: |
-          set -euo pipefail
-          mkdir -p tools/epubcheck
-          curl -fsSL -o /tmp/epubcheck.zip \
-            "https://github.com/w3c/epubcheck/releases/download/v${EPUBCHECK_VERSION}/epubcheck-${EPUBCHECK_VERSION}.zip"
-          rm -rf /tmp/epubcheck
-          unzip -q /tmp/epubcheck.zip -d /tmp/epubcheck
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $name = "epubcheck-$env:EPUBCHECK_VERSION"
+          $zip = Join-Path $env:RUNNER_TEMP "$name.zip"
+          Invoke-WebRequest -Uri "https://github.com/w3c/epubcheck/releases/download/v$env:EPUBCHECK_VERSION/$name.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP -Force
           # Distro is epubcheck-<ver>/{epubcheck.jar,lib/...}; java -jar needs lib/ beside the jar.
-          DIST=$(find /tmp/epubcheck -maxdepth 2 -type d -name 'epubcheck-*' | head -n1)
-          test -n "$DIST"
-          test -f "$DIST/epubcheck.jar"
-          test -d "$DIST/lib"
-          cp -a "$DIST/epubcheck.jar" "$DIST/lib" tools/epubcheck/
-          JAR="$PWD/tools/epubcheck/epubcheck.jar"
-          if command -v cygpath >/dev/null 2>&1; then
-            JAR=$(cygpath -w "$JAR")
-          fi
-          echo "RQ_EPUBCHECK_JAR=$JAR" >> "$GITHUB_ENV"
+          $dist = Join-Path $env:RUNNER_TEMP $name
+          $jar = Join-Path $dist 'epubcheck.jar'
+          if (-not (Test-Path $jar -PathType Leaf)) { throw "Missing $jar" }
+          if (-not (Test-Path (Join-Path $dist 'lib') -PathType Container)) { throw "Missing lib/ in $dist" }
+          "RQ_EPUBCHECK_JAR=$jar" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Pytest
         working-directory: backend

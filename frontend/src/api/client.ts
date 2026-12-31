@@ -10,6 +10,7 @@ import type {
   AppConfig,
   CloudBackupResult,
   CustomStyles,
+  DropCaps,
   LockInfo,
   LockRequest,
   LoreCard,
@@ -854,6 +855,7 @@ export const api = {
         | "chapter-number"
         | "title"
         | "chapter-number-title";
+      drop_caps?: DropCaps;
       export_font_colors?: boolean;
       docx_mode?: "manuscript" | "book_import";
       docx_manuscript_font?: "times" | "courier";

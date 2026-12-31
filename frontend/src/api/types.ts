@@ -123,6 +123,15 @@ export type UserPreferences = {
   [key: string]: unknown;
 };
 
+export type DropCapScope = "none" | "chapters" | "major" | "all";
+
+export type DropCaps = {
+  scope: DropCapScope;
+  lines: 2 | 3;
+  /** null uses the body font. */
+  font_family: string | null;
+};
+
 export type ProjectConfig = {
   id: string;
   slug: string;
@@ -139,6 +148,7 @@ export type ProjectConfig = {
     | "chapter-number"
     | "title"
     | "chapter-number-title";
+  drop_caps?: DropCaps;
   /** When true, docx/epub include font colors (HTML always does). */
   export_font_colors?: boolean;
   /** DOCX writer mode. */

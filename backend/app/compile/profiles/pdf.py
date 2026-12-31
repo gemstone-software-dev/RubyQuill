@@ -31,6 +31,7 @@ from app.compile.placeholders import (
 from app.compile.semantic_mono import ensure_semantic_mono_html
 from app.compile.print_fonts import faces_with_smcp, prepare_print_fonts
 from app.compile.print_images import prepare_print_image, prepare_stock_ornament
+from app.compile.drop_caps import TYPST_DROP_CAP, DropCaps, resolve_drop_caps
 from app.compile.print_links import (
     PrintUrlCollector,
     UrlNote,
@@ -61,20 +62,11 @@ from app.compile.xrefs import rewrite_xrefs
 from app.config import Settings, get_settings
 from app.fs.paths import resolve_project
 from app.fs.project import ProjectService
+from app.fs.styles import with_paragraph_gap
 
 ProgressCb = Callable[[int, str], None]
 
 _IMG_SRC_RE = re.compile(r'(<img\b[^>]*\bsrc=")([^"]+)(")', re.I)
-_FIRST_INDENT_RE = re.compile(r"first-line-indent:\s*[0-9.]+em")
-_FIRST_PAR_RE = re.compile(r"#par\(([^)]*)\)")
-
-
-def _suppress_first_body_indent(typst_body: str) -> str:
-    match = _FIRST_PAR_RE.search(typst_body or "")
-    if not match or "first-line-indent:" not in match.group(1):
-        return typst_body
-    new_args = _FIRST_INDENT_RE.sub("first-line-indent: 0em", match.group(1), count=1)
-    return typst_body[: match.start(1)] + new_args + typst_body[match.end(1) :]
 _PAGE_OBJ_RE = re.compile(rb"/Type\s*/Page(?!\s*s)")
 
 
@@ -214,7 +206,6 @@ def _typst_preamble(
             f"#let rq-book-title = {title_lit}",
             f"#let rq-book-author = {author_lit}",
             '#let rq-region = state("rq-region", "plain")',
-            '#let rq-drop-indent = state("rq-drop-indent", false)',
             "#let rq-page-has(mark) = query(mark).any(it => it.location().page() == here().page())",
             f"#let rq-page-top = {geometry['top']}in",
             f"#let rq-page-bottom = {geometry['bottom']}in",
@@ -344,15 +335,6 @@ def _typst_preamble(
             "  }",
             "})",
             "#show heading: it => block(width: 100%, rq-balance(it.body))",
-            "#show par: it => context {",
-            "  if rq-drop-indent.get() {",
-            "    rq-drop-indent.update(false)",
-            "    set par(first-line-indent: 0em)",
-            "    it",
-            "  } else {",
-            "    it",
-            "  }",
-            "}",
             "#let rq-synth-smallcaps(body) = {",
             '  show regex("\\p{Ll}+"): it => text(size: 0.75em)[#upper(it)]',
             "  body",
@@ -367,6 +349,7 @@ def _typst_preamble(
             "  )) <rq-fn-place>]",
             "  it",
             "}",
+            TYPST_DROP_CAP,
             "",
         ]
     )
@@ -454,7 +437,8 @@ def _role_plain_page(
 ) -> str:
     converted = _convert_body(
         _chrome_style_html(html_body),
-        custom_styles=custom_styles,
+        # Centered matter keeps a gap even when body paragraphs have none.
+        custom_styles=with_paragraph_gap(custom_styles),
         interior=interior,
         image_hrefs=image_hrefs,
         ornament_href=ornament_href,
@@ -1104,7 +1088,6 @@ def _page_heading(
                     default_font_family=default_font_family,
                 )
             )
-    parts.append("#rq-drop-indent.update(true)")
     return "\n".join(parts) + "\n"
 
 
@@ -1122,11 +1105,15 @@ def _convert_body(
     url_mode: str = "notes",
     url_collector: PrintUrlCollector | None = None,
     append_url_notes: bool = False,
+    drop_caps: DropCaps | None = None,
 ) -> str:
     rewritten = _rewrite_prepared_images(html_text, image_hrefs)
     rewritten = rewrite_print_links(
         rewritten, mode=url_mode, collector=url_collector
     )
+    caps = drop_caps if drop_caps is not None and drop_caps.kinds else None
+    if caps:
+        rewritten = caps.wrap(rewritten)
     converted = html_to_typst(
         rewritten,
         custom_styles=custom_styles,
@@ -1139,6 +1126,8 @@ def _convert_body(
         default_font_family=default_font_family,
         footnote_size_pt=footnote_size_pt,
         plain_links=True,
+        drop_cap_lines=caps.lines if caps else 0,
+        drop_cap_font=caps.font if caps else None,
     )
     if append_url_notes and url_collector is not None:
         notes = _url_notes_typst(
@@ -1169,6 +1158,7 @@ def _build_typst_source(
     smcp_families: set[str] | set[tuple[str, str]] | None = None,
     print_cfg: dict[str, Any] | None = None,
     images_dir: Path | None = None,
+    drop_caps: DropCaps | None = None,
 ) -> str:
     body_font = "Source Serif 4"
     normal = ((custom_styles or {}).get("paragraph") or {}).get("normal") or {}
@@ -1331,8 +1321,9 @@ def _build_typst_source(
             url_mode=url_mode,
             url_collector=page_collector,
             append_url_notes=chapter_url_notes,
+            drop_caps=drop_caps if page.kind == "chapter" else None,
         )
-        chunks.append(_suppress_first_body_indent(converted))
+        chunks.append(converted)
     if extra_toc and book_collector is not None and book_collector.notes:
         chunks.append("#rq-open-recto()")
         chunks.append("#[] <rq-urls>")
@@ -1522,6 +1513,9 @@ def render_print_pdf(
     if print_cfg.get("large_print"):
         custom_styles = apply_large_print_styles(custom_styles)
     custom_styles = scale_print_styles(custom_styles, print_cfg)
+    drop_caps = (
+        DropCaps() if print_cfg.get("large_print") else resolve_drop_caps(config, root)
+    )
     stored_footnote_placement = str(config.get("footnote_placement") or "").strip()
     footnote_marker_style = str(config.get("footnote_marker_style") or "ordinal")
     if footnote_marker_style not in {"ordinal", "symbol", "id"}:
@@ -1576,7 +1570,7 @@ def render_print_pdf(
     font_files = prepare_print_fonts(
         project_root=root,
         dest_dir=fonts_dir,
-        custom_styles=custom_styles,
+        custom_styles=drop_caps.font_styles(custom_styles),
         project_fonts=config.get("project_fonts")
         if isinstance(config.get("project_fonts"), list)
         else None,
@@ -1605,6 +1599,7 @@ def render_print_pdf(
         smcp_families=smcp_families,
         print_cfg=print_cfg,
         images_dir=images_dir,
+        drop_caps=drop_caps,
     )
     (work / "book.typ").write_text(source, encoding="utf-8")
 
@@ -1630,6 +1625,7 @@ def render_print_pdf(
             smcp_families=smcp_families,
             print_cfg=print_cfg,
             images_dir=images_dir,
+            drop_caps=drop_caps,
         )
         (work / "book.typ").write_text(source, encoding="utf-8")
         pdf_path = _compile_typst(work)

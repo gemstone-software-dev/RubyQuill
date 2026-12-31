@@ -16,6 +16,7 @@ from app.compile.css_export import (
     collect_custom_color_classes,
     custom_color_css,
 )
+from app.compile.drop_caps import resolve_drop_caps
 from app.compile.emoji_export import (
     collect_emoji_clusters,
     render_emoji_svgs,
@@ -432,11 +433,14 @@ def render_epub(
     # Mono WOFF2 stays only when a cluster could not become an SVG.
     svg_complete = bool(emoji_clusters) and set(emoji_svgs) == emoji_clusters
 
+    drop_caps = resolve_drop_caps(config, root)
     font_css = copy_fonts_for_export(
         project_root=root,
-        custom_styles=config.get("custom_styles")
-        if isinstance(config.get("custom_styles"), dict)
-        else None,
+        custom_styles=drop_caps.font_styles(
+            config.get("custom_styles")
+            if isinstance(config.get("custom_styles"), dict)
+            else None
+        ),
         project_fonts=config.get("project_fonts")
         if isinstance(config.get("project_fonts"), list)
         else None,
@@ -474,7 +478,14 @@ def render_epub(
     (css_dir / "book.css").write_text(
         "\n\n".join(
             p
-            for p in (patched_base, font_css, style_rules, color_css, break_css)
+            for p in (
+                patched_base,
+                font_css,
+                style_rules,
+                drop_caps.css(),
+                color_css,
+                break_css,
+            )
             if p
         )
         + "\n",
@@ -578,12 +589,13 @@ def render_epub(
     chapter_files: list[tuple[str, str, str]] = []  # id, fname, content
     for i, page in enumerate(ir.pages):
         fname = page.filename.replace(".html", ".xhtml")
+        content = rewrite_xrefs(page.body_html, ir, mode="epub", settings=settings)
+        if page.kind == "chapter":
+            content = drop_caps.wrap(content)
         # Update toc hrefs to .xhtml
         page_values = {
             **values,
-            "content": _rewrite_images_for_xhtml(
-                rewrite_xrefs(page.body_html, ir, mode="epub", settings=settings)
-            ),
+            "content": _rewrite_images_for_xhtml(content),
             "chapter_dom_id": _chapter_dom_id(page),
             "chapter_title": page.heading_html,
             "chapter_title_class": (

@@ -42,6 +42,7 @@ from app.config import Settings, get_settings
 from app.fs.backup_restore import download_basename
 from app.fs.paths import resolve_project
 from app.fs.project import ProjectService
+from app.fs.styles import resolve_style_attrs
 
 ProgressCb = Callable[[int, str], None]
 
@@ -181,34 +182,6 @@ def _color_from_classes(attrs: dict[str, str]) -> RGBColor | None:
             if rgb is not None:
                 return rgb
     return None
-
-
-def resolve_style_attrs(
-    custom_styles: dict[str, Any] | None,
-    kind: str,
-    style_id: str,
-) -> dict[str, Any]:
-    """Walk ``based_on`` and merge sparse attrs, child winning."""
-    bucket = (custom_styles or {}).get(kind) or {}
-    if not isinstance(bucket, dict):
-        return {}
-    chain: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    current = style_id
-    while current and current not in seen:
-        seen.add(current)
-        style = bucket.get(current)
-        if not isinstance(style, dict):
-            break
-        chain.append(style)
-        based = style.get("based_on")
-        current = based if isinstance(based, str) else ""
-    merged: dict[str, Any] = {}
-    for style in reversed(chain):
-        attrs = style.get("attrs")
-        if isinstance(attrs, dict):
-            merged.update(attrs)
-    return merged
 
 
 def _style_record(

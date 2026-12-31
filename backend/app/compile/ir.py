@@ -17,6 +17,8 @@ from app.compile.isbns import (
     resolve_isbn_rows,
 )
 from app.compile.footnotes import normalize_marker_style, rewrite_footnote_markers
+from app.compile.drop_caps import resolve_drop_caps
+from app.compile.openings import mark_openings
 from app.compile.placeholders import (
     build_glossary_html,
     escape_plain,
@@ -742,7 +744,8 @@ def build_compile_ir(
                     segments.append(("scene", body, child.id))
 
             body_html = rewrite_footnote_markers(
-                join_chapter_segments(segments), marker_style
+                mark_openings(join_chapter_segments(segments), first="chapter"),
+                marker_style,
             )
             slug_src = chapter_slug_source(chapter.title, chapter_index)
             slug, filename = unique_filename(
@@ -820,6 +823,7 @@ def build_compile_ir(
         if body:
             for slug_anchor in _anchor_slugs(body):
                 ir.xref_anchors.setdefault(slug_anchor, child.id)
+            body = mark_openings(body, first="matter")
             body = f"{scene_boundary_html(child.id)}\n{body}"
         slug, filename = unique_filename("back", child.title or child.id, child.id)
         ir.xref_scenes[child.id] = {
@@ -893,9 +897,15 @@ def build_compile_ir(
         if isinstance(config.get("project_fonts"), list)
         else None
     )
+    drop_caps = resolve_drop_caps(config, root)
+    ir.warnings.extend(
+        drop_caps.warnings(
+            page.body_html for page in ir.pages if page.kind == "chapter"
+        )
+    )
     ir.warnings.extend(
         collect_font_license_warnings(
-            custom_styles=custom_styles,
+            custom_styles=drop_caps.font_styles(custom_styles),
             project_fonts=project_fonts,
         )
     )

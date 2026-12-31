@@ -111,8 +111,9 @@ When it is checked, that PDF job:
 * Sets footnotes to 18 pt
 * Turns **Scale type for trim size** off so the 18 pt body is not reduced
 * Turns hyphenation off
-* Drops first-line paragraph indent; paragraph spacing already separates
-  blocks
+* Drops first-line paragraph indent and separates paragraphs with space,
+  adding it when Normal has none
+* Leaves out drop caps
 * Turns small caps off so titles stay mixed case
 * Raises a too-small trim: US pocket, compact, and digest become 6×9;
   UK B-Format and A5 become royal. A custom size already at least 6×9
@@ -286,6 +287,29 @@ chapter and table of contents entry:
 
 The same tab edits Chapter Title, Subtitle, Epigraph, and Epigraph Author
 styles. Compile → **Chapter** can override the heading format for one run.
+
+.. _help_compile_drop_caps:
+
+Drop caps
+---------
+
+Project settings → **Chapter Template** → **Drop caps** adds a large
+opening letter to chapters, and to scenes if you choose, in HTML, EPUB,
+and PDF. Word documents, large print PDFs, and front and back matter never
+have drop caps.
+
+* An opening quotation mark is enlarged with its letter.
+* When the opening paragraph is too short to fill the space beside the
+  letter, the next paragraph continues there with its usual indent or gap.
+  Anything else, such as a list, a figure, or a scene break, starts below
+  the letter.
+* A paragraph that opens with a number, a dash, or an image, or that is
+  centered or right-aligned, has no drop cap. Neither does a chapter that
+  opens with a heading or a style other than Normal.
+* If the chosen font is missing, or has no such letter, the body font is
+  used and Compile shows a warning.
+
+The writing editor does not show drop caps.
 
 After download
 --------------
