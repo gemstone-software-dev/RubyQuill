@@ -1,5 +1,7 @@
 /** Save a RubyQuill project backup blob as ``{title}-YYYY-MM-DD.zip``. */
 
+import { saveBlobOnDesktop } from "@/lib/desktopDialogs";
+
 function utcDateStamp(d = new Date()): string {
   const y = d.getUTCFullYear();
   const m = String(d.getUTCMonth() + 1).padStart(2, "0");
@@ -52,6 +54,7 @@ export async function saveBackupBlob(
   suggestedName?: string
 ): Promise<void> {
   const name = suggestedName || backupSuggestedFilename(title);
+  if (await saveBlobOnDesktop(name, blob)) return;
   const w = window as SaveFilePickerWindow;
 
   if (typeof w.showSaveFilePicker === "function") {

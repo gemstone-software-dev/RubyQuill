@@ -59,7 +59,9 @@ A typical manuscript tree contains:
   a short **note** (what it covers, who granted it, and where it applies).
   Double-click a row (or **Edit note…**) to change the note;
   **Open** shows PDFs, images, and text in a new tab, and other types
-  download. Files you copy into the ``rights/`` folder by hand also appear,
+  download. **Download** saves a copy; in the desktop window a Save dialog
+  asks where to put it. Files you copy into the ``rights/`` folder by hand
+  also appear,
   except HTML pages, which are kept only when uploaded through the app.
   These files are **storage only**: RubyQuill does not read or verify them,
   and compile never includes them in any export. They are part of project

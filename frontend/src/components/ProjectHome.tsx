@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { openHelp } from "@/lib/help";
 import { saveBackupBlob } from "@/lib/downloadBackup";
+import { chooseFolder, useDesktopDialogs } from "@/lib/desktopDialogs";
 import { openProjectReady } from "@/lib/openProject";
 import { getTabId, patchAppSession } from "@/lib/session";
 import { Icon } from "@/components/ui/Icon";
@@ -38,6 +39,7 @@ export function ProjectHome({ onOpened }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<ConflictState | null>(null);
+  const desktopDialogs = useDesktopDialogs();
   const restoreInputRef = useRef<HTMLInputElement>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
 
@@ -106,6 +108,43 @@ export function ProjectHome({ onOpened }: Props) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const manuscriptStart = async (shown: string) => {
+    if (shown.trim()) return shown.trim();
+    try {
+      const { config } = await api.getAppConfig();
+      return config.manuscripts_dir || "";
+    } catch {
+      return "";
+    }
+  };
+
+  const browseNewProject = async () => {
+    const cleaned = title.trim();
+    if (!cleaned) {
+      setError("Enter a project title");
+      return;
+    }
+    setError(null);
+    try {
+      const parent = await chooseFolder(await manuscriptStart(customPath));
+      if (!parent) return;
+      const chosen = await api.folderForTitle(parent, cleaned);
+      setCustomPath(chosen.path);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const browseLinkFolder = async () => {
+    setError(null);
+    try {
+      const chosen = await chooseFolder(await manuscriptStart(linkPath));
+      if (chosen) setLinkPath(chosen);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -390,13 +429,25 @@ export function ProjectHome({ onOpened }: Props) {
               if (e.key === "Enter") void create();
             }}
           />
-          <input
-            className="w-full rounded-md border border-ink-200 bg-paper px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ink-300"
-            value={customPath}
-            onChange={(e) => setCustomPath(e.target.value)}
-            placeholder="Optional: store in custom / cloud folder path"
-            disabled={busy}
-          />
+          <div className="flex gap-2">
+            <input
+              className="min-w-0 flex-1 rounded-md border border-ink-200 bg-paper px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ink-300"
+              value={customPath}
+              onChange={(e) => setCustomPath(e.target.value)}
+              placeholder="Optional: store in custom / cloud folder path"
+              disabled={busy}
+            />
+            {desktopDialogs && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void browseNewProject()}
+              >
+                Browse…
+              </Button>
+            )}
+          </div>
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy} onClick={() => void create()}>
               Create & open
@@ -431,16 +482,28 @@ export function ProjectHome({ onOpened }: Props) {
             (second computer). Shared lock negotiation is enabled later in
             Project Settings → General.
           </p>
-          <input
-            className="w-full rounded-md border border-ink-200 bg-paper px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ink-300"
-            value={linkPath}
-            onChange={(e) => setLinkPath(e.target.value)}
-            placeholder="/path/to/existing/project"
-            disabled={busy}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void linkExisting();
-            }}
-          />
+          <div className="flex gap-2">
+            <input
+              className="min-w-0 flex-1 rounded-md border border-ink-200 bg-paper px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ink-300"
+              value={linkPath}
+              onChange={(e) => setLinkPath(e.target.value)}
+              placeholder="/path/to/existing/project"
+              disabled={busy}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void linkExisting();
+              }}
+            />
+            {desktopDialogs && (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void browseLinkFolder()}
+              >
+                Browse…
+              </Button>
+            )}
+          </div>
           <Button disabled={busy} onClick={() => void linkExisting()}>
             Link & open
           </Button>

@@ -25,6 +25,10 @@ When you open the app you land on the **home** screen:
   Print front matter, a linked back-matter page (URL notes and QR codes),
   and a DOCX manuscript contact block.
 
+In the desktop window, **Browse** beside the new-project and link path fields
+opens a folder dialog. For a new project, pick the parent folder; RubyQuill
+fills in a new folder named from the title. A typed path still works.
+
 Use **App Config** to set your **user name**, **machine name**, **default
 project dir**, and related intervals (:ref:`help_app_settings`). Header icons
 choose **Match system**, **Light**, or **Dark** chrome. The **Light page**

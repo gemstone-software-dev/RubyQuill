@@ -3,6 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { api } from "@/api/client";
 import type { RightsFile } from "@/api/types";
 import { Button } from "@/components/ui/button";
+import { downloadRightsFile } from "@/lib/desktopDialogs";
 
 type Props = {
   file: RightsFile | null;
@@ -112,10 +113,17 @@ export function RightsFileDialog({
                     Open
                   </a>
                 </Button>
-                <Button size="sm" variant="ghost" asChild>
-                  <a href={api.rightsUrl(projectSlug, file.name, true)} download>
-                    Download
-                  </a>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    void downloadRightsFile(
+                      api.rightsUrl(projectSlug, file.name, true),
+                      file.name
+                    ).catch((e: Error) => window.alert(e.message));
+                  }}
+                >
+                  Download
                 </Button>
               </>
             )}

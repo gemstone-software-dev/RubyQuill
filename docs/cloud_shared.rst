@@ -82,6 +82,7 @@ Setup on a second computer
    name).
 3. On the home screen, choose **Link existing folder** and enter the path to
    the same cloud-synced project directory (for example ``/shared/My Novel``).
+   In the desktop window you can choose that folder with **Browse**.
 4. Open the project. Linking does **not** change project **owner**. If Shared
    was already enabled on the first computer, that setting syncs with the
    project config.

@@ -120,19 +120,26 @@ def manuscript_folder_name(title: str) -> str:
     return cleaned
 
 
-def allocate_manuscript_dir(title: str, settings: Settings | None = None) -> Path:
-    """Pick an unused folder under manuscripts_dir for *title*."""
-    root = manuscripts_root(settings)
+def allocate_unused_dir(parent: Path, title: str) -> Path:
+    """Pick an unused folder under *parent* for *title*.
+
+    Same names as the default manuscript folder: the title, then ``Title (2)``.
+    """
     base = manuscript_folder_name(title)
-    candidate = root / base
+    candidate = parent / base
     if not candidate.exists():
         return candidate
     index = 2
     while True:
-        candidate = root / f"{base} ({index})"
+        candidate = parent / f"{base} ({index})"
         if not candidate.exists():
             return candidate
         index += 1
+
+
+def allocate_manuscript_dir(title: str, settings: Settings | None = None) -> Path:
+    """Pick an unused folder under manuscripts_dir for *title*."""
+    return allocate_unused_dir(manuscripts_root(settings), title)
 
 
 def project_content_dir(

@@ -148,7 +148,7 @@ export const SpellcheckHighlight = Extension.create<{ projectSlug: string }>({
             return pluginKey.getState(state);
           },
         },
-        view(view) {
+        view() {
           const editor = extension.editor;
           scheduleCheck(editor);
           return {

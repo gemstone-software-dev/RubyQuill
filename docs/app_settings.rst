@@ -43,6 +43,8 @@ custom path. On a desktop it defaults to ``Documents/RubyQuill``. When
 protection (``_wal/``), and local revision history for every project. See
 :ref:`help_cloud_shared`.
 
+In the desktop window, **Browse** beside either folder opens a folder dialog.
+
 Durations
 ---------
 

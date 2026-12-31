@@ -56,6 +56,10 @@
   texts of the software it ships. Open them from the About dialog or at
   `/licenses/`. It no longer includes two spelling dictionaries, Russian
   and Swedish, that RubyQuill never used.
+- **Desktop save and folder dialogs** — in the desktop window, Backup,
+  compile downloads, and Rights downloads ask where to save the file.
+  **Browse** picks a folder for a new project, for linking a project, and
+  for the folders in App Config. A browser is unchanged.
 
 # RubyQuill 0.8.0a1 — Feature alpha
 

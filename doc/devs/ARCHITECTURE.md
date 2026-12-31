@@ -29,6 +29,7 @@ On-disk layouts and schemas: [`SPEC.md`](./SPEC.md). HTTP/WebSocket contracts: [
 - **Second launch:** it reads `desktop.json`, calls `POST /api/desktop/show` with the token, and exits.
 - **Local access:** only the launcher adds `TrustedHostMiddleware` (`127.0.0.1`, `localhost`). Every deployment checks the WebSocket `Origin`; see [`API.md`](./API.md#websocket).
 - **Log file:** only the launcher sets one, because Windows cannot rotate a file that a second process has open.
+- **Dialogs:** the page calls `window.pywebview.api` to show a Save or folder dialog. A save writes only to the path that dialog just returned, through `POST /api/desktop/save`.
 
 **License texts:** `scripts/collect_licenses.py` runs at build time against the exact Python environment and npm bundle being shipped, and writes a static folder with an index. Texts it cannot find are in `licenses/`, listed in `licenses/manifest.toml`. The backend serves the folder at `/licenses/` from `static/licenses`, or from `build/licenses` in a source checkout. The build fails if a component has no text. See [`THIRD_PARTY.md`](../../THIRD_PARTY.md).
 

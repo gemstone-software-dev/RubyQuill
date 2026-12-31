@@ -47,6 +47,7 @@ From the Project ribbon, choose **Compile**.
 Start the job; progress updates until it finishes, then download the
 artifact. One target downloads that file (HTML zip, ``.docx``,
 ``.epub``, or ``.pdf``); mixed targets download a wrapper zip.
+In the desktop window, a Save dialog asks where to put that file.
 RubyQuill keeps the newest three finished compile packages for the
 project and deletes older ones.
 

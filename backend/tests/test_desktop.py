@@ -415,6 +415,7 @@ def test_main_serves_the_window_then_stops(
         "storage_path": str(data / ".webview"),
     }
     assert seen["options"]["text_select"] and seen["options"]["draggable"]
+    assert seen["options"]["js_api"] is not None
     with pytest.raises(OSError):
         socket.create_connection(("127.0.0.1", ports[0]), timeout=1).close()
 
@@ -499,3 +500,109 @@ def test_desktop_app_only_answers_to_local_names(tmp_path: Path) -> None:
         text=True,
     )
     assert result.stdout.strip() == "[200, 200, 400]", result.stderr
+
+
+# --- Save and folder dialogs ----------------------------------------------------
+
+
+class DialogWindow:
+    def __init__(self, chosen: tuple[str, ...] | None) -> None:
+        self.chosen = chosen
+        self.calls: list[dict[str, Any]] = []
+
+    def create_file_dialog(self, dialog_type: int, **options: Any) -> tuple[str, ...] | None:
+        self.calls.append({"type": dialog_type, **options})
+        return self.chosen
+
+
+def _install_file_dialog_enum(monkeypatch: pytest.MonkeyPatch) -> None:
+    webview = ModuleType("webview")
+
+    class FileDialog:
+        OPEN = 10
+        FOLDER = 20
+        SAVE = 30
+
+    webview.FileDialog = FileDialog
+    monkeypatch.setitem(sys.modules, "webview", webview)
+
+
+def test_save_writes_only_the_approved_path(tmp_path: Path) -> None:
+    client = TestClient(_api_app())
+    target = tmp_path / "book.zip"
+    other = tmp_path / "other.zip"
+    desktop_api.register_window("t", lambda: None)
+    desktop_api.approve_save_path(target)
+
+    written = client.post("/api/desktop/save", content=b"backup-bytes")
+    assert written.status_code == 200
+    assert target.read_bytes() == b"backup-bytes"
+    assert not other.exists()
+
+    again = client.post("/api/desktop/save", content=b"nope")
+    assert again.status_code == 409
+    assert target.read_bytes() == b"backup-bytes"
+
+
+def test_save_without_a_chosen_path_writes_nothing(tmp_path: Path) -> None:
+    client = TestClient(_api_app())
+    desktop_api.register_window("t", lambda: None)
+    refused = client.post("/api/desktop/save", content=b"backup-bytes")
+    assert refused.status_code == 409
+    assert not (tmp_path / "book.zip").exists()
+
+
+def test_save_needs_the_desktop_window(tmp_path: Path) -> None:
+    client = TestClient(_api_app())
+    desktop_api.approve_save_path(tmp_path / "book.zip")
+    refused = client.post("/api/desktop/save", content=b"backup-bytes")
+    assert refused.status_code == 404
+    assert not (tmp_path / "book.zip").exists()
+
+
+def test_cancelled_save_dialog_approves_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_file_dialog_enum(monkeypatch)
+    window = DialogWindow(None)
+    dialogs = desktop.DesktopDialogs(tmp_path)
+    dialogs.bind(window)
+    desktop_api.approve_save_path(tmp_path / "stale.zip")
+
+    assert dialogs.choose_save_path("Spike Novel.zip") is None
+    assert window.calls[0]["save_filename"] == "Spike Novel.zip"
+    client = TestClient(_api_app())
+    desktop_api.register_window("t", lambda: None)
+    refused = client.post("/api/desktop/save", content=b"backup-bytes")
+    assert refused.status_code == 409
+    assert not (tmp_path / "stale.zip").exists()
+
+
+def test_save_dialog_remembers_its_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_file_dialog_enum(monkeypatch)
+    chosen = tmp_path / "out" / "book.zip"
+    chosen.parent.mkdir()
+    window = DialogWindow((str(chosen),))
+    dialogs = desktop.DesktopDialogs(tmp_path)
+    dialogs.bind(window)
+
+    assert dialogs.choose_save_path("book.zip") == str(chosen)
+    assert desktop_api.take_save_path() == chosen.resolve()
+
+    window.chosen = None
+    dialogs.choose_save_path("later.zip")
+    assert window.calls[1]["directory"] == str(chosen.parent)
+
+
+def test_unused_folder_uses_the_title_then_a_suffix(tmp_path: Path) -> None:
+    from app.fs.paths import allocate_unused_dir
+
+    first = allocate_unused_dir(tmp_path, "My Novel")
+    assert first == tmp_path / "My Novel"
+    first.mkdir()
+    second = allocate_unused_dir(tmp_path, "My Novel")
+    assert second == tmp_path / "My Novel (2)"
+    cleaned = allocate_unused_dir(tmp_path, 'Bad<>:"/\\|?* Name')
+    assert cleaned == tmp_path / "Bad Name"

@@ -17,6 +17,7 @@ Auth today: `get_current_user()` returns `{ id: user_name, machine: machine_name
 | GET | `/api/health` | Liveness |
 | GET | `/api/me` | Current user stub |
 | POST | `/api/desktop/show` | Bring the desktop window to the front. Needs the `X-RubyQuill-Desktop-Token` header (**403** if wrong); **404** when not running as the desktop app |
+| POST | `/api/desktop/save` | Write the request body to the path chosen in the desktop Save dialog. **404** when not running as the desktop app; **409** when no path is waiting. The path can be used once |
 
 ---
 
@@ -52,6 +53,7 @@ Prefix: `/api/projects`. Slugs are URL-encoded project titles (see SPEC).
 |--------|------|---------|
 | GET | `/api/projects` | List projects |
 | POST | `/api/projects` | Create (`{ "title", "custom_path?", "shared?" }`); **409** if slug exists. Default manuscript folder is `manuscripts_dir/<title>` |
+| POST | `/api/projects/folder-for-title` | Unused folder under a chosen parent (`{ "parent", "title" }`) → `{ "path" }`. Same names as a new manuscript folder |
 | POST | `/api/projects/link` | Link existing folder (`{ "path" }`); writes local `.rq.custom.path.json` |
 | GET | `/api/projects/{slug}` | Project summary + config (`owner`, `shared`, `custom_path`, …) |
 | PATCH | `/api/projects/{slug}` | Rename (owner-only); body `{ "title", "tab_id?" }` |

@@ -72,6 +72,11 @@ class LinkProjectBody(BaseModel):
     path: str = Field(min_length=1)
 
 
+class FolderForTitleBody(BaseModel):
+    parent: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+
+
 class OpenProjectBody(BaseModel):
     session_id: Optional[str] = None
     tab_id: Optional[str] = None
@@ -278,6 +283,21 @@ def create_project(body: CreateProjectBody) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"project": project}
+
+
+@router.post("/folder-for-title")
+def folder_for_title(body: FolderForTitleBody) -> dict[str, str]:
+    """Unused project folder under a parent the user picked."""
+    from app.fs.paths import allocate_unused_dir
+
+    parent = Path(body.parent).expanduser()
+    try:
+        parent = parent.resolve()
+    except OSError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not parent.is_dir():
+        raise HTTPException(status_code=400, detail=f"Folder not found: {parent}")
+    return {"path": str(allocate_unused_dir(parent, body.title))}
 
 
 @router.post("/link")

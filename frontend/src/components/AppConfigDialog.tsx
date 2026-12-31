@@ -6,6 +6,7 @@ import type { AppConfig } from "@/api/types";
 import { CloudBackupSettingsDialog } from "@/components/CloudBackupSettingsDialog";
 import { HelpButton } from "@/components/HelpButton";
 import { Button } from "@/components/ui/button";
+import { chooseFolder, useDesktopDialogs } from "@/lib/desktopDialogs";
 
 type Props = {
   open: boolean;
@@ -24,6 +25,7 @@ export function AppConfigDialog({
   const [saving, setSaving] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [cloudSettingsOpen, setCloudSettingsOpen] = useState(false);
+  const desktopDialogs = useDesktopDialogs();
 
   useEffect(() => {
     if (!open) return;
@@ -85,28 +87,52 @@ export function AppConfigDialog({
     }
   };
 
+  const browseFolder = async (key: "manuscripts_dir" | "projects_dir") => {
+    const current = String(config?.[key] ?? "");
+    try {
+      const chosen = await chooseFolder(current);
+      if (!chosen) return;
+      setConfig((c) => (c ? { ...c, [key]: chosen } : c));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   const field = (
     key: keyof AppConfig,
     label: string,
-    hint?: string
+    hint?: string,
+    browse?: boolean
   ) => (
     <label className="flex flex-col gap-1 text-sm">
       <span className="text-ink-700">{label}</span>
-      <input
-        className="rounded border border-ink-200 bg-paper px-2 py-1.5"
-        type="text"
-        value={String(config?.[key] ?? "")}
-        onChange={(e) =>
-          setConfig((c) =>
-            c
-              ? {
-                  ...c,
-                  [key]: e.target.value,
-                }
-              : c
-          )
-        }
-      />
+      <span className="flex gap-2">
+        <input
+          className="min-w-0 flex-1 rounded border border-ink-200 bg-paper px-2 py-1.5"
+          type="text"
+          value={String(config?.[key] ?? "")}
+          onChange={(e) =>
+            setConfig((c) =>
+              c
+                ? {
+                    ...c,
+                    [key]: e.target.value,
+                  }
+                : c
+            )
+          }
+        />
+        {browse && desktopDialogs && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void browseFolder(key as "manuscripts_dir" | "projects_dir")}
+          >
+            Browse…
+          </Button>
+        )}
+      </span>
       {hint ? <span className="text-xs text-ink-500">{hint}</span> : null}
     </label>
   );
@@ -154,12 +180,14 @@ export function AppConfigDialog({
                   {field(
                     "manuscripts_dir",
                     "Manuscript folder",
-                    "Where new manuscripts are stored unless you choose a custom path"
+                    "Where new manuscripts are stored unless you choose a custom path",
+                    true
                   )}
                   {field(
                     "projects_dir",
                     "Local project data",
-                    "Machine-local pointers, crash-protection WAL, and git history"
+                    "Machine-local pointers, crash-protection WAL, and git history",
+                    true
                   )}
                   {field(
                     "wal_checkpoint_interval",

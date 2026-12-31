@@ -17,7 +17,8 @@ Backup
 
 From the Project ribbon (or home-screen project actions), choose **Backup**.
 RubyQuill downloads a zip named like ``{project title}-YYYY-MM-DD.zip``
-(the human title, not the URL-encoded folder slug).
+(the human title, not the URL-encoded folder slug). In the desktop window,
+a Save dialog asks where to put that zip.
 
 The archive:
 

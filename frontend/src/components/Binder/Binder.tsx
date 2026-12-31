@@ -45,6 +45,7 @@ import { cn } from "@/lib/utils";
 import { ImagePreviewDialog } from "./ImagePreviewDialog";
 import { QuillIcon } from "./QuillIcon";
 import { RightsFileDialog } from "./RightsFileDialog";
+import { downloadRightsFile } from "@/lib/desktopDialogs";
 
 type NodeKind = "section" | "chapter" | "scene" | "break";
 
@@ -2531,10 +2532,10 @@ export function Binder({
                         <ContextMenu.Item
                           className={menuItemClass()}
                           onSelect={() => {
-                            const a = document.createElement("a");
-                            a.href = api.rightsUrl(projectSlug, file.name, true);
-                            a.download = file.name;
-                            a.click();
+                            void downloadRightsFile(
+                              api.rightsUrl(projectSlug, file.name, true),
+                              file.name
+                            ).catch((e: Error) => window.alert(e.message));
                           }}
                         >
                           Download

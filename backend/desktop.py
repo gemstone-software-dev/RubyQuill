@@ -284,6 +284,105 @@ def load_app() -> Any:
     return app
 
 
+# --- File and folder dialogs --------------------------------------------------------
+
+DIALOG_PREFS = "desktop-dialogs.json"
+
+_SAVE_FILTERS = {
+    ".zip": "Zip files (*.zip)",
+    ".pdf": "PDF files (*.pdf)",
+    ".epub": "EPUB files (*.epub)",
+    ".docx": "Word files (*.docx)",
+    ".html": "HTML files (*.html)",
+    ".htm": "HTML files (*.htm)",
+}
+
+
+def downloads_dir() -> Path:
+    path = Path.home() / "Downloads"
+    return path if path.is_dir() else Path.home()
+
+
+def save_file_types(suggested_name: str) -> tuple[str, ...]:
+    suffix = Path(suggested_name).suffix.lower()
+    label = _SAVE_FILTERS.get(suffix)
+    if label:
+        return (label,)
+    ext = suffix[1:]
+    if ext.isalnum():
+        return (f"{ext.upper()} files (*.{ext})",)
+    return ()
+
+
+class DesktopDialogs:
+    """Methods the page calls through ``window.pywebview.api``."""
+
+    def __init__(self, data_dir: Path) -> None:
+        self._data_dir = data_dir
+        self._window: Any = None
+
+    def bind(self, window: Any) -> None:
+        self._window = window
+
+    def choose_save_path(self, suggested_name: str) -> str | None:
+        from webview import FileDialog
+
+        from app.api.desktop import approve_save_path, clear_save_path
+
+        clear_save_path()
+        name = Path(str(suggested_name or "download")).name or "download"
+        chosen = self._window.create_file_dialog(
+            FileDialog.SAVE,
+            directory=str(self._last_save_dir()),
+            save_filename=name,
+            file_types=save_file_types(name),
+        )
+        if not chosen:
+            return None
+        path = str(Path(chosen[0]).expanduser())
+        approve_save_path(path)
+        self._remember_save_dir(Path(path).parent)
+        return path
+
+    def choose_folder(self, start_dir: str = "") -> str | None:
+        from webview import FileDialog
+
+        start = Path(start_dir).expanduser() if start_dir else None
+        if start is not None and start.is_dir():
+            directory = str(start)
+        elif start is not None and start.parent.is_dir():
+            directory = str(start.parent)
+        else:
+            directory = ""
+        chosen = self._window.create_file_dialog(
+            FileDialog.FOLDER,
+            directory=directory,
+        )
+        if not chosen:
+            return None
+        return str(Path(chosen[0]).expanduser())
+
+    def _prefs_path(self) -> Path:
+        return self._data_dir / DIALOG_PREFS
+
+    def _last_save_dir(self) -> Path:
+        saved = read_state(self._prefs_path()).get("save_dir")
+        if isinstance(saved, str):
+            path = Path(saved)
+            if path.is_dir():
+                return path
+        return downloads_dir()
+
+    def _remember_save_dir(self, folder: Path) -> None:
+        try:
+            atomic_write_text(
+                self._prefs_path(),
+                json.dumps({"save_dir": str(folder)}, indent=2),
+            )
+        except OSError:
+            logger.warning("Could not remember the last save folder")
+
+
 # --- Window -----------------------------------------------------------------------
 
 
@@ -425,11 +524,14 @@ class CloseFlow:
         self._window.destroy()
 
 
-def run_window(webview: Any, url: str, token: str, storage: Path) -> None:
+def run_window(
+    webview: Any, url: str, token: str, storage: Path, data_dir: Path
+) -> None:
     """Show the window and block until it is closed."""
     from app.api.desktop import register_window, unregister_window
 
     webview.settings["ALLOW_DOWNLOADS"] = True
+    dialogs = DesktopDialogs(data_dir)
     window = webview.create_window(
         APP_TITLE,
         url,
@@ -440,7 +542,9 @@ def run_window(webview: Any, url: str, token: str, storage: Path) -> None:
         text_select=True,
         draggable=True,
         zoomable=True,
+        js_api=dialogs,
     )
+    dialogs.bind(window)
     window.events.closing += CloseFlow(window).on_closing
 
     def on_started() -> None:
@@ -472,7 +576,13 @@ def run(data_dir: Path, log_file: Path) -> None:
         server = ServerThread(load_app(), sock)
         server.start()
         try:
-            run_window(webview, f"http://{HOST}:{port}/", token, data_dir / WEBVIEW_DIR_NAME)
+            run_window(
+                webview,
+                f"http://{HOST}:{port}/",
+                token,
+                data_dir / WEBVIEW_DIR_NAME,
+                data_dir,
+            )
         finally:
             server.stop()
     finally:

@@ -282,6 +282,12 @@ export const api = {
       }),
     }),
 
+  folderForTitle: (parent: string, title: string) =>
+    request<{ path: string }>("/api/projects/folder-for-title", {
+      method: "POST",
+      body: JSON.stringify({ parent, title }),
+    }),
+
   linkProject: (path: string) =>
     request<{ project: ProjectConfig }>("/api/projects/link", {
       method: "POST",
