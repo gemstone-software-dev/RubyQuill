@@ -75,6 +75,15 @@ def get_job(
     path = _job_path(root, job_id)
     if not path.is_file():
         raise FileNotFoundError(f"Compile job not found: {job_id}")
+    # #region agent log
+    try:
+        import json as _json, time as _time, threading as _threading
+        _payload = {"sessionId": "3d4fbc", "runId": "pre-fix", "hypothesisId": "A", "location": "jobs.py:get_job", "message": "compile job file open", "data": {"job_id": job_id, "thread": _threading.current_thread().name, "tid": _threading.get_ident()}, "timestamp": int(_time.time() * 1000)}
+        with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-3d4fbc.log", "a", encoding="utf-8") as _fh:
+            _fh.write(_json.dumps(_payload) + "\n")
+    except Exception:
+        pass
+    # #endregion
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)
 

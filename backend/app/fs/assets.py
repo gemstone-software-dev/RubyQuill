@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from app.config import Settings, get_settings
-from app.fs.atomic import atomic_write_text
+from app.fs.atomic import atomic_write_text, replace_file
 from app.fs.ops_wal import run_ops_tx
 from app.fs.paths import resolve_project
 from app.uuid7 import uuid7_str
@@ -84,7 +84,7 @@ def _atomic_write_bytes(path: Path, data: bytes) -> None:
             fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        replace_file(tmp, path)
     except Exception:
         try:
             tmp.unlink(missing_ok=True)
