@@ -96,6 +96,13 @@ body {
   margin: 0 0 0.85em;
 }
 
+.prose-editor a[href]:not(.rq-xref):not(.rq-footnote-link) {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: text;
+}
+
 /* Semantic font-color marks (theme_* classes; remapped via --rq-fg-*) */
 .prose-editor .theme_red {
   color: var(--rq-fg-red);

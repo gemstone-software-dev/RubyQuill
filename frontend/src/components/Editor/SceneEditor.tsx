@@ -77,7 +77,19 @@ import { TemplateVar } from "./extensions/templateVar";
 import { CrossRef } from "./extensions/crossRef";
 import { RqAnchor } from "./extensions/anchorMark";
 import { XrefDialog } from "./XrefDialog";
+import { LinkDialog } from "./LinkDialog";
 import { isValidFootnoteId } from "@/lib/footnotes";
+import {
+  applyManuscriptLink,
+  canOpenManuscriptLinkDialog,
+  isAllowedManuscriptHref,
+  isManuscriptLinkActive,
+  manuscriptLinkHrefAt,
+  openManuscriptHref,
+  readManuscriptLinkDraft,
+  unlinkManuscriptLink,
+  type ManuscriptLinkDraft,
+} from "@/lib/manuscriptLinks";
 import { CustomSubstitutions } from "./extensions/customSubstitutions";
 import { SmartApostrophe } from "./extensions/smartApostrophe";
 import { AltX } from "./extensions/altX";
@@ -228,6 +240,13 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
 ) {
   const applyingExternal = useRef(false);
   const [xrefOpen, setXrefOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkDraft, setLinkDraft] = useState<ManuscriptLinkDraft>({
+    href: "",
+    text: "",
+    editing: false,
+  });
+  const openLinkDialogRef = useRef<() => void>(() => {});
   const initialHtml = migrateLegacyFootnotesHtml(html || "<p></p>");
   const lastHtml = useRef(initialHtml);
   const appliedHtmlEpoch = useRef<number | null>(null);
@@ -275,6 +294,19 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
         document: false,
         heading: { levels: [1, 2, 3] },
         code: false,
+        link: {
+          openOnClick: false,
+          defaultProtocol: "https",
+          protocols: [
+            { scheme: "tel", optionalSlashes: true },
+            { scheme: "sms", optionalSlashes: true },
+          ],
+          HTMLAttributes: {
+            target: null,
+            rel: null,
+          },
+          isAllowedUri: (url) => isAllowedManuscriptHref(url),
+        },
       }),
       Code.extend({
         // Default Code excludes every mark, which stripped Code character style.
@@ -364,6 +396,15 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
           width: "90%",
         });
         view.dispatch(view.state.tr.insert(pos, node));
+        return true;
+      },
+      handleClick: (view, pos, event) => {
+        if (!(event.ctrlKey || event.metaKey) || event.button !== 0) {
+          return false;
+        }
+        const href = manuscriptLinkHrefAt(view.state, pos);
+        if (!href) return false;
+        openManuscriptHref(href);
         return true;
       },
       handleDOMEvents: {
@@ -592,16 +633,35 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
     onCompareChangeCount,
   ]);
 
+  const openLinkDialog = () => {
+    if (!editor || !editable) return;
+    if (!canOpenManuscriptLinkDialog(editor)) return;
+    setLinkDraft(readManuscriptLinkDraft(editor));
+    setLinkOpen(true);
+  };
+  openLinkDialogRef.current = openLinkDialog;
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         if (editable) onSave({ gitCommit: true });
       }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        if (!editable || !editor) return;
+        const dom = editor.view.dom;
+        const focused =
+          editor.isFocused ||
+          document.activeElement === dom ||
+          dom.contains(document.activeElement);
+        if (!focused) return;
+        e.preventDefault();
+        openLinkDialogRef.current();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editable, onSave]);
+  }, [editable, onSave, editor]);
 
   const styleCss = useMemo(
     () =>
@@ -646,6 +706,10 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
       }}
       onInsertCrossRef={() => setXrefOpen(true)}
       onInsertAnchor={() => insertAnchor(editor)}
+      onInsertLink={openLinkDialog}
+      onUnlink={() => {
+        unlinkManuscriptLink(editor);
+      }}
       onInsertSceneBreak={onInsertSceneBreak}
       onInsertMajorBreak={onInsertMajorBreak}
       onInsertPageBreak={onInsertPageBreak}
@@ -666,6 +730,7 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
             onInsertImage={() => setPickerOpen(true)}
             onInsertCrossRef={() => setXrefOpen(true)}
             onInsertAnchor={() => insertAnchor(editor)}
+            onInsertLink={openLinkDialog}
             onInsertSceneBreak={onInsertSceneBreak}
             onInsertMajorBreak={onInsertMajorBreak}
             onInsertPageBreak={onInsertPageBreak}
@@ -724,6 +789,18 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
                 onClick={() => editor.chain().focus().toggleStrike().run()}
               >
                 S
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs"
+                title={
+                  isManuscriptLinkActive(editor) ? "Edit link" : "Insert link"
+                }
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={openLinkDialog}
+              >
+                Link
               </Button>
               <FontColorPicker
                 value={
@@ -784,6 +861,18 @@ export const SceneEditor = forwardRef<SceneEditorHandle, Props>(function SceneEd
         onOpenChange={setXrefOpen}
         onInsert={(attrs) => {
           editor.chain().focus().insertCrossRef(attrs).run();
+        }}
+      />
+      <LinkDialog
+        open={linkOpen}
+        onOpenChange={setLinkOpen}
+        href={linkDraft.href}
+        text={linkDraft.text}
+        editing={linkDraft.editing}
+        readOnly={!editable}
+        onApply={(href, text) => applyManuscriptLink(editor, href, text)}
+        onUnlink={() => {
+          unlinkManuscriptLink(editor);
         }}
       />
       <FigurePropertiesDialog

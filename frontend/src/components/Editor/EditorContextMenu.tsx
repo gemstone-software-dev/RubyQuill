@@ -7,6 +7,8 @@ import {
   createCommentFromSelection,
   removeCommentAtSelection,
 } from "@/lib/annotations";
+import { getMarkRange } from "@tiptap/core";
+import { isManuscriptLinkActive } from "@/lib/manuscriptLinks";
 import { refreshSpellcheckHighlight } from "./extensions/spellcheckHighlight";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +22,8 @@ type Props = {
   onImageProperties?: () => void;
   onInsertCrossRef?: () => void;
   onInsertAnchor?: () => void;
+  onInsertLink?: () => void;
+  onUnlink?: () => void;
   onInsertSceneBreak?: () => void;
   onInsertMajorBreak?: () => void;
   onInsertPageBreak?: () => void;
@@ -72,6 +76,8 @@ export function EditorContextMenu({
   onImageProperties,
   onInsertCrossRef,
   onInsertAnchor,
+  onInsertLink,
+  onUnlink,
   onInsertSceneBreak,
   onInsertMajorBreak,
   onInsertPageBreak,
@@ -80,6 +86,7 @@ export function EditorContextMenu({
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [activeWord, setActiveWord] = useState("");
   const [misspelled, setMisspelled] = useState(false);
+  const [linkActive, setLinkActive] = useState(false);
   const clickRef = useRef<{ x: number; y: number } | null>(null);
   const activeRangeRef = useRef<{ from: number; to: number } | null>(null);
 
@@ -126,10 +133,11 @@ export function EditorContextMenu({
   };
 
   const onOpenChange = (open: boolean) => {
-    if (!open || !projectSlug) {
+    if (!open) {
       setSuggestions([]);
       setActiveWord("");
       setMisspelled(false);
+      setLinkActive(false);
       activeRangeRef.current = null;
       return;
     }
@@ -146,8 +154,26 @@ export function EditorContextMenu({
           editor.commands.setNodeSelection(coords.pos);
         } else if (before?.type.name === "figure") {
           editor.commands.setNodeSelection(coords.pos - before.nodeSize);
+        } else if (editor.schema.marks.link) {
+          const $pos = editor.state.doc.resolve(coords.pos);
+          const range = getMarkRange($pos, editor.schema.marks.link);
+          if (
+            range &&
+            $pos.parent.type.name !== "crossRef" &&
+            $pos.parent.type.name !== "footnoteRef"
+          ) {
+            editor.commands.setTextSelection(range);
+          }
         }
       }
+    }
+    setLinkActive(isManuscriptLinkActive(editor));
+    if (!projectSlug) {
+      setSuggestions([]);
+      setActiveWord("");
+      setMisspelled(false);
+      activeRangeRef.current = null;
+      return;
     }
     const hit =
       click != null ? wordAtCoords(editor, click.x, click.y) : null;
@@ -258,6 +284,12 @@ export function EditorContextMenu({
           })}
           {item("Insert Cross-reference", () => onInsertCrossRef?.())}
           {item("Insert Anchor", () => onInsertAnchor?.())}
+          {item(
+            linkActive ? "Edit Link…" : "Insert Link…",
+            () => onInsertLink?.(),
+            !onInsertLink
+          )}
+          {item("Remove Link", () => onUnlink?.(), !onUnlink || !linkActive)}
           {item(
             "Mark as Comment",
             () => {

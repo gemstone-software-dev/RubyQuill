@@ -45,6 +45,7 @@ type Props = {
   onInsertImage: () => void;
   onInsertCrossRef?: () => void;
   onInsertAnchor?: () => void;
+  onInsertLink?: () => void;
   onInsertSceneBreak?: () => void;
   onInsertMajorBreak?: () => void;
   onInsertPageBreak?: () => void;
@@ -125,6 +126,7 @@ export function EditorToolbar({
   onInsertImage,
   onInsertCrossRef,
   onInsertAnchor,
+  onInsertLink,
   onInsertSceneBreak,
   onInsertMajorBreak,
   onInsertPageBreak,
@@ -150,6 +152,7 @@ export function EditorToolbar({
       table: ed?.isActive("table"),
       canMergeCells: Boolean(ed?.can().mergeCells()),
       canSplitCell: Boolean(ed?.can().splitCell()),
+      link: Boolean(ed?.isActive("link")),
       align: ["left", "center", "right", "justify"].find((a) =>
         ed?.isActive({ textAlign: a })
       ),
@@ -624,6 +627,14 @@ export function EditorToolbar({
               onClick={() => {
                 editor.chain().focus().insertFootnote().run();
               }}
+            />
+            <ToolBtn
+              title={editorUi?.link ? "Edit link" : "Insert link"}
+              icon="add_link"
+              disabled={disabled}
+              active={Boolean(editorUi?.link)}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => onInsertLink?.()}
             />
             <ToolBtn
               title="Insert cross-reference"

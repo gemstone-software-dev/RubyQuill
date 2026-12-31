@@ -45,9 +45,9 @@ The fixed toolbar uses tabs:
   Scene break (splits the scene, or inserts a minor divider in Chapter Edit),
   major break (same split plus a binder major-break leaf, or a major divider
   in Chapter Edit), page break (stays in the scene as a dashed line; compile
-  starts the following text on a new page), footnote, cross-reference, anchor,
-  comment, image, and heading shortcuts. The binder context menu can still add
-  a major break without splitting text (see :ref:`help_binder`).
+  starts the following text on a new page), footnote, link, cross-reference,
+  anchor, comment, image, and heading shortcuts. The binder context menu can
+  still add a major break without splitting text (see :ref:`help_binder`).
 
 .. _help_chapter_edit:
 
@@ -124,6 +124,30 @@ into links. Print PDF prints the citation label followed by the target
 page (``Chapter 3, page 12``). Front-matter targets use roman numerals
 when front-matter page numbers are roman. A missing target keeps its
 last label and is reported with the compile warnings.
+
+.. _help_links:
+
+Links
+-----
+
+**Insert → Link** (or right-click **Insert Link…**, the selection bubble
+**Link** control, or :kbd:`Ctrl+K` / :kbd:`Cmd+K`) opens a dialog for an
+external destination. Select text first to wrap that wording, or leave the
+caret empty and type both the display text and the URL.
+
+Allowed destinations are ``http``, ``https``, ``mailto``, ``tel``, and
+``sms``. A bare host such as ``example.com`` becomes ``https://example.com``.
+A bare email becomes a ``mailto:`` link.
+
+Place the caret in a link and choose **Edit Link…** (the same Insert
+control) to change the URL or display text. **Unlink** in the dialog, or
+right-click **Remove Link**, drops the destination and keeps the words.
+Click places the caret in the link. :kbd:`Ctrl+click` / :kbd:`Cmd+click`
+opens the destination.
+
+Pasting HTML that already contains a link, pasting a URL onto a selection,
+or typing a URL and then a space still creates a link. Use
+:ref:`help_cross_references` for chapter, scene, and anchor citations.
 
 .. _help_restore_points:
 

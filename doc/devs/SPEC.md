@@ -207,6 +207,11 @@ Local folder and manuscript folder:
 9. **Annotations (comments):** Not embedded in scene HTML. Each note is
    `<scene_id>.annotations/<uuid7>.json` beside the scene (see §12a). Legacy
    `<mark data-rq-comment="…">` marks are migrated out of HTML on scene load.
+10. **Manuscript hyperlinks:** External destinations are ordinary marks:
+    `<a href="https://example.com">style guide</a>`. Allowed schemes are
+    `http`, `https`, `mailto`, `tel`, and `sms`. Scene HTML stores `href`
+    only (no `target` / `rel`). Cross-references remain `a[data-rq-xref]`
+    atoms; footnote markers remain `sup[data-rq-fn-ref]`.
 
 ---
 

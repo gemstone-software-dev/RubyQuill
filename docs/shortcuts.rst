@@ -29,6 +29,7 @@ Shortcut                          Action
 :kbd:`Ctrl+S` / :kbd:`Cmd+S`      Save (creates a Restore Point). In
                                   Chapter Edit, Save writes the stitch
                                   back first
+:kbd:`Ctrl+K` / :kbd:`Cmd+K`      Insert or edit a manuscript link
 ================================  =========================================
 
 Revision Compare is opened from the Project ribbon (history control), not a
