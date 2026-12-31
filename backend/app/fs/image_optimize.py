@@ -396,7 +396,7 @@ def start_optimize(
     settings: Settings | None = None,
 ) -> dict[str, Any]:
     if not data:
-        raise ValueError("Empty upload")
+        raise ValueError("Empty file")
     settings = settings or get_settings()
     root = resolve_project(project_slug, settings)
     # Validate extension early (same rules as save_image)

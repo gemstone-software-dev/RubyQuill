@@ -190,7 +190,7 @@ def save_rights_file(
     settings: Settings | None = None,
 ) -> dict[str, Any]:
     if not data:
-        raise ValueError("Empty upload")
+        raise ValueError("Empty file")
     if len(data) > MAX_RIGHTS_BYTES:
         raise ValueError(
             f"File is larger than {MAX_RIGHTS_BYTES // (1024 * 1024)} MB"

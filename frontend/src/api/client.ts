@@ -1039,7 +1039,7 @@ export const api = {
       } catch {
         /* ignore */
       }
-      throw new Error(`Download failed: ${detail}`);
+      throw new Error(`Save failed: ${detail}`);
     }
     const blob = await res.blob();
     const cd = res.headers.get("content-disposition") || "";

@@ -1,5 +1,8 @@
 # Unreleased
 
+- **Save and Import labels** — Compile, Backup, and Rights now say **Save**
+  instead of Download. Images and fonts now say **Import** instead of Upload.
+  The same labels are used in the browser and in the desktop window.
 - **Paragraph separation** — Styles → Normal has a preset for
   **Indented, no gap** or **Gap, not indented**. New projects start
   indented with no gap; existing projects keep their spacing.
@@ -18,7 +21,7 @@
   emails or screenshots. Files live under `rights/` in the project
   folder, each with an optional note, and go to Trash like images.
   Storage only: RubyQuill never reads them and compile never exports
-  them. Backups and Restore Points include them. An uploaded HTML page
+  them. Backups and Restore Points include them. An imported HTML page
   is stored as a zip so it is not opened in the browser.
 - **Print PDF headings** — headings and centered chapter subtitles that
   wrap now split into lines of similar length instead of leaving one
@@ -57,7 +60,7 @@
   `/licenses/`. It no longer includes two spelling dictionaries, Russian
   and Swedish, that RubyQuill never used.
 - **Desktop save and folder dialogs** — in the desktop window, Backup,
-  compile downloads, and Rights downloads ask where to save the file.
+  compile **Save**, and Rights **Save** ask where to save the file.
   **Browse** picks a folder for a new project, for linking a project, and
   for the folders in App Config. A browser is unchanged.
 

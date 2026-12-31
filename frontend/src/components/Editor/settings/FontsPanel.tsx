@@ -13,7 +13,7 @@ type Props = {
 function licenseLabel(font: ProjectFont): string {
   const lic = font.license || "unknown";
   if (font.source === "upload") {
-    return `${lic} · uploaded`;
+    return `${lic} · imported`;
   }
   return lic;
 }
@@ -165,7 +165,7 @@ export function FontsPanel({
         </ul>
 
         <div className="mt-6 border-t border-ink-100 pt-4">
-          <p className="mb-2 font-medium text-ink-800">Upload font</p>
+          <p className="mb-2 font-medium text-ink-800">Import font</p>
           <p className="mb-3 text-xs text-ink-600">
             Bring-your-own fonts are an advanced escape hatch. Many commercial
             and system fonts forbid embedding or modification for ebook, print,
@@ -248,7 +248,7 @@ export function FontsPanel({
                 .finally(() => setFontBusy(false));
             }}
           >
-            Upload
+            Import
           </Button>
         </div>
       </div>

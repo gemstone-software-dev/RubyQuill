@@ -196,7 +196,7 @@ python desktop.py
 - It uses the same config and projects as the server. To try it on separate data, set `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `XDG_CACHE_HOME`, and `XDG_STATE_HOME` to a test folder.
 - The log is `rubyquill.log` in the platform log folder (Windows: `%LOCALAPPDATA%\RubyQuill\Logs`), or `$XDG_STATE_HOME/RubyQuill/log`.
 - The local port, saved in `desktop.json`, stays the same between launches because theme and layout are stored per address.
-- Backup, compile downloads, and Rights downloads open a Save dialog. **Browse** chooses a folder for a new project, for linking a project, and for the manuscript and local-data folders in App Config. A browser still types those paths.
+- Backup, compile **Save**, and Rights **Save** open a Save dialog. **Browse** chooses a folder for a new project, for linking a project, and for the manuscript and local-data folders in App Config. A browser still types those paths.
 
 ---
 

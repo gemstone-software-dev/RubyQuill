@@ -222,8 +222,8 @@ families expose the family's weight axis.
 Operating-system fonts are not listed in the style picker: many system faces
 have restricted licenses that make them a poor fit for published
 manuscripts. Project fonts usually come from Google Fonts (OFL, Apache-2.0,
-or UFL). You may also upload a face after acknowledging redistribution rights;
-compile warns when an uploaded or unknown-license family is used. Default
+or UFL). You may also import a face after acknowledging redistribution rights;
+compile warns when an imported or unknown-license family is used. Default
 Normal style uses Source Serif 4.
 
 Emoji rendering (mono vs color, export preference) is configured under
@@ -272,7 +272,7 @@ size, alignment (left, center, or right), and alt text. The caption stays
 editable under the image. HTML, EPUB, and print PDF compile keep those
 figure settings. Chapter header images still span the chapter opener width.
 
-When you upload, **Optimize file size** is checked by default (remembered
+When you import, **Optimize file size** is checked by default (remembered
 for the browser session). Leave it on to shrink PNGs and suitable flat
 art; uncheck it to store the file exactly as chosen. If that filename is
 already in the library, you can replace the existing file or keep both.
@@ -287,13 +287,13 @@ workdir and leaves the library files unchanged.
 
    **What “Optimize file size” does**
 
-   * **Off** — the file is saved as uploaded (no decode or recompress).
+   * **Off** — the file is saved as imported (no decode or recompress).
    * **On** — RubyQuill may losslessly recompress PNGs and, for
      flat or cartoon-like images (including many AI JPEGs), try an indexed
      PNG when a quality check says the picture would not change much.
      Soft photos usually stay JPEG. A recompressed PNG keeps its color
      profile and resolution but not embedded text notes.
-   * SVG and GIF uploads are not run through this pipeline.
+   * SVG and GIF imports are not run through this pipeline.
 
 Scene metadata and summary
 --------------------------

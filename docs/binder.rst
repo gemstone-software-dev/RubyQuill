@@ -34,9 +34,9 @@ A typical manuscript tree contains:
   Optional format folders can be removed; compile then falls back to
   Default
 * **Images** — project files under ``assets/images/`` (sibling of Lore).
-  Upload from the Images region (or its context menu). The upload control
-  includes **Optimize file size** (on by default) and a progress bar when
-  optimizing. If the upload filename is already in the library, choose
+  **Import image** from the Images region (or its context menu). The Import
+  control includes **Optimize file size** (on by default) and a progress bar
+  when optimizing. If the imported filename is already in the library, choose
   **Replace** (same file; chapter headers and scene figures keep using it),
   **Keep both** (new ``_1`` copy), or **Cancel**. **Replace…** on an Images
   row or preview overwrites that file in place so headings and figures do
@@ -55,14 +55,15 @@ A typical manuscript tree contains:
   stored as a zip of that file (``license.html`` becomes ``license.zip``)
   so it is not opened in the browser; unzip it to read the original. A
   saved page that came with a folder of images should be zipped together
-  and uploaded as that zip. A new upload opens its details so you can add
-  a short **note** (what it covers, who granted it, and where it applies).
+  and imported as that zip. A newly imported file opens its details so you
+  can add a short **note** (what it covers, who granted it, and where it
+  applies).
   Double-click a row (or **Edit note…**) to change the note;
   **Open** shows PDFs, images, and text in a new tab, and other types
-  download. **Download** saves a copy; in the desktop window a Save dialog
+  save a copy. **Save** writes a copy; in the desktop window a Save dialog
   asks where to put it. Files you copy into the ``rights/`` folder by hand
   also appear,
-  except HTML pages, which are kept only when uploaded through the app.
+  except HTML pages, which are kept only when imported through the app.
   These files are **storage only**: RubyQuill does not read or verify them,
   and compile never includes them in any export. They are part of project
   backups and Restore Points.

@@ -323,7 +323,7 @@ async def restore_backup(
 
     raw = await file.read()
     if not raw:
-        raise HTTPException(status_code=400, detail="Empty upload")
+        raise HTTPException(status_code=400, detail="Empty file")
     with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp_fh:
         tmp = Path(tmp_fh.name)
         tmp_fh.write(raw)

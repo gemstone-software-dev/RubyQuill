@@ -181,7 +181,7 @@ export async function uploadProjectImage(
   onProgress({
     jobId: null,
     percent: optimize ? 1 : 100,
-    message: optimize ? "Uploading…" : "Saving…",
+    message: optimize ? "Importing…" : "Saving…",
     doneSummary: null,
     error: null,
   });
@@ -200,7 +200,7 @@ export async function replaceProjectImage(
   onProgress({
     jobId: null,
     percent: optimize ? 1 : 100,
-    message: optimize ? "Uploading…" : "Saving…",
+    message: optimize ? "Importing…" : "Saving…",
     doneSummary: null,
     error: null,
   });

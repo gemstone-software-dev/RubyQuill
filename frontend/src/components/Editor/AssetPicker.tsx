@@ -72,7 +72,7 @@ export function AssetPicker({
           <div className="grid flex-1 grid-cols-3 gap-2 overflow-y-auto p-4 sm:grid-cols-4">
             {images.length === 0 && !loading && (
               <p className="col-span-full text-sm text-ink-500">
-                No images yet. Upload one to get started.
+                No images yet. Import one to get started.
               </p>
             )}
             {images.map((img) => (

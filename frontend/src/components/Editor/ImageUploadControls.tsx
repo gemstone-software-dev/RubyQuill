@@ -94,7 +94,7 @@ export function ImageUploadControls({
           )}
         >
           <span className="rounded-md border border-ink-200 bg-ink-50 px-2 py-1">
-            Upload
+            Import
           </span>
           <input
             type="file"

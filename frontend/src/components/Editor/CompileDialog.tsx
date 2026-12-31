@@ -362,13 +362,13 @@ export function CompileDialog({
 
   const downloadLabel = (() => {
     const name = job?.artifact_name || "";
-    if (name.endsWith(".epub")) return "Download EPUB";
-    if (name.endsWith(".pdf")) return "Download PDF";
-    if (name.endsWith(".docx")) return "Download DOCX";
+    if (name.endsWith(".epub")) return "Save EPUB";
+    if (name.endsWith(".pdf")) return "Save PDF";
+    if (name.endsWith(".docx")) return "Save DOCX";
     if (name.includes("compile.zip") || (job?.targets?.length ?? 0) > 1) {
-      return "Download zip";
+      return "Save zip";
     }
-    return "Download zip";
+    return "Save zip";
   })();
 
   const fieldClass =

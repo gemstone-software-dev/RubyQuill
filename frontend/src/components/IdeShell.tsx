@@ -2151,7 +2151,7 @@ export function IdeShell({
     ) {
       return;
     }
-    if (window.confirm("Download a backup first?")) {
+    if (window.confirm("Save a backup first?")) {
       try {
         await downloadBackup();
       } catch (e) {

@@ -123,7 +123,7 @@ export function RightsFileDialog({
                     ).catch((e: Error) => window.alert(e.message));
                   }}
                 >
-                  Download
+                  Save
                 </Button>
               </>
             )}

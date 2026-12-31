@@ -55,9 +55,10 @@ Cloud backup banner / soft fail  Persistent red banner until you dismiss it or
 Cloud backup button disabled     Enable **Enable offsite backups** in App
                                  Config, then save. Frequency ``0`` is
                                  on-demand only (button works; no timer).
-Image upload stuck optimizing    Wait for the progress bar; uncheck
-                                 **Optimize file size** and re-upload to store
-                                 bytes unchanged. See :ref:`help_editor`.
+Image import stuck optimizing    Wait for the progress bar; uncheck
+                                 **Optimize file size** and import again
+                                 to store bytes unchanged. See
+                                 :ref:`help_editor`.
 Chapter Edit still open          A previous Chapter Edit session is still
                                  active. **Save & Exit** writes the stitch
                                  back; **Discard** drops it. See

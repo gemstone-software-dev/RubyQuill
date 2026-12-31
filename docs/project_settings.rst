@@ -212,10 +212,10 @@ Fonts
   appear in the style picker alongside core fonts. RubyQuill records whether
   the family is OFL, Apache-2.0, or UFL; HTML and EPUB exports include each
   needed license text once.
-* **Upload font** is an advanced escape hatch. You must acknowledge that you
+* **Import font** is an advanced escape hatch. You must acknowledge that you
   have rights to embed and redistribute the face for ebook, print, and web.
   Prefer Google Fonts or other clearly redistributable OFL / Apache-2 / UFL
-  families. Uploaded fonts cannot reuse a bundled core or emoji family name.
+  families. Imported fonts cannot reuse a bundled core or emoji family name.
 
 App chrome uses bundled Plex Sans and Source Serif; those are separate from
 manuscript style faces.

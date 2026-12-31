@@ -126,7 +126,7 @@ def save_image(
     settings: Settings | None = None,
 ) -> dict[str, Any]:
     if not data:
-        raise ValueError("Empty upload")
+        raise ValueError("Empty file")
     safe = sanitize_filename(filename)
     suffix = Path(safe).suffix.lower()
     if suffix not in _IMAGE_EXT:
@@ -156,7 +156,7 @@ def replace_image(
 ) -> dict[str, Any]:
     """Overwrite an existing library image, keeping its stored name."""
     if not data:
-        raise ValueError("Empty upload")
+        raise ValueError("Empty file")
     settings = settings or get_settings()
     safe = sanitize_filename(name)
     suffix = Path(safe).suffix.lower()

@@ -2188,7 +2188,7 @@ export function Binder({
                     className={menuItemClass()}
                     onSelect={() => imageUploadRef.current?.click()}
                   >
-                    Upload image
+                    Import image
                   </ContextMenu.Item>
                 ) : null
               }
@@ -2538,7 +2538,7 @@ export function Binder({
                             ).catch((e: Error) => window.alert(e.message));
                           }}
                         >
-                          Download
+                          Save
                         </ContextMenu.Item>
                         <ContextMenu.Item
                           className={menuItemClass()}

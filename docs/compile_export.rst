@@ -3,7 +3,7 @@
 Compile and export
 ==================
 
-Compile builds a downloadable **HTML site zip**, **DOCX** Word file,
+Compile builds an **HTML site zip**, **DOCX** Word file,
 **EPUB 3** book, and/or print interior **PDF** from the current manuscript
 using the **book** profile. HTML, DOCX, and EPUB keep clickable links.
 Print PDF keeps body text plain and can collect external web, mail, phone,
@@ -44,9 +44,10 @@ From the Project ribbon, choose **Compile**.
   bodies into any HTML / EPUB / Print override folders, and restores
   the cover template (after confirm).
 
-Start the job; progress updates until it finishes, then download the
-artifact. One target downloads that file (HTML zip, ``.docx``,
-``.epub``, or ``.pdf``); mixed targets download a wrapper zip.
+Start the job; progress updates until it finishes, then choose
+**Save zip**, **Save EPUB**, **Save DOCX**, or **Save PDF**.
+One target saves that file (HTML zip, ``.docx``, ``.epub``, or
+``.pdf``); mixed targets save a wrapper zip.
 In the desktop window, a Save dialog asks where to put that file.
 RubyQuill keeps the newest three finished compile packages for the
 project and deletes older ones.
@@ -312,8 +313,8 @@ have drop caps.
 
 The writing editor does not show drop caps.
 
-After download
---------------
+After save
+----------
 
 Compiled packages are **reader-facing** artifacts. They are not a
 substitute for keeping your RubyQuill project backups
