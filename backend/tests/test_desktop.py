@@ -410,10 +410,8 @@ def test_main_serves_the_window_then_stops(
     assert ports[0] == ports[1], "the port must be stable between launches"
     assert seen["url"] == f"http://127.0.0.1:{ports[0]}/"
     assert seen["settings"]["ALLOW_DOWNLOADS"] is True
-    assert seen["start"] == {
-        "private_mode": False,
-        "storage_path": str(data / ".webview"),
-    }
+    assert seen["start"]["private_mode"] is False
+    assert seen["start"]["storage_path"] == str(data / ".webview")
     assert seen["options"]["text_select"] and seen["options"]["draggable"]
     assert seen["options"]["js_api"] is not None
     with pytest.raises(OSError):

@@ -99,6 +99,11 @@ The pywebview wheel also contains Microsoft's WebView2 SDK libraries
 their license text, so it is kept in `licenses/webview2-sdk/`. The WebView2
 Runtime is a separate Microsoft component that RubyQuill does not include.
 
+The packaged Windows app is frozen with **PyInstaller**. The bootloader is
+GPL-2.0-or-later with the PyInstaller bootloader exception, which allows
+shipping it inside a non-GPL program. The license text is collected with the
+other Python packages at build time.
+
 ### Inside compiled packages
 
 Compiled Python packages contain other libraries. Most are permissive, including
@@ -108,8 +113,9 @@ and `dulwich`. These have other terms:
 - **GNU libiconv (LGPL-2.1)**, linked into the `lxml` wheels. The LGPL requires
   its text, access to the source, and that users can replace the library.
   `licenses/libiconv/NOTICE.txt` covers the first two and explains how to
-  replace it. A packaged app must keep `lxml`'s modules as separate files: do
-  not use PyInstaller's one-file mode without reviewing this again.
+  replace it. The Windows desktop build uses PyInstaller one-folder mode so
+  `lxml`'s modules stay separate files. Do not switch to one-file mode without
+  reviewing this again.
 - **NewCM10-Regular (GPL-3.0-or-later with font and distribution exceptions)**,
   a font built into `typst`. The exceptions allow documents that use it, and
   unmodified copies inside a program under a GPLv3-compatible license, which

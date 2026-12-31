@@ -41,6 +41,8 @@ compiled_reviewed = [
   "uvloop",
   "watchfiles",
   "zopfli",
+  "markupsafe",
+  "charset-normalizer",
 ]
 
 # --- Packages that ship without a license file ---
@@ -52,6 +54,46 @@ license = "BSD-3-Clause"
 version = "0.1.0"
 source = "https://github.com/jtushman/proxy_tools/blob/master/LICENSE.txt"
 covers = "python:proxy-tools"
+
+[[component]]
+name = "sphinxcontrib-applehelp"
+folder = "sphinxcontrib-applehelp"
+license = "BSD-2-Clause"
+version = "2.0.0"
+source = "https://github.com/sphinx-doc/sphinxcontrib-applehelp/blob/2.0.0/LICENCE.rst"
+covers = "python:sphinxcontrib-applehelp"
+
+[[component]]
+name = "sphinxcontrib-devhelp"
+folder = "sphinxcontrib-devhelp"
+license = "BSD-2-Clause"
+version = "2.0.0"
+source = "https://github.com/sphinx-doc/sphinxcontrib-devhelp/blob/2.0.0/LICENCE.rst"
+covers = "python:sphinxcontrib-devhelp"
+
+[[component]]
+name = "sphinxcontrib-htmlhelp"
+folder = "sphinxcontrib-htmlhelp"
+license = "BSD-2-Clause"
+version = "2.1.0"
+source = "https://github.com/sphinx-doc/sphinxcontrib-htmlhelp/blob/2.1.0/LICENCE.rst"
+covers = "python:sphinxcontrib-htmlhelp"
+
+[[component]]
+name = "sphinxcontrib-qthelp"
+folder = "sphinxcontrib-qthelp"
+license = "BSD-2-Clause"
+version = "2.0.0"
+source = "https://github.com/sphinx-doc/sphinxcontrib-qthelp/blob/2.0.0/LICENCE.rst"
+covers = "python:sphinxcontrib-qthelp"
+
+[[component]]
+name = "sphinxcontrib-serializinghtml"
+folder = "sphinxcontrib-serializinghtml"
+license = "BSD-2-Clause"
+version = "2.0.0"
+source = "https://github.com/sphinx-doc/sphinxcontrib-serializinghtml/blob/2.0.0/LICENCE.rst"
+covers = "python:sphinxcontrib-serializinghtml"
 
 [[component]]
 name = "react-remove-scroll-bar"

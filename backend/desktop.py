@@ -258,18 +258,28 @@ class ServerThread:
 
 def configure_environment(log_file: Path) -> None:
     """Set what ``app.main`` reads while it is being imported."""
+    from app.bundle import frozen_static_dir
+
     os.environ["RUBYQUILL_LOG_FILE"] = str(log_file)
-    backend = Path(__file__).resolve().parent
     static = os.environ.get("RUBYQUILL_STATIC_DIR")
     if not static:
-        static = str(backend / "app" / "static")
-        if not (Path(static) / "index.html").is_file():
-            static = str(backend.parent / "frontend" / "dist")
-            os.environ["RUBYQUILL_STATIC_DIR"] = static
+        frozen = frozen_static_dir()
+        if frozen is not None:
+            static = str(frozen)
+        else:
+            backend = Path(__file__).resolve().parent
+            static = str(backend / "app" / "static")
+            if not (Path(static) / "index.html").is_file():
+                static = str(backend.parent / "frontend" / "dist")
+        os.environ["RUBYQUILL_STATIC_DIR"] = static
     if not (Path(static).expanduser() / "index.html").is_file():
+        hint = (
+            "The packaged interface is missing."
+            if getattr(sys, "frozen", False)
+            else 'Run "npm ci" and "npm run build" in the frontend folder first.'
+        )
         raise StartupError(
-            f"The RubyQuill interface was not found in {static}.\n\n"
-            'Run "npm ci" and "npm run build" in the frontend folder first.'
+            f"The RubyQuill interface was not found in {static}.\n\n{hint}"
         )
 
 
@@ -551,8 +561,17 @@ def run_window(
         window.events.shown.wait()
         register_window(token, lambda: show_window(window))
 
+    start_options: dict[str, Any] = {
+        "private_mode": False,
+        "storage_path": str(storage),
+    }
+    from app.bundle import icon_path
+
+    icon = icon_path()
+    if icon is not None:
+        start_options["icon"] = str(icon)
     try:
-        webview.start(on_started, private_mode=False, storage_path=str(storage))
+        webview.start(on_started, **start_options)
     finally:
         unregister_window()
 

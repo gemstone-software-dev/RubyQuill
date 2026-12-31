@@ -1,0 +1,4 @@
+# Windows one-folder build. Sphinx is only needed to bundle /help/.
+-r requirements-desktop.txt
+-r ../docs/requirements.txt
+pyinstaller>=6.11,<7

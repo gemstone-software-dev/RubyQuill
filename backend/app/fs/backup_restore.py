@@ -65,6 +65,13 @@ class RestoreResult:
 
 def recovery_kit_dir() -> Path:
     """App package directory of stdlib scripts shipped in backups."""
+    from app.bundle import bundle_root
+
+    root = bundle_root()
+    if root is not None:
+        bundled = root / "app" / "recovery"
+        if bundled.is_dir():
+            return bundled
     # backend/app/fs/backup_restore.py -> parents[1] == backend/app
     return Path(__file__).resolve().parents[1] / "recovery"
 

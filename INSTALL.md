@@ -198,6 +198,20 @@ python desktop.py
 - The local port, saved in `desktop.json`, stays the same between launches because theme and layout are stored per address.
 - Backup, compile **Save**, and Rights **Save** open a Save dialog. **Browse** chooses a folder for a new project, for linking a project, and for the manuscript and local-data folders in App Config. A browser still types those paths.
 
+### Windows one-folder build
+
+Python 3.15 is required for the packaged Windows app. From the repo root, with a 3.15 environment that has Node available:
+
+```bash
+pip install -r backend/requirements-packaging.txt
+python scripts/build_windows.py
+python scripts/smoke_packaged.py
+```
+
+The build writes `dist/RubyQuill/RubyQuill.exe` and `dist/RubyQuill-windows.zip`. It is a one-folder PyInstaller tree: keep the whole `dist/RubyQuill` folder together. The UI, user manual, and license texts are inside that folder (`static/`, `static/help/`, `static/licenses/`). Spylls' unused Russian and Swedish dictionaries are left out. `lxml`'s modules stay separate files so the LGPL libiconv inside those wheels can be replaced; see `THIRD_PARTY.md`.
+
+This is a local developer build. The Windows installer, WebView2 setup, and signing come later.
+
 ---
 
 ## 2b. Docker / container (optional)

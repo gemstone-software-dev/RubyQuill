@@ -37,7 +37,13 @@ logger = logging.getLogger(__name__)
 
 def _resolve_static_dir() -> Path | None:
     raw = os.environ.get("RUBYQUILL_STATIC_DIR")
-    path = Path(raw).expanduser() if raw else Path(__file__).resolve().parent / "static"
+    if raw:
+        path = Path(raw).expanduser()
+    else:
+        from app.bundle import frozen_static_dir
+
+        frozen = frozen_static_dir()
+        path = frozen if frozen is not None else Path(__file__).resolve().parent / "static"
     if path.is_dir() and (path / "index.html").is_file():
         return path
     return None
@@ -55,6 +61,10 @@ def _resolve_help_dir(static_dir: Path | None) -> Path | None:
         if bundled.is_dir() and (bundled / "index.html").is_file():
             return bundled
     # backend/app/main.py → repo root / docs/_build/html (local Vite + API)
+    from app.bundle import is_frozen
+
+    if is_frozen():
+        return None
     repo_build = Path(__file__).resolve().parents[2] / "docs" / "_build" / "html"
     if repo_build.is_dir() and (repo_build / "index.html").is_file():
         return repo_build
@@ -63,9 +73,13 @@ def _resolve_help_dir(static_dir: Path | None) -> Path | None:
 
 def _resolve_licenses_dir(static_dir: Path | None) -> Path | None:
     """Third-party licenses: static/licenses, then the repo's build/licenses."""
-    candidates = [Path(__file__).resolve().parents[2] / "build" / "licenses"]
+    candidates: list[Path] = []
     if static_dir is not None:
-        candidates.insert(0, static_dir / "licenses")
+        candidates.append(static_dir / "licenses")
+    from app.bundle import is_frozen
+
+    if not is_frozen():
+        candidates.append(Path(__file__).resolve().parents[2] / "build" / "licenses")
     return next((p for p in candidates if (p / "index.html").is_file()), None)
 
 

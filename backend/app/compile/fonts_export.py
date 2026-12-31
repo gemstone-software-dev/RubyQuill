@@ -49,12 +49,21 @@ def resolve_core_fonts_root() -> Path | None:
         path = Path(env).expanduser()
         if path.is_dir():
             return path
+    from app.bundle import frozen_static_dir
+
     here = Path(__file__).resolve()
-    candidates = [
-        here.parents[3] / "frontend" / "public" / "fonts" / "core",  # repo
-        here.parents[1] / "static" / "fonts" / "core",  # app/static
-        here.parents[2] / "static" / "fonts" / "core",  # backend/static
-    ]
+    candidates: list[Path] = []
+    frozen_static = frozen_static_dir()
+    if frozen_static is not None:
+        candidates.append(frozen_static / "fonts" / "core")
+    if len(here.parents) > 3:
+        candidates.append(
+            here.parents[3] / "frontend" / "public" / "fonts" / "core"
+        )  # repo
+    if len(here.parents) > 1:
+        candidates.append(here.parents[1] / "static" / "fonts" / "core")  # app/static
+    if len(here.parents) > 2:
+        candidates.append(here.parents[2] / "static" / "fonts" / "core")  # backend/static
     for c in candidates:
         if c.is_dir():
             return c

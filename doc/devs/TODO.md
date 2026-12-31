@@ -83,7 +83,7 @@ Default for typical novels (&lt;500 pp): `inside: 0.625in`, `outside/y: 0.5in`. 
   - [x] Save the server log to a size-capped file, and skip the console handler when there is no stderr (windowed Windows builds).
   - [x] Collect third-party license texts at build time (`scripts/collect_licenses.py`), served at `/licenses/`.
   - [x] Native save and folder dialogs.
-  - [ ] PyInstaller build, app icon, and a packaged-app smoke test. Include `build/licenses` as `static/licenses`, leave out Spylls' `ru` and `sv` dictionaries, and use one-folder mode (see libiconv in `THIRD_PARTY.md`).
+  - [x] PyInstaller build, app icon, and a packaged-app smoke test. Include `build/licenses` as `static/licenses`, leave out Spylls' `ru` and `sv` dictionaries, and use one-folder mode (see libiconv in `THIRD_PARTY.md`).
   - [ ] Windows installer (with WebView2 setup) and signing.
   - [ ] macOS, then Linux.
 - [ ] Code audit & cleanup pass (simplify vibe-coded route handlers, path-traversal assertions).

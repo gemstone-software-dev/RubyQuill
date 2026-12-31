@@ -1,5 +1,6 @@
 # Unreleased
 
+- **Windows desktop build** — a PyInstaller one-folder `RubyQuill.exe` bundles the UI, user manual, and license texts. The app icon is generated from the existing logo. This is a local developer build; the installer and signing are not in this step.
 - **Save and Import labels** — Compile, Backup, and Rights now say **Save**
   instead of Download. Images and fonts now say **Import** instead of Upload.
   The same labels are used in the browser and in the desktop window.
