@@ -205,7 +205,8 @@ body.rq-book {
   font-style: normal;
 }
 
-.rq-chapter-body p {
+/* Low specificity on purpose: the Normal style sets the real spacing. */
+p {
   margin: 0 0 0.85em;
 }
 

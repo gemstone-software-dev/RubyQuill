@@ -283,6 +283,7 @@ Default seed on project create:
   "footnote_placement": "bottom-of-page",
   "footnote_marker_style": "ordinal",
   "chapter_heading_format": "chapter-number-title",
+  "drop_caps": { "scope": "none", "lines": 3, "font_family": null },
   "compile_targets": ["html", "docx", "epub"],
   "export_font_colors": false,
   "docx_mode": "manuscript",
@@ -369,6 +370,7 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `scene_breaks_as_scenes` | `true` after leftover in-scene minor/major pills have been promoted to binder scenes. New projects seed `true`. Missing/false triggers open-time migration. |
 | `print` | Print interior settings. Missing keys fill on open. See below. |
 | `chapter_heading_format` | Project-wide chapter heading: `bare-number` (`1`), `chapter-number` (`Chapter 1`), `title`, or `chapter-number-title` (`Chapter 1: title`, default). Compile ignores per-chapter `number_display`. |
+| `drop_caps` | `{ scope, lines, font_family }`. `scope`: `none` (default), `chapters`, `major` (chapters and major breaks), or `all` (chapters, major and minor breaks). `lines`: `2` or `3` (default). `font_family`: a core or project family, or `null` for the body font. Missing or invalid values are repaired on open. The per-chapter `drop_cap` field is not read. |
 | `footnote_placement` | `bottom-of-page` (new-project default) or `end-of-chapter`. Print PDF honors this value. HTML and EPUB still gather notes with the chapter. |
 
 ### `print`
@@ -386,7 +388,7 @@ Existing projects migrate missing `owner` from `author`/`user_name`, `shared: fa
 | `chapter_recto` | `true` | Chapters, sections, and TOC start on a recto; blank verso inserted when needed. Dedication and content note always start on a recto. |
 | `even_page_count` | `true` | Append a blank verso when the last page is odd. |
 | `scale_type_for_trim` | `true` | Scale print type from current sizes and retarget Normal line height `1.75`. Pocket `0.80` / `1.30`; compact and B-format `0.85` / `1.35`; digest and A5 `0.88` / `1.38`; trade and Royal `0.90` / `1.40`. Custom uses the nearest named trim by width. |
-| `large_print` | compile-only | Not stored on the project. Compile Print may send `print.large_print: true` for one PDF job. Overlay: Atkinson Hyperlegible Next; body 18pt; subheads 20pt; headings 22pt; Code/Typewriter Atkinson Hyperlegible Mono 18pt; Normal line height 1.25; chrome 14pt; footnotes 18pt; hyphenation off; first-line indent 0; small caps off; force `scale_type_for_trim` off. The Compile dialog also selects back-matter URL notes, Links-page QR codes when URL display is notes, and chapter-end footnotes for that job; the author can still change any of them. PDF compile honors the job URL placement, QR flag, and footnote placement and does not force those values again. HTML and EPUB ignore the flag. PATCH drops it. |
+| `large_print` | compile-only | Not stored on the project. Compile Print may send `print.large_print: true` for one PDF job. Overlay: Atkinson Hyperlegible Next; body 18pt; subheads 20pt; headings 22pt; Code/Typewriter Atkinson Hyperlegible Mono 18pt; Normal line height 1.25; chrome 14pt; footnotes 18pt; hyphenation off; first-line indent 0, with a 0.85em paragraph gap when Normal has none; no drop caps; small caps off; force `scale_type_for_trim` off. The Compile dialog also selects back-matter URL notes, Links-page QR codes when URL display is notes, and chapter-end footnotes for that job; the author can still change any of them. PDF compile honors the job URL placement, QR flag, and footnote placement and does not force those values again. HTML and EPUB ignore the flag. PATCH drops it. |
 | `url_mode` | `notes` | Print URL display: `notes`, `markdown` (link text only), or `inline` (replace text with the destination). |
 | `url_marker_style` | `alpha` | URL-note markers: `alpha` (`a, b, c`) or `roman` (`i, ii, iii`). Used when `url_mode` is `notes`. |
 | `url_placement` | `end-of-chapter` | URL-note collection: `end-of-chapter` or `back-matter`. Used when `url_mode` is `notes`. |
@@ -449,8 +451,9 @@ Word-like paragraph and character styles. Built-ins are editable but not deletab
     "font_family": "Source Serif 4",
     "font_size_pt": 12,
     "line_height": 1.75,
+    "first_line_indent_em": 1.5,
     "space_before_em": 0,
-    "space_after_em": 0.85,
+    "space_after_em": 0,
     "align": "left"
   },
   "export": {
@@ -462,6 +465,12 @@ Word-like paragraph and character styles. Built-ins are editable but not deletab
 ```
 
 New character styles default `export.html_tag` to `span`; paragraph styles default to `p`.
+
+**Paragraph separation.** The Styles preset writes `first_line_indent_em`, `space_before_em`, and `space_after_em` on Normal; it is not stored as its own setting. "Indented, no gap" is `1.5 / 0 / 0` (the new-project default) and "Gap, not indented" is `0 / 0 / 0.85`. Migration never changes stored values. A custom style based on Normal inherits these three attrs in the editor, HTML, EPUB, and print unless it sets them.
+
+**Openings.** `mark_openings` in `app/compile/openings.py` adds `data-rq-opening` to the first Normal paragraph of a chapter (`chapter`), after a minor or major break (`minor`, `major`), and of a back-matter page (`matter`). In-scene spacers and page breaks do not count, and an opening that starts with another kind of block gets no marker. Marked paragraphs are flush left in HTML, EPUB, and print.
+
+**Drop caps.** `app/compile/drop_caps.py` wraps the opening letter, with any opening quotation mark, in `span.rq-drop-cap` at render time, on chapter pages only; the shared IR is not changed. HTML and EPUB float the span, sized from the font's cap height. Print passes the paragraph to a Typst helper, `rq-drop-cap`, which measures how much text fits beside the letter and lets following Normal paragraphs use leftover room. DOCX and large print skip drop caps. The cap font is bundled and license-checked like a style font. A missing font or letter falls back to the body font and adds a compile warning.
 
 ### `project_fonts`
 

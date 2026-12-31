@@ -42,6 +42,7 @@ from app.compile.chapter_heading import (
     DEFAULT_CHAPTER_HEADING_FORMAT,
     normalize_chapter_heading_format,
 )
+from app.compile.drop_caps import DEFAULT_DROP_CAPS, normalize_drop_caps
 from app.compile.isbns import apply_isbn_patch, sync_isbn_fields
 from app.compile.print_settings import default_print, normalize_print
 from app.uuid7 import uuid7_str
@@ -55,6 +56,7 @@ DEFAULT_PROJECT = {
     "shared": False,
     "footnote_placement": "bottom-of-page",
     "chapter_heading_format": DEFAULT_CHAPTER_HEADING_FORMAT,
+    "drop_caps": dict(DEFAULT_DROP_CAPS),
     "footnote_marker_style": "ordinal",
     "compile_targets": list(DEFAULT_COMPILE_TARGETS),
     "export_font_colors": False,
@@ -490,6 +492,10 @@ class ProjectService:
         if data.get("chapter_heading_format") != heading_format:
             data["chapter_heading_format"] = heading_format
             dirty = True
+        drop_caps = normalize_drop_caps(data.get("drop_caps"))
+        if data.get("drop_caps") != drop_caps:
+            data["drop_caps"] = drop_caps
+            dirty = True
         normalized_print = normalize_print(data.get("print"))
         if data.get("print") != normalized_print:
             data["print"] = normalized_print
@@ -658,6 +664,7 @@ class ProjectService:
             "footnote_placement",
             "footnote_marker_style",
             "chapter_heading_format",
+            "drop_caps",
             "compile_targets",
             "export_font_colors",
             "docx_mode",
@@ -716,6 +723,8 @@ class ProjectService:
             data["chapter_heading_format"] = normalize_chapter_heading_format(
                 patch.get("chapter_heading_format"), strict=True
             )
+        if "drop_caps" in patch:
+            data["drop_caps"] = normalize_drop_caps(patch.get("drop_caps"), strict=True)
         if "docx_mode" in patch:
             from app.compile.docx_settings import normalize_docx_mode
 

@@ -135,6 +135,7 @@ def default_custom_styles() -> dict[str, Any]:
                 "Normal",
                 key="normal",
                 first_line_indent_em=1.5,
+                space_after_em=0,
                 next_style="normal",
             ),
             "heading_1": _para(
@@ -354,6 +355,83 @@ def default_custom_styles() -> dict[str, Any]:
             ),
         },
     }
+
+
+# Paragraph separation: indent and gap follow ``based_on`` in every output.
+SEPARATION_ATTRS: tuple[str, ...] = (
+    "first_line_indent_em",
+    "space_before_em",
+    "space_after_em",
+)
+DEFAULT_PARAGRAPH_GAP_EM = 0.85
+
+
+def resolve_style_attrs(
+    custom_styles: dict[str, Any] | None,
+    kind: str,
+    style_id: str,
+) -> dict[str, Any]:
+    """Walk ``based_on`` and merge sparse attrs, child winning."""
+    bucket = (custom_styles or {}).get(kind) or {}
+    if not isinstance(bucket, dict):
+        return {}
+    chain: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    current = style_id
+    while current and current not in seen:
+        seen.add(current)
+        style = bucket.get(current)
+        if not isinstance(style, dict):
+            break
+        chain.append(style)
+        based = style.get("based_on")
+        current = based if isinstance(based, str) else ""
+    merged: dict[str, Any] = {}
+    for style in reversed(chain):
+        attrs = style.get("attrs")
+        if isinstance(attrs, dict):
+            merged.update(attrs)
+    return merged
+
+
+def paragraph_attrs(
+    custom_styles: dict[str, Any] | None, style_id: str
+) -> dict[str, Any]:
+    """A paragraph style's own attrs plus the indent and gap it inherits."""
+    bucket = (custom_styles or {}).get("paragraph") or {}
+    style = bucket.get(style_id) if isinstance(bucket, dict) else None
+    own = style.get("attrs") if isinstance(style, dict) else None
+    attrs = dict(own) if isinstance(own, dict) else {}
+    resolved = resolve_style_attrs(custom_styles, "paragraph", style_id)
+    for key in SEPARATION_ATTRS:
+        if attrs.get(key) is None and resolved.get(key) is not None:
+            attrs[key] = resolved[key]
+    return attrs
+
+
+def has_paragraph_gap(attrs: dict[str, Any]) -> bool:
+    """True when the style puts space before or after its paragraphs."""
+    return any(
+        isinstance(attrs.get(key), (int, float)) and attrs[key] > 0
+        for key in ("space_before_em", "space_after_em")
+    )
+
+
+def with_paragraph_gap(
+    custom_styles: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Styles whose Normal separates paragraphs with a gap instead of an indent.
+
+    Returns the input unchanged when Normal already has a gap.
+    """
+    normal = paragraph_attrs(custom_styles, "normal")
+    if "space_after_em" not in normal or has_paragraph_gap(normal):
+        return custom_styles
+    out = deepcopy(custom_styles or {})
+    attrs = out["paragraph"]["normal"]["attrs"]
+    attrs["first_line_indent_em"] = 0
+    attrs["space_after_em"] = DEFAULT_PARAGRAPH_GAP_EM
+    return out
 
 
 def migrate_custom_styles(existing: Any) -> dict[str, Any]:

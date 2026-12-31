@@ -15,6 +15,7 @@ from app.compile.css_export import (
     collect_custom_color_classes,
     custom_color_css,
 )
+from app.compile.drop_caps import resolve_drop_caps
 from app.compile.emoji_export import collect_emoji_clusters, resolve_emoji_fonts
 from app.compile.fonts_export import copy_fonts_for_export
 from app.compile.generator import ensure_html_generator_meta
@@ -233,11 +234,14 @@ def render_html_book_zip(
     emoji_clusters = collect_emoji_clusters(html_chunks)
     emoji_mono, emoji_color, _emoji_mode = resolve_emoji_fonts(config)
 
+    drop_caps = resolve_drop_caps(config, root)
     font_css = copy_fonts_for_export(
         project_root=root,
-        custom_styles=config.get("custom_styles")
-        if isinstance(config.get("custom_styles"), dict)
-        else None,
+        custom_styles=drop_caps.font_styles(
+            config.get("custom_styles")
+            if isinstance(config.get("custom_styles"), dict)
+            else None
+        ),
         project_fonts=config.get("project_fonts")
         if isinstance(config.get("project_fonts"), list)
         else None,
@@ -270,7 +274,14 @@ def render_html_book_zip(
     (work / "css" / "book.css").write_text(
         "\n\n".join(
             p
-            for p in (patched_base, font_css, style_rules, color_css, break_css)
+            for p in (
+                patched_base,
+                font_css,
+                style_rules,
+                drop_caps.css(),
+                color_css,
+                break_css,
+            )
             if p
         )
         + "\n",
@@ -305,10 +316,11 @@ def render_html_book_zip(
     for i, page in enumerate(pages):
         prev_p: CompilePage | None = pages[i - 1] if i > 0 else None
         next_p: CompilePage | None = pages[i + 1] if i + 1 < len(pages) else None
+        content = rewrite_xrefs(page.body_html, ir, mode="html", settings=settings)
         page_values = {
             **base,
-            "content": rewrite_xrefs(
-                page.body_html, ir, mode="html", settings=settings
+            "content": (
+                drop_caps.wrap(content) if page.kind == "chapter" else content
             ),
             "chapter_dom_id": _chapter_dom_id(page),
             "chapter_title": page.heading_html,

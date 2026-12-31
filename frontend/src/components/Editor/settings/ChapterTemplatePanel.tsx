@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import type {
   CustomStyles,
+  DropCaps,
   NamedStyle,
   ProjectConfig,
   ProjectFont,
@@ -11,12 +12,14 @@ import { CORE_FONTS } from "@/fonts/core";
 import { Button } from "@/components/ui/button";
 import { FontColorPicker } from "../FontColorPicker";
 import { normalizeFontColor } from "@/lib/fontColors";
+import { DropCapSettings } from "./DropCapSettings";
 import { StylePreview } from "./StylePreview";
 import {
   CHAPTER_HEADING_OPTIONS,
   chapterHeadingFromConfig,
   type ChapterHeadingFormat,
 } from "@/lib/chapterHeading";
+import { dropCapsFromConfig } from "@/lib/dropCaps";
 
 const CHROME_STYLE_IDS = [
   { id: "book_title", label: "Book Title" },
@@ -38,6 +41,7 @@ type Props = {
   projectFonts: ProjectFont[];
   onSaved: (config: ProjectConfig) => void;
   onStylesSaved: (styles: CustomStyles) => void;
+  onOpenFonts: () => void;
 };
 
 export function ChapterTemplatePanel({
@@ -48,9 +52,13 @@ export function ChapterTemplatePanel({
   projectFonts,
   onSaved,
   onStylesSaved,
+  onOpenFonts,
 }: Props) {
   const [format, setFormat] = useState<ChapterHeadingFormat>(
     chapterHeadingFromConfig(config.chapter_heading_format)
+  );
+  const [dropCaps, setDropCaps] = useState<DropCaps>(
+    dropCapsFromConfig(config.drop_caps)
   );
   const [draft, setDraft] = useState<CustomStyles | null>(
     styles ? structuredClone(styles) : null
@@ -62,12 +70,13 @@ export function ChapterTemplatePanel({
   useEffect(() => {
     if (!active) return;
     setFormat(chapterHeadingFromConfig(config.chapter_heading_format));
+    setDropCaps(dropCapsFromConfig(config.drop_caps));
     setDraft(styles ? structuredClone(styles) : null);
     setSelected((prev) =>
       CHROME_STYLE_IDS.some((item) => item.id === prev) ? prev : "book_title"
     );
     setError(null);
-  }, [active, config.chapter_heading_format, styles]);
+  }, [active, config.chapter_heading_format, config.drop_caps, styles]);
 
   const fontFamilies = useMemo(() => {
     const set = new Set<string>(CORE_FONTS.map((f) => f.family));
@@ -112,20 +121,24 @@ export function ChapterTemplatePanel({
     });
   };
 
-  const save = async () => {
+  /** Returns whether everything was saved. */
+  const save = async (): Promise<boolean> => {
     setSaving(true);
     setError(null);
     try {
       const body: {
         chapter_heading_format: ChapterHeadingFormat;
+        drop_caps: DropCaps;
         custom_styles?: CustomStyles;
-      } = { chapter_heading_format: format };
+      } = { chapter_heading_format: format, drop_caps: dropCaps };
       if (draft) body.custom_styles = draft;
       const res = await api.patchProjectConfig(projectSlug, body);
       onSaved(res.project);
       if (res.project.custom_styles) onStylesSaved(res.project.custom_styles);
+      return true;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -307,6 +320,19 @@ export function ChapterTemplatePanel({
               </div>
             )}
           </div>
+          <DropCapSettings
+            value={dropCaps}
+            styles={draft ?? styles}
+            projectFonts={projectFonts}
+            busy={saving}
+            onChange={setDropCaps}
+            onAddFonts={() => {
+              // Leaving the tab drops the draft, so save it first.
+              void save().then((saved) => {
+                if (saved) onOpenFonts();
+              });
+            }}
+          />
           {error && <p className="text-sm text-red-700">{error}</p>}
         </div>
       </div>

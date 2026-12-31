@@ -454,8 +454,12 @@ def apply_large_print_styles(
     custom_styles: dict[str, Any] | None,
 ) -> dict[str, Any]:
     """Deep-copy styles and apply the APH large-print overlay."""
+    # ``app.fs`` imports this module for its print defaults.
+    from app.fs.styles import with_paragraph_gap
+
     source = custom_styles if isinstance(custom_styles, dict) else {}
-    out = deepcopy(source)
+    # The indent goes away below, so a gap has to separate paragraphs.
+    out = deepcopy(with_paragraph_gap(source))
     paragraphs = out.setdefault("paragraph", {})
     if not isinstance(paragraphs, dict):
         paragraphs = {}

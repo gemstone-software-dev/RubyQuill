@@ -13,6 +13,7 @@ import {
 } from "@/lib/fontColors";
 
 const BODY_SAMPLE = "The lamp burned low. Rain ticked the glass.";
+const SECOND_SAMPLE = "Nobody had come up the stair since noon.";
 const TITLE_SAMPLE = "The Last Harbor";
 const MONO_SAMPLE = "WAIT AT THE GATE";
 
@@ -148,6 +149,19 @@ export function StylePreview({ styles, kind, styleId, style }: Props) {
       >
         {sample}
       </pre>
+    );
+  } else if (styleId === "normal") {
+    // Two paragraphs, so the indent and the gap between them are visible.
+    const gap = Math.max(attrs.space_after_em ?? 0, attrs.space_before_em ?? 0);
+    body = (
+      <>
+        <p className="m-0" style={css}>
+          {sample}
+        </p>
+        <p className="m-0" style={{ ...css, marginTop: `${gap}em` }}>
+          {SECOND_SAMPLE}
+        </p>
+      </>
     );
   } else {
     body = (

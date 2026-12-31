@@ -10,6 +10,11 @@ import { CORE_FONTS } from "@/fonts/core";
 import { Button } from "@/components/ui/button";
 import { FontColorPicker } from "../FontColorPicker";
 import { normalizeFontColor } from "@/lib/fontColors";
+import {
+  PARAGRAPH_SEPARATIONS,
+  paragraphSeparation,
+  type ParagraphSeparation,
+} from "@/lib/paragraphSeparation";
 import { StylePreview } from "./StylePreview";
 
 type StyleKind = "paragraph" | "character";
@@ -241,6 +246,34 @@ export function StylesPanel({
           styleId={selected}
           style={current}
         />
+        {kind === "paragraph" && selected === "normal" && (
+          <label className="block">
+            <span className="text-xs text-ink-500">Paragraph separation</span>
+            <select
+              className="mt-0.5 w-full rounded border border-ink-200 px-2 py-1"
+              value={paragraphSeparation(current.attrs)}
+              onChange={(e) => {
+                const preset = PARAGRAPH_SEPARATIONS.find(
+                  (p) => p.id === (e.target.value as ParagraphSeparation)
+                );
+                if (preset) updateCurrent({ attrs: { ...preset.attrs } });
+              }}
+            >
+              {PARAGRAPH_SEPARATIONS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+              <option value="custom" disabled>
+                Custom
+              </option>
+            </select>
+            <span className="mt-0.5 block text-[11px] text-ink-500">
+              Sets the first-line indent and spacing below. The first paragraph
+              of a chapter or scene is never indented.
+            </span>
+          </label>
+        )}
         <label className="block">
           <span className="text-xs text-ink-500">Name</span>
           <input

@@ -153,6 +153,12 @@ Chapter Template
   Book Author, Chapter Title, Subtitle, Epigraph, and Epigraph Author.
   The same styles remain available under Styles. A live preview sits
   above the selected style. Save keeps that selection.
+* **Drop caps** — a large opening letter at **Chapter openings**,
+  **Chapters and major scene breaks**, or **Chapters and all scene
+  breaks**. The default is **None**. Choose a height of two or three
+  lines, and a font: the body font, a core font, or a project font.
+  **Add fonts…** saves your changes and opens the Fonts tab. See
+  :ref:`help_compile_drop_caps` for where drop caps appear.
 
 .. _help_settings_styles:
 
@@ -167,6 +173,20 @@ formatting in every scene.
 Built-in paragraph styles include **Typewriter** (monospace blocks).
 Built-in character styles include **Code**. Both default to Courier Prime.
 HTML and EPUB export those styles as ``<pre>`` and ``<code>``.
+
+**Paragraph separation** on the Normal style sets how paragraphs are told
+apart:
+
+* **Indented, no gap** — a 1.5 em first-line indent and no space between
+  paragraphs. New projects start with this.
+* **Gap, not indented** — no indent, and space after each paragraph.
+
+It fills in the indent and spacing fields below it. Any other combination
+shows as **Custom**. Existing projects keep the spacing they have.
+
+The first paragraph of a chapter, and the first after a minor or major
+scene break, is never indented. A custom style based on Normal uses
+Normal's indent and spacing unless it sets its own.
 
 A live preview of the selected style sits at the top of the editor.
 **Save** keeps the current paragraph or character selection.
