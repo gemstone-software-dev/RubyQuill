@@ -435,6 +435,7 @@ def _role_plain_page(
     smcp_families: set[str] | set[tuple[str, str]] | None,
     default_font_family: str | None,
     recto: bool,
+    large_print: bool = False,
 ) -> str:
     converted = _convert_body(
         _chrome_style_html(html_body),
@@ -445,6 +446,7 @@ def _role_plain_page(
         ornament_href=ornament_href,
         smcp_families=smcp_families,
         default_font_family=default_font_family,
+        large_print=large_print,
     )
     opener = "#rq-open-recto()\n" if recto else ""
     return (
@@ -575,6 +577,7 @@ def _print_title_page(
     ornament_href: str,
     smcp_families: set[str] | set[tuple[str, str]] | None,
     default_font_family: str | None,
+    large_print: bool = False,
 ) -> str:
     role_html = _expand_print_role_html(ir, "title")
     if _visible_html_text(role_html):
@@ -587,6 +590,7 @@ def _print_title_page(
             smcp_families=smcp_families,
             default_font_family=default_font_family,
             recto=False,
+            large_print=large_print,
         )
     return _title_page(
         ir,
@@ -606,6 +610,7 @@ def _print_copyright_page(
     ornament_href: str,
     smcp_families: set[str] | set[tuple[str, str]] | None,
     default_font_family: str | None,
+    large_print: bool = False,
 ) -> str:
     if not _copyright_present(ir):
         return ""
@@ -620,6 +625,7 @@ def _print_copyright_page(
             smcp_families=smcp_families,
             default_font_family=default_font_family,
             recto=False,
+            large_print=large_print,
         )
     return _copyright_page(ir, image_hrefs)
 
@@ -635,6 +641,7 @@ def _print_centered_role_page(
     ornament_href: str,
     smcp_families: set[str] | set[tuple[str, str]] | None,
     default_font_family: str | None,
+    large_print: bool = False,
 ) -> str:
     if not (fallback_text or "").strip():
         return ""
@@ -649,6 +656,7 @@ def _print_centered_role_page(
             smcp_families=smcp_families,
             default_font_family=default_font_family,
             recto=True,
+            large_print=large_print,
         )
     return _centered_page(fallback_text)
 
@@ -1150,6 +1158,7 @@ def _convert_body(
     url_collector: PrintUrlCollector | None = None,
     append_url_notes: bool = False,
     drop_caps: DropCaps | None = None,
+    large_print: bool = False,
 ) -> str:
     rewritten = _rewrite_prepared_images(html_text, image_hrefs)
     rewritten = rewrite_print_links(
@@ -1172,6 +1181,7 @@ def _convert_body(
         plain_links=True,
         drop_cap_lines=caps.lines if caps else 0,
         drop_cap_font=caps.font if caps else None,
+        large_print=large_print,
     )
     if append_url_notes and url_collector is not None:
         notes = _url_notes_typst(
@@ -1218,6 +1228,7 @@ def _build_typst_source(
     url_marker_style = str(cfg.get("url_marker_style") or "alpha")
     url_placement = str(cfg.get("url_placement") or "end-of-chapter")
     url_qr = bool(cfg.get("url_qr"))
+    large_print = bool(cfg.get("large_print"))
     book_url_notes = url_mode == "notes" and url_placement == "back-matter"
     chapter_url_notes = url_mode == "notes" and url_placement != "back-matter"
     book_collector = (
@@ -1252,6 +1263,7 @@ def _build_typst_source(
             ornament_href=ornament_href,
             smcp_families=smcp_families,
             default_font_family=body_font,
+            large_print=large_print,
         ),
         _print_copyright_page(
             ir,
@@ -1261,6 +1273,7 @@ def _build_typst_source(
             ornament_href=ornament_href,
             smcp_families=smcp_families,
             default_font_family=body_font,
+            large_print=large_print,
         ),
         _print_centered_role_page(
             ir,
@@ -1272,6 +1285,7 @@ def _build_typst_source(
             ornament_href=ornament_href,
             smcp_families=smcp_families,
             default_font_family=body_font,
+            large_print=large_print,
         ),
         _print_centered_role_page(
             ir,
@@ -1283,6 +1297,7 @@ def _build_typst_source(
             ornament_href=ornament_href,
             smcp_families=smcp_families,
             default_font_family=body_font,
+            large_print=large_print,
         ),
         '#rq-region.update("front")',
     ]
@@ -1310,6 +1325,7 @@ def _build_typst_source(
                 url_mode=url_mode,
                 url_collector=page_collector,
                 append_url_notes=chapter_url_notes,
+                large_print=large_print,
             )
         )
 
@@ -1368,6 +1384,7 @@ def _build_typst_source(
             url_collector=page_collector,
             append_url_notes=chapter_url_notes,
             drop_caps=drop_caps if page.kind == "chapter" else None,
+            large_print=large_print,
         )
         chunks.append(converted)
     if extra_toc and book_collector is not None and book_collector.notes:

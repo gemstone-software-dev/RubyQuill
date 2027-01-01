@@ -291,6 +291,7 @@ class TypstHtmlConverter:
         plain_links: bool = False,
         drop_cap_lines: int = 0,
         drop_cap_font: str | None = None,
+        large_print: bool = False,
     ) -> None:
         self.custom_styles = custom_styles or {}
         self.interior = interior
@@ -304,6 +305,7 @@ class TypstHtmlConverter:
         self.plain_links = plain_links
         self.drop_cap_lines = drop_cap_lines
         self.drop_cap_font = drop_cap_font
+        self.large_print = bool(large_print)
         self._indent_next = False
         self._nesting = 0  # open list items, table cells and quotes
         self._plain_link_depth = 0
@@ -504,6 +506,8 @@ class TypstHtmlConverter:
                 self.custom_styles, node.attrs.get("data-rq-style") or "block_quote"
             )
             body = inner or ""
+            if self.large_print:
+                return f"\n#pad(left: 1.5em)[{body}]\n"
             return f"\n#pad(left: 1.5em)[#emph[{body}]]\n"
         if tag in {"ul", "ol"}:
             return self._emit_list(node, ordered=(tag == "ol"))
@@ -522,7 +526,10 @@ class TypstHtmlConverter:
         if tag == "a":
             return self._emit_link(node, in_note=in_note)
         if tag in {"em", "i"}:
-            return f"#emph[{self._emit_children(node, in_note=in_note)}]"
+            inner = self._emit_children(node, in_note=in_note)
+            if self.large_print:
+                return f"#underline[{inner}]"
+            return f"#emph[{inner}]"
         if tag in {"strong", "b"}:
             return f"#strong[{self._emit_children(node, in_note=in_note)}]"
         if tag == "u":
@@ -1065,6 +1072,7 @@ def html_to_typst(
     plain_links: bool = False,
     drop_cap_lines: int = 0,
     drop_cap_font: str | None = None,
+    large_print: bool = False,
 ) -> str:
     converter = TypstHtmlConverter(
         custom_styles=custom_styles,
@@ -1079,5 +1087,6 @@ def html_to_typst(
         plain_links=plain_links,
         drop_cap_lines=drop_cap_lines,
         drop_cap_font=drop_cap_font,
+        large_print=large_print,
     )
     return converter.convert(html_text)

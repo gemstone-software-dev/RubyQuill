@@ -515,6 +515,7 @@ def apply_large_print_styles(
             attrs["line_height"] = LARGE_PRINT_LINE_HEIGHT
         attrs["first_line_indent_em"] = 0
         attrs.pop("small_caps", None)
+        attrs.pop("italic", None)
     characters = out.setdefault("character", {})
     if not isinstance(characters, dict):
         characters = {}
@@ -532,6 +533,8 @@ def apply_large_print_styles(
         elif attrs.get("font_family"):
             attrs["font_family"] = LARGE_PRINT_SANS
         attrs.pop("small_caps", None)
+        if attrs.pop("italic", None) is True and attrs.get("underline") is not True:
+            attrs["underline"] = True
     return out
 
 

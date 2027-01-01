@@ -335,6 +335,43 @@ def test_large_print_overlay_sizes_faces_and_metrics() -> None:
     assert styles["paragraph"]["chapter_title"]["attrs"]["small_caps"] is True
     assert styles["character"]["emphasis"]["attrs"]["small_caps"] is True
 
+
+def test_large_print_overlay_replaces_italics() -> None:
+    styles = default_custom_styles()
+    styles["paragraph"]["aside_note"] = {
+        "name": "Aside Note",
+        "attrs": {"italic": True, "font_size_pt": 12},
+    }
+    styles["character"]["citation"] = {
+        "name": "Citation",
+        "attrs": {"italic": True, "underline": True},
+    }
+    overlay = apply_large_print_styles(styles)
+    para = overlay["paragraph"]
+    assert "italic" not in para["chapter_subtitle"]["attrs"]
+    assert "italic" not in para["book_subtitle"]["attrs"]
+    assert "italic" not in para["epigraph"]["attrs"]
+    assert "italic" not in para["block_quote"]["attrs"]
+    assert "italic" not in para["aside_note"]["attrs"]
+    assert para["block_quote"]["attrs"]["indent_em"] == 1.5
+    emphasis = overlay["character"]["emphasis"]["attrs"]
+    assert "italic" not in emphasis
+    assert emphasis["underline"] is True
+    citation = overlay["character"]["citation"]["attrs"]
+    assert "italic" not in citation
+    assert citation["underline"] is True
+    assert overlay["character"]["strong_emphasis"]["attrs"]["font_weight"] == 700
+    assert para["chapter_title"]["attrs"]["font_weight"] == 600
+    assert para["heading_1"]["attrs"]["font_weight"] == 600
+    assert styles["paragraph"]["chapter_subtitle"]["attrs"]["italic"] is True
+    assert styles["paragraph"]["book_subtitle"]["attrs"]["italic"] is True
+    assert styles["paragraph"]["epigraph"]["attrs"]["italic"] is True
+    assert styles["paragraph"]["block_quote"]["attrs"]["italic"] is True
+    assert styles["paragraph"]["aside_note"]["attrs"]["italic"] is True
+    assert styles["character"]["emphasis"]["attrs"]["italic"] is True
+    assert "underline" not in styles["character"]["emphasis"]["attrs"]
+    assert styles["character"]["citation"]["attrs"]["italic"] is True
+
     job = {"trim_id": "trade", "large_print": True, "scale_type_for_trim": True}
     assert print_type_scale(job)["enabled"] is False
     scaled = scale_print_styles(overlay, job)

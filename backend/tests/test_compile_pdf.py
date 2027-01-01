@@ -890,6 +890,66 @@ def test_print_toc_large_print_uses_wider_leader_gap(
     assert "repeat([.], gap: 0.25em)" not in toc
 
 
+def test_print_large_print_replaces_italics_with_roman_and_underline(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    from app.compile.print_settings import apply_large_print_styles
+    from app.compile.typst_html import html_to_typst
+    from app.fs.styles import default_custom_styles
+
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    before_styles = ProjectService(settings).get(slug)["custom_styles"]
+
+    render_print_pdf(slug, job_id="pdf-italic-regular", settings=settings)
+    regular = _print_source(slug, settings, "pdf-italic-regular")
+    assert 'style: "italic"' in regular
+    assert "#emph[if]" in regular
+    assert "#pad(left: 1.5em)[#emph[" in regular
+    assert "Oakhaven" in regular
+    assert "Where he sleeps, the stone itself turns to glass." in regular
+
+    render_print_pdf(
+        slug,
+        job_id="pdf-italic-large-print",
+        settings=settings,
+        config_override={"print": {"large_print": True}},
+    )
+    large = _print_source(slug, settings, "pdf-italic-large-print")
+    assert 'style: "italic"' not in large
+    assert "#emph[" not in large
+    assert "#underline[if]" in large
+    assert "#pad(left: 1.5em)[#emph[" not in large
+    assert "#pad(left: 1.5em)[" in large
+    assert "Oakhaven" in large
+    assert "Where he sleeps, the stone itself turns to glass." in large
+    stored = ProjectService(settings).get(slug)
+    assert stored["custom_styles"] == before_styles
+    assert stored["custom_styles"]["paragraph"]["chapter_subtitle"]["attrs"]["italic"] is True
+    assert stored["custom_styles"]["character"]["emphasis"]["attrs"]["italic"] is True
+
+    overlay = apply_large_print_styles(default_custom_styles())
+    quote = html_to_typst(
+        '<blockquote data-rq-style="block_quote"><p>Quoted line.</p></blockquote>',
+        custom_styles=overlay,
+        large_print=True,
+    )
+    assert "#emph[" not in quote
+    assert "#pad(left: 1.5em)[" in quote
+    emph = html_to_typst(
+        "<p>Hold <em>fast</em>.</p>",
+        custom_styles=overlay,
+        large_print=True,
+    )
+    assert "#underline[fast]" in emph
+    assert "#emph[" not in emph
+    regular_emph = html_to_typst(
+        "<p>Hold <em>fast</em>.</p>",
+        custom_styles=default_custom_styles(),
+    )
+    assert "#emph[fast]" in regular_emph
+
+
 def test_print_large_print_honors_url_and_footnote_overrides(
     cinder_crown_project, settings, monkeypatch
 ) -> None:

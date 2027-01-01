@@ -117,6 +117,9 @@ When it is checked, that PDF job:
   adding it when Normal has none
 * Leaves out drop caps
 * Turns small caps off so titles stay mixed case
+* Sets italic paragraph styles, including chapter subtitles, epigraphs,
+  and block quotes, in upright roman
+* Prints inline emphasis as underline. Print links stay dotted underline
 * Raises a too-small trim: US pocket, compact, and digest become 6×9;
   UK B-Format and A5 become royal. A custom size already at least 6×9
   stays. If the trim moved, Compile notes the change. You can still pick
@@ -130,7 +133,7 @@ When it is checked, that PDF job:
   bottom-of-page notes. Compile notes the change. You can still pick
   bottom of page for that job.
 
-Italics and dual-upload margins stay as in the normal print compile. An
+Dual-upload margins stay as in the normal print compile. An
 author whose book is large print from the start sets Atkinson, 18 pt,
 and trim in project Styles and Export instead.
 
