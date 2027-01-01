@@ -18,7 +18,7 @@ TRIM_IDS = (
 INTERIOR_MODES = frozenset({"mono", "color"})
 CUSTOM_UNITS = frozenset({"in", "mm"})
 FRONT_MATTER_FOLIOS = frozenset({"none", "roman"})
-FOLIO_PLACEMENTS = frozenset({"bottom-center", "upper-outer"})
+FOLIO_PLACEMENTS = frozenset({"bottom-center", "bottom-outer", "upper-outer"})
 URL_MODES = frozenset({"notes", "markdown", "inline"})
 URL_MARKER_STYLES = frozenset({"alpha", "roman"})
 URL_PLACEMENTS = frozenset({"end-of-chapter", "back-matter"})
@@ -36,7 +36,9 @@ LARGE_PRINT_SUBHEAD_PT = 20.0
 LARGE_PRINT_HEADING_PT = 22.0
 LARGE_PRINT_LINE_HEIGHT = 1.25
 LARGE_PRINT_CHROME_PT = 14.0
+LARGE_PRINT_FOLIO_PT = 18.0
 LARGE_PRINT_NOTE_PT = 18.0
+LARGE_PRINT_MARGIN_Y_IN = 0.75
 LARGE_PRINT_SANS = "Atkinson Hyperlegible Next"
 LARGE_PRINT_MONO = "Atkinson Hyperlegible Mono"
 LARGE_PRINT_HEADING_KEYS = frozenset(
@@ -269,7 +271,7 @@ def normalize_print(raw: Any, *, strict: bool = False) -> dict[str, Any]:
     if placement not in FOLIO_PLACEMENTS:
         if strict:
             raise ValueError(
-                "print.folio_placement must be 'bottom-center' or 'upper-outer'"
+                "print.folio_placement must be 'bottom-center', 'bottom-outer', or 'upper-outer'"
             )
         placement = out["folio_placement"]
     out["folio_placement"] = placement
@@ -360,14 +362,16 @@ def page_geometry(
     page_count: int = 0,
 ) -> dict[str, float | bool]:
     """Return Typst page size and margins in inches."""
+    large_print = print_large_print_enabled(print_settings)
     settings = normalize_print(print_settings)
     trim_w, trim_h = trim_size_inches(settings)
     bleed = bool(settings.get("bleed"))
     extra = BLEED_IN if bleed else 0.0
     inside = inside_margin_inches(page_count)
     outside = OUTSIDE_MARGIN_IN + extra
-    top = OUTSIDE_MARGIN_IN + extra
-    bottom = OUTSIDE_MARGIN_IN + extra
+    margin_y = LARGE_PRINT_MARGIN_Y_IN if large_print else OUTSIDE_MARGIN_IN
+    top = margin_y + extra
+    bottom = margin_y + extra
     return {
         "trim_width": trim_w,
         "trim_height": trim_h,
@@ -624,6 +628,7 @@ def print_type_metrics(
             "line_height": LARGE_PRINT_LINE_HEIGHT,
             "leading_em": LARGE_PRINT_LINE_HEIGHT - 1.0,
             "chrome_pt": LARGE_PRINT_CHROME_PT,
+            "folio_pt": LARGE_PRINT_FOLIO_PT,
             "note_pt": LARGE_PRINT_NOTE_PT,
             "title_pt": LARGE_PRINT_HEADING_PT,
             "author_pt": LARGE_PRINT_BODY_PT,
@@ -635,6 +640,7 @@ def print_type_metrics(
             "line_height": SCREEN_BODY_LINE_HEIGHT,
             "leading_em": SCREEN_BODY_LINE_HEIGHT - 1.0,
             "chrome_pt": DEFAULT_NOTE_PT,
+            "folio_pt": DEFAULT_NOTE_PT,
             "note_pt": DEFAULT_NOTE_PT,
             "title_pt": TITLE_PAGE_PT,
             "author_pt": TITLE_AUTHOR_PT,
@@ -657,6 +663,7 @@ def print_type_metrics(
         "line_height": line_height,
         "leading_em": max(line_height - 1.0, 0.0),
         "chrome_pt": chrome_pt,
+        "folio_pt": chrome_pt,
         "note_pt": chrome_pt,
         "title_pt": scale_pt(TITLE_PAGE_PT, factor),
         "author_pt": scale_pt(TITLE_AUTHOR_PT, factor),

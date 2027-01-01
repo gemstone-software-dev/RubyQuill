@@ -900,7 +900,7 @@ export const api = {
         bleed: boolean;
         interior: "mono" | "color";
         front_matter_folios: "none" | "roman";
-        folio_placement: "bottom-center" | "upper-outer";
+        folio_placement: "bottom-center" | "bottom-outer" | "upper-outer";
         running_headers: boolean;
         chapter_recto: boolean;
         even_page_count: boolean;
@@ -971,7 +971,7 @@ export const api = {
           bleed: boolean;
           interior: "mono" | "color";
           front_matter_folios: "none" | "roman";
-          folio_placement: "bottom-center" | "upper-outer";
+          folio_placement: "bottom-center" | "bottom-outer" | "upper-outer";
           running_headers: boolean;
           chapter_recto: boolean;
           even_page_count: boolean;

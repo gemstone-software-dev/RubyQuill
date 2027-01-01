@@ -62,9 +62,24 @@ def test_print_outer_folios_follow_displayed_page_side() -> None:
         print_cfg={"folio_placement": "upper-outer", "running_headers": True},
     )
     assert "#let rq-left-page() = calc.even(counter(page).get().first())" in source
-    assert "if outer-folio and rq-left-page() { folio }" in source
-    assert "if outer-folio and not rq-left-page() { folio }" in source
+    assert "if outer-folio and rq-left-page() { rq-folio-mark(folio) }" in source
+    assert "if outer-folio and not rq-left-page() { rq-folio-mark(folio) }" in source
     assert "if rq-left-page() { rq-book-title } else { rq-book-author }" in source
+
+
+def test_print_bottom_outer_folios_follow_displayed_page_side() -> None:
+    source = _typst_preamble(
+        geometry=page_geometry(None),
+        interior="mono",
+        emoji_mono="Noto Emoji",
+        emoji_color="Noto Color Emoji",
+        body_font="Source Serif 4",
+        print_cfg={"folio_placement": "bottom-outer", "running_headers": True},
+    )
+    assert 'rq-folio-placement = "bottom-outer"' in source
+    assert 'rq-folio-placement == "bottom-outer"' in source
+    assert "if rq-left-page() { rq-folio-mark(folio) } else { [] }" in source
+    assert "if not rq-left-page() { rq-folio-mark(folio) } else { [] }" in source
 
 
 def test_print_preamble_disables_heading_hyphenation() -> None:
@@ -135,6 +150,20 @@ def test_large_print_preamble_drops_hyphenation_and_indent() -> None:
     assert 'hyphenate: true' not in source
     assert "first-line-indent: 0em" in source
     assert "first-line-indent: 1.5em" not in source
+    large = _typst_preamble(
+        geometry=page_geometry({"large_print": True, "trim_id": "trade"}),
+        interior="mono",
+        emoji_mono="Noto Emoji",
+        emoji_color="Noto Color Emoji",
+        body_font="Atkinson Hyperlegible Next",
+        print_cfg={"large_print": True, "trim_id": "trade"},
+    )
+    assert "set text(size: 18pt, weight: \"bold\")" in large
+    assert "set text(size: 14pt)" in large
+    assert "header-ascent: 50%" in large
+    assert "footer-descent: 50%" in large
+    assert "top: 0.75in" in large
+    assert "bottom: 0.75in" in large
 
 
 def test_print_preamble_body_colored_links() -> None:

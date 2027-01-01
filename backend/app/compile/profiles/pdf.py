@@ -187,12 +187,16 @@ def _typst_preamble(
     headers_lit = "true" if running_headers else "false"
     metrics = type_metrics or print_type_metrics(None, cfg)
     chrome_pt = format_pt(metrics["chrome_pt"])
+    folio_pt = format_pt(metrics.get("folio_pt", metrics["chrome_pt"]))
     note_pt = format_pt(metrics.get("note_pt", metrics["chrome_pt"]))
     body_pt = format_pt(metrics["body_pt"])
     leading_em = format_pt(metrics["leading_em"])
     large_print = bool(cfg.get("large_print"))
     hyphenate = "false" if large_print else "true"
     body_indent = "0em" if large_print else "1.5em"
+    folio_weight = ', weight: "bold"' if large_print else ""
+    header_ascent = "  header-ascent: 50%," if large_print else None
+    footer_descent = "  footer-descent: 50%," if large_print else None
     generator_lit = _typst_string(compile_generator())
     return "\n".join(
         [
@@ -230,6 +234,10 @@ def _typst_preamble(
             "  } else {",
             "    none",
             "  }",
+            "}",
+            "#let rq-folio-mark(folio) = {",
+            f"  set text(size: {folio_pt}pt{folio_weight})",
+            "  folio",
             "}",
             "#let rq-print-xref(lab, body) = context {",
             "  let found = query(lab)",
@@ -269,6 +277,11 @@ def _typst_preamble(
             f"    bottom: {geometry['bottom']}in,",
             "  ),",
             "  binding: left,",
+            *(
+                [header_ascent, footer_descent]
+                if header_ascent and footer_descent
+                else []
+            ),
             "  header: context {",
             "    if rq-suppress-chrome() {",
             "      none",
@@ -283,9 +296,9 @@ def _typst_preamble(
             "        grid(",
             "          columns: (1fr, auto, 1fr),",
             "          align: (left, center, right),",
-            "          if outer-folio and rq-left-page() { folio } else { [] },",
+            "          if outer-folio and rq-left-page() { rq-folio-mark(folio) } else { [] },",
             "          if show-head { rq-header-text() } else { [] },",
-            "          if outer-folio and not rq-left-page() { folio } else { [] },",
+            "          if outer-folio and not rq-left-page() { rq-folio-mark(folio) } else { [] },",
             "        )",
             "      }",
             "    }",
@@ -296,8 +309,18 @@ def _typst_preamble(
             '    } else if rq-folio-placement == "bottom-center" {',
             "      let folio = rq-folio-text()",
             "      if folio == none { none } else {",
-            f"        set text(size: {chrome_pt}pt)",
-            "        align(center, folio)",
+            "        align(center, rq-folio-mark(folio))",
+            "      }",
+            '    } else if rq-folio-placement == "bottom-outer" {',
+            "      let folio = rq-folio-text()",
+            "      if folio == none { none } else {",
+            "        grid(",
+            "          columns: (1fr, auto, 1fr),",
+            "          align: (left, center, right),",
+            "          if rq-left-page() { rq-folio-mark(folio) } else { [] },",
+            "          [],",
+            "          if not rq-left-page() { rq-folio-mark(folio) } else { [] },",
+            "        )",
             "      }",
             "    } else {",
             "      none",

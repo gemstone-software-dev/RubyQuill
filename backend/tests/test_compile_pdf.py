@@ -547,6 +547,17 @@ def test_print_layout_roman_folios_and_upper_outer(
     assert stored["front_matter_folios"] == "none"
     assert stored["folio_placement"] == "bottom-center"
 
+    render_print_pdf(
+        slug,
+        job_id="pdf-layout-bottom-outer",
+        settings=settings,
+        config_override={"print": {"folio_placement": "bottom-outer"}},
+    )
+    outer = _print_source(slug, settings, "pdf-layout-bottom-outer")
+    assert 'rq-folio-placement = "bottom-outer"' in outer
+    stored = ProjectService(settings).get(slug)["print"]
+    assert stored["folio_placement"] == "bottom-center"
+
 
 def test_print_layout_headers_recto_and_even_pad_can_disable(
     cinder_crown_project, settings, monkeypatch
@@ -674,6 +685,11 @@ def test_print_type_scale_can_disable_and_custom_width(
     assert "size: 18pt" in large
     assert "leading: 0.25em" in large
     assert "size: 14pt" in large
+    assert 'set text(size: 18pt, weight: "bold")' in large
+    assert "header-ascent: 50%" in large
+    assert "footer-descent: 50%" in large
+    assert "top: 0.75in" in large
+    assert "bottom: 0.75in" in large
     assert "show footnote.entry: set text(size: 18pt)" in large
     assert 'lang: "en", hyphenate: false)' in large
     assert "first-line-indent: 0em" in large

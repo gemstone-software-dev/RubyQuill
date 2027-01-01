@@ -31,6 +31,7 @@ from app.compile.print_settings import (
     large_print_trim_note,
     nearest_trim_id_for_width,
     normalize_print,
+    page_geometry,
     resolve_toc_tracking,
     print_type_metrics,
     print_type_scale,
@@ -136,6 +137,9 @@ def test_print_layout_defaults_and_normalize() -> None:
     assert resolve_toc_tracking({"interior": "color"}) == "bands"
     assert resolve_toc_tracking({"interior": "color", "toc_tracking": "leaders"}) == "leaders"
     assert resolve_toc_tracking({"toc_tracking": "none"}) == "none"
+
+    bottom_outer = normalize_print({"folio_placement": "bottom-outer"}, strict=True)
+    assert bottom_outer["folio_placement"] == "bottom-outer"
 
     roman = normalize_print(
         {
@@ -380,8 +384,16 @@ def test_large_print_overlay_replaces_italics() -> None:
     assert metrics["body_pt"] == 18
     assert metrics["line_height"] == 1.25
     assert metrics["chrome_pt"] == 14
+    assert metrics["folio_pt"] == 18
     assert metrics["note_pt"] == 18
     assert metrics["leading_em"] == 0.25
+    geom = page_geometry(job)
+    assert geom["top"] == 0.75
+    assert geom["bottom"] == 0.75
+    assert geom["outside"] == 0.5
+    regular = page_geometry({"trim_id": "trade"})
+    assert regular["top"] == 0.5
+    assert regular["bottom"] == 0.5
 
 
 def test_large_print_is_compile_only(settings: Settings, monkeypatch) -> None:

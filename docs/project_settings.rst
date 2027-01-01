@@ -84,8 +84,8 @@ Configure book export metadata used by HTML, DOCX, EPUB, and print PDF compile:
 * **Front-matter page numbers** — **None** (default) or **Lowercase
   roman**. Roman numbers appear on every front-matter page except blanks,
   including Contents. Arabic 1 starts on the first chapter.
-* **Page number placement** — **Bottom center** (default) or **Upper
-  outer corners**
+* **Page number placement** — **Bottom center** (default), **Bottom
+  outer corners**, or **Upper outer corners**
 * **Running headers** — title on left-hand body pages, author on
   right-hand body pages (on by default). Front matter has no running
   headers.

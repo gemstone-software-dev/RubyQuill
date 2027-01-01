@@ -15,6 +15,7 @@ import {
 import {
   TRIM_GROUPS,
   TRIM_HELP,
+  folioPlacementFromValue,
   printFromConfig,
   printTypeScaleHint,
   tocTrackingFromValue,
@@ -345,14 +346,12 @@ export function ExportPanel({
                 onChange={(e) =>
                   setPrintSettings((prev) => ({
                     ...prev,
-                    folio_placement:
-                      e.target.value === "upper-outer"
-                        ? "upper-outer"
-                        : "bottom-center",
+                    folio_placement: folioPlacementFromValue(e.target.value),
                   }))
                 }
               >
                 <option value="bottom-center">Bottom center</option>
+                <option value="bottom-outer">Bottom outer corners</option>
                 <option value="upper-outer">Upper outer corners</option>
               </select>
             </label>

@@ -46,12 +46,14 @@ import { saveCompileBlob } from "@/lib/downloadCompile";
 import {
   TRIM_GROUPS,
   TRIM_HELP,
+  folioPlacementFromValue,
   largePrintTrimNote,
   printFromConfig,
   printTypeScaleHint,
   tocTrackingFromValue,
   tocTrackingHint,
   upgradeTrimForLargePrint,
+  type FolioPlacement,
   type PrintSettings,
   type TrimId,
 } from "@/lib/printTrim";
@@ -223,6 +225,7 @@ export function CompileDialog({
     url_placement: PrintSettings["url_placement"];
     url_qr: boolean;
     footnote_placement: string;
+    folio_placement: FolioPlacement;
     applied_trim_id: TrimId;
     applied_custom_width: number;
     applied_custom_height: number;
@@ -744,6 +747,7 @@ export function CompileDialog({
                               url_placement: overrides.print.url_placement,
                               url_qr: Boolean(overrides.print.url_qr),
                               footnote_placement: overrides.footnote_placement,
+                              folio_placement: overrides.print.folio_placement,
                               applied_trim_id: upgraded.trim_id,
                               applied_custom_width: upgraded.custom_width,
                               applied_custom_height: upgraded.custom_height,
@@ -765,6 +769,13 @@ export function CompileDialog({
                             ) {
                               placementNotes.push(
                                 "Footnotes have been moved to the end of the chapter. Adjust if desired."
+                              );
+                            }
+                            if (
+                              overrides.print.folio_placement !== "bottom-outer"
+                            ) {
+                              placementNotes.push(
+                                "Page numbers have been moved to the bottom outer corners. Adjust if desired."
                               );
                             }
                             if (
@@ -790,6 +801,7 @@ export function CompileDialog({
                                   overrides.print.url_mode === "notes"
                                     ? true
                                     : Boolean(overrides.print.url_qr),
+                                folio_placement: "bottom-outer",
                               },
                             });
                             return;
@@ -819,6 +831,9 @@ export function CompileDialog({
                             const footnoteUnchanged =
                               restore &&
                               prev.footnote_placement === "end-of-chapter";
+                            const folioUnchanged =
+                              restore &&
+                              prev.print.folio_placement === "bottom-outer";
                             return {
                               ...prev,
                               footnote_placement: footnoteUnchanged
@@ -827,6 +842,9 @@ export function CompileDialog({
                               print: {
                                 ...prev.print,
                                 large_print: false,
+                                folio_placement: folioUnchanged
+                                  ? restore.folio_placement
+                                  : prev.print.folio_placement,
                                 trim_id: trimUnchanged
                                   ? restore.trim_id
                                   : prev.print.trim_id,
@@ -1052,15 +1070,15 @@ export function CompileDialog({
                           ...prev,
                           print: {
                             ...prev.print,
-                            folio_placement:
-                              e.target.value === "upper-outer"
-                                ? "upper-outer"
-                                : "bottom-center",
+                            folio_placement: folioPlacementFromValue(
+                              e.target.value
+                            ),
                           },
                         }))
                       }
                     >
                       <option value="bottom-center">Bottom center</option>
+                      <option value="bottom-outer">Bottom outer corners</option>
                       <option value="upper-outer">Upper outer corners</option>
                     </select>
                   </label>

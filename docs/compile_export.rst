@@ -109,8 +109,11 @@ When it is checked, that PDF job:
   and headings to 22 pt
 * Sets Code and Typewriter to Atkinson Hyperlegible Mono at 18 pt
 * Sets Normal line height to 1.25
-* Sets folios and running headers to 14 pt
+* Sets running headers to 14 pt
+* Sets page numbers to 18 pt bold
 * Sets footnotes to 18 pt
+* Raises the top and bottom margins to 0.75 in and opens the header and
+  footer bands so the larger type sits off the first and last lines
 * Turns **Scale type for trim size** off so the 18 pt body is not reduced
 * Turns hyphenation off
 * Drops first-line paragraph indent and separates paragraphs with space,
@@ -132,10 +135,12 @@ When it is checked, that PDF job:
 * Places footnotes at the end of the chapter, even if the project uses
   bottom-of-page notes. Compile notes the change. You can still pick
   bottom of page for that job.
+* Moves page numbers to the bottom outer corners. Compile notes the
+  change. You can still pick another placement for that job.
 
-Dual-upload margins stay as in the normal print compile. An
-author whose book is large print from the start sets Atkinson, 18 pt,
-and trim in project Styles and Export instead.
+Outside and inside dual-upload margins stay as in the normal print
+compile. An author whose book is large print from the start sets
+Atkinson, 18 pt, and trim in project Styles and Export instead.
 
 What the HTML zip contains
 --------------------------

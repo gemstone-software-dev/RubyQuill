@@ -47,7 +47,7 @@ Export UI stores these under `print`. Typst page setup uses these values. 7×10 
 | 501–700 | 0.750″ | 0.625″ | **0.750″** |
 | 701–828 | 0.875″ | 0.625″ | **0.875″** |
 
-Default for typical novels (&lt;500 pp): `inside: 0.625in`, `outside/y: 0.5in`. Estimate pages → pick tier → layout; if final count crosses a KDP band, bump inside and recompile once. `large_print` uses the same gutter table (type size is a style override, not a different margin pack).
+Default for typical novels (&lt;500 pp): `inside: 0.625in`, `outside/y: 0.5in`. Estimate pages → pick tier → layout; if final count crosses a KDP band, bump inside and recompile once. `large_print` uses the same gutter table and outside margin; top and bottom rise to `0.75in`.
 
 ### Images & color (PDF path)
 - [x] **Upload: optimize file size (default on):** UI checkbox **“Optimize file size”** (default checked; remember in `sessionStorage`). Form field `optimize` on `POST …/assets/images`.

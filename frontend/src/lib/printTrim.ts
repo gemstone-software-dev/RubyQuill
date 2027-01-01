@@ -11,7 +11,7 @@ export type TrimId =
 export type PrintInterior = "mono" | "color";
 export type PrintUnit = "in" | "mm";
 export type FrontMatterFolios = "none" | "roman";
-export type FolioPlacement = "bottom-center" | "upper-outer";
+export type FolioPlacement = "bottom-center" | "bottom-outer" | "upper-outer";
 export type PrintUrlMode = "notes" | "markdown" | "inline";
 export type PrintUrlMarkerStyle = "alpha" | "roman";
 export type PrintUrlPlacement = "end-of-chapter" | "back-matter";
@@ -255,8 +255,7 @@ export function printFromConfig(raw: unknown): PrintSettings {
   const width = Number(data.custom_width);
   const height = Number(data.custom_height);
   const folios = data.front_matter_folios === "roman" ? "roman" : "none";
-  const placement =
-    data.folio_placement === "upper-outer" ? "upper-outer" : "bottom-center";
+  const placement = folioPlacementFromValue(data.folio_placement);
   const urlMode =
     data.url_mode === "markdown" || data.url_mode === "inline"
       ? data.url_mode
@@ -293,6 +292,13 @@ export function printFromConfig(raw: unknown): PrintSettings {
     url_qr: data.url_qr === true,
     toc_tracking: tocTracking,
   };
+}
+
+export function folioPlacementFromValue(value: unknown): FolioPlacement {
+  if (value === "upper-outer" || value === "bottom-outer") {
+    return value;
+  }
+  return "bottom-center";
 }
 
 export function tocTrackingFromValue(value: string): TocTracking {
