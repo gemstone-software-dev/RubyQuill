@@ -29,8 +29,30 @@ for path in app_root.rglob("*"):
 binaries = []
 # ABI3t extensions (resvg_py, argon2) load python3t.dll. PyInstaller often
 # misses that DLL on hosted CPython, and the frozen app then dies on import.
+# #region agent log
+_dbg_spec_hits = {}
+for _folder in (
+    Path(sys.base_prefix),
+    Path(sys.exec_prefix),
+    Path(sys.executable).resolve().parent,
+    Path(sys.base_prefix) / "DLLs",
+    Path(sys.base_prefix) / "abi3t-compat",
+    Path(sys.exec_prefix) / "abi3t-compat",
+):
+    _dbg_spec_hits[str(_folder / "python3t.dll")] = (_folder / "python3t.dll").is_file()
+try:
+    import json as _json, time as _time
+    _log = Path(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-dabfab.log")
+    _log.parent.mkdir(parents=True, exist_ok=True)
+    with _log.open("a", encoding="utf-8") as _f:
+        _f.write(_json.dumps({"sessionId": "dabfab", "runId": "pre-fix", "hypothesisId": "A,C,D,E", "location": "rubyquill.spec:python3t-search", "message": "spec dll candidates", "data": {"base_prefix": sys.base_prefix, "executable": sys.executable, "hits": _dbg_spec_hits}, "timestamp": int(_time.time() * 1000)}) + "\n")
+except Exception:
+    pass
+# #endregion
 for _dll_name in ("python3t.dll",):
     for _folder in (
+        Path(sys.base_prefix) / "abi3t-compat",
+        Path(sys.exec_prefix) / "abi3t-compat",
         Path(sys.base_prefix),
         Path(sys.exec_prefix),
         Path(sys.executable).resolve().parent,
@@ -40,6 +62,15 @@ for _dll_name in ("python3t.dll",):
         if _candidate.is_file():
             binaries.append((str(_candidate), "."))
             break
+# #region agent log
+try:
+    import json as _json, time as _time
+    _log = Path(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-dabfab.log")
+    with _log.open("a", encoding="utf-8") as _f:
+        _f.write(_json.dumps({"sessionId": "dabfab", "runId": "pre-fix", "hypothesisId": "C,D", "location": "rubyquill.spec:python3t-search", "message": "spec binaries after search", "data": {"binaries": binaries}, "timestamp": int(_time.time() * 1000)}) + "\n")
+except Exception:
+    pass
+# #endregion
 hiddenimports = [
     "uvicorn.logging",
     "uvicorn.loops",
