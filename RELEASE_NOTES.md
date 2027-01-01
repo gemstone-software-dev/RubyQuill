@@ -5,7 +5,8 @@
   setting on. When it is on, HTML, EPUB, Word, and print use the same
   ``Figure 1:``, ``Figure 2:`` prefixes. Manuscript captions stay the
   author’s text.
-- **Windows installer** — `RubyQuill-Setup.exe` installs the one-folder desktop app for the current user, adds Start Menu shortcuts, and installs the WebView2 Runtime when it is missing. Uninstall leaves manuscripts and other user data. `SHA256SUM.txt` lists the zip and installer hashes. The installer is unsigned; signing comes later.
+- **Windows installer** — `RubyQuill-Setup.exe` installs the one-folder desktop app for the current user, adds Start Menu shortcuts, and installs the WebView2 Runtime when it is missing. Uninstall leaves manuscripts and other user data. The installer is unsigned; signing comes later.
+- **Release downloads** — publishing a GitHub Release attaches the Windows installer, the one-folder zip, a versioned `RubyQuill-<version>-docs.zip` manual, and `SHA256SUM.txt` for those three files. Pre-release installer and zip names include the version.
 - **Windows desktop build** — a PyInstaller one-folder `RubyQuill.exe` bundles the UI, user manual, and license texts. The app icon is generated from the existing logo.
 - **Save and Import labels** — Compile, Backup, and Rights now say **Save**
   instead of Download. Images and fonts now say **Import** instead of Upload.

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Write dist/SHA256SUM.txt for the Windows zip and installer."""
+"""Write dist/SHA256SUM.txt for release downloads.
+
+By default this hashes the CI/local Windows zip and installer. Pass the
+published filenames to include a docs zip or versioned prerelease names.
+"""
 
 from __future__ import annotations
 
@@ -24,9 +28,11 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def write_sums(dist: Path = DIST) -> Path:
+def write_sums(dist: Path = DIST, names: tuple[str, ...] | list[str] = ARTIFACTS) -> Path:
+    if not names:
+        raise SystemExit("no artifacts to hash")
     lines: list[str] = []
-    for name in ARTIFACTS:
+    for name in names:
         path = dist / name
         if not path.is_file():
             raise SystemExit(f"missing {path}")
@@ -38,8 +44,20 @@ def write_sums(dist: Path = DIST) -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.parse_args(argv)
-    path = write_sums()
+    parser.add_argument(
+        "names",
+        nargs="*",
+        help="filenames under --dist (default: Windows zip and installer)",
+    )
+    parser.add_argument(
+        "--dist",
+        type=Path,
+        default=DIST,
+        help="directory that holds the artifacts (default: dist/)",
+    )
+    args = parser.parse_args(argv)
+    names = tuple(args.names) if args.names else ARTIFACTS
+    path = write_sums(args.dist, names)
     print(f"Wrote {path}")
     return 0
 

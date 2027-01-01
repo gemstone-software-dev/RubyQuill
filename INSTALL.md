@@ -220,7 +220,7 @@ python scripts/write_sha256sums.py
 python scripts/smoke_installer.py
 ```
 
-The installer build writes `dist/RubyQuill-Setup.exe`. `SHA256SUM.txt` lists the SHA-256 of that file and of `RubyQuill-windows.zip`. On Windows, compare a download with `CertUtil -hashfile RubyQuill-Setup.exe SHA256`.
+The installer build writes `dist/RubyQuill-Setup.exe`. Local `SHA256SUM.txt` lists the SHA-256 of that file and of `RubyQuill-windows.zip`. On Windows, compare a download with `CertUtil -hashfile` and the installer filename.
 
 The installer is per-user and does not need administrator rights. It installs under `%LOCALAPPDATA%\Programs\RubyQuill`. If the Microsoft Edge WebView2 Runtime is missing, setup runs Microsoft's Evergreen Bootstrapper, which needs an internet connection. Uninstall removes the program folder and shortcuts, and leaves manuscripts and other user data.
 
@@ -278,7 +278,7 @@ Omit the `/shared` mount if you are not using a host cloud folder. Custom projec
 **Here Be Dragons — LAN bind:** `-p 8000:8000` (no `127.0.0.1`) exposes the app on the local network with no auth in front of your manuscripts. **If you don't know why this is dangerous to your manuscript, just don't.** See [docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html).
 
 - **Pre-release check / edge:** Actions → **CI** → Run workflow (*build edge* defaults on). Runs backend pytest (incl. EPUBCheck), frontend build, then pushes `:edge` if those jobs succeed. Use **Container edge** alone only when you want a rebuild without re-running checks.
-- **Release:** create a GitHub Release (check *Set as a pre-release* for `devel`); the **Container release** workflow publishes automatically  
+- **Release:** create a GitHub Release (check *Set as a pre-release* for `devel`). **Container release** publishes the image. **Release artifacts** rebuilds and smoke-tests the Windows zip and installer, zips the Sphinx manual as `RubyQuill-<version>-docs.zip`, writes `SHA256SUM.txt` for those three files, and attaches them to the release. Pre-release installer and zip names include the version (`RubyQuill-<version>-Setup.exe`, `RubyQuill-<version>-windows.zip`); a stable release keeps `RubyQuill-Setup.exe` and `RubyQuill-windows.zip`.  
 
 
 After the first push, set the GHCR package visibility to public (or grant pull access) under the repo’s **Packages** settings if anonymous pulls fail.

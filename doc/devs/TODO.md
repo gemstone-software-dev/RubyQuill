@@ -84,7 +84,7 @@ Default for typical novels (&lt;500 pp): `inside: 0.625in`, `outside/y: 0.5in`. 
   - [x] Collect third-party license texts at build time (`scripts/collect_licenses.py`), served at `/licenses/`.
   - [x] Native save and folder dialogs.
   - [x] PyInstaller build, app icon, and a packaged-app smoke test. Include `build/licenses` as `static/licenses`, leave out Spylls' `ru` and `sv` dictionaries, and use one-folder mode (see libiconv in `THIRD_PARTY.md`).
-  - [x] Windows installer with WebView2 setup. Uninstall leaves manuscripts. `SHA256SUM.txt` covers the zip and installer.
+  - [x] Windows installer with WebView2 setup. Uninstall leaves manuscripts. Local `SHA256SUM.txt` covers the zip and installer; a GitHub Release checksum file also lists the versioned docs zip.
   - [ ] Sign the Windows installer.
   - [ ] macOS, then Linux.
 - [ ] Code audit & cleanup pass (simplify vibe-coded route handlers, path-traversal assertions).

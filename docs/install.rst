@@ -10,7 +10,11 @@ repository (developer guide).
 Recommended: Windows installer
 ------------------------------
 
-On Windows, run ``RubyQuill-Setup.exe``. The installer is per-user and does
+Download the installer from the GitHub Release for the version you want.
+A stable release uses ``RubyQuill-Setup.exe``. A pre-release puts the
+version in the filename, for example ``RubyQuill-0.9.0a0-Setup.exe``.
+
+On Windows, run that installer. It is per-user and does
 not need administrator rights. It puts the program under
 ``%LOCALAPPDATA%\Programs\RubyQuill`` and adds a Start Menu shortcut.
 
@@ -22,16 +26,19 @@ This build is unsigned. Windows SmartScreen may show **Windows protected
 your PC**. Choose **More info**, then **Run anyway**, only if you trust the
 download.
 
-Check the download against ``SHA256SUM.txt`` from the same place you got the
-installer. On Windows:
+Check the download against ``SHA256SUM.txt`` from the same GitHub Release.
+On Windows, hash the installer file you downloaded:
 
 .. code-block:: bat
 
    CertUtil -hashfile RubyQuill-Setup.exe SHA256
 
-The hash should match the ``RubyQuill-Setup.exe`` line in ``SHA256SUM.txt``.
-The same file also lists ``RubyQuill-windows.zip``, a one-folder copy of the
-program for people who do not want the installer.
+Use the pre-release filename instead when that is what you downloaded.
+The hash should match the installer line in ``SHA256SUM.txt``.
+The same file also lists the one-folder zip (``RubyQuill-windows.zip``, or
+``RubyQuill-<version>-windows.zip`` on a pre-release) for people who do not
+want the installer, and the versioned manual zip
+``RubyQuill-<version>-docs.zip``.
 
 Uninstalling RubyQuill removes the program files. Manuscripts under
 ``Documents\RubyQuill`` and other user data stay in place.
