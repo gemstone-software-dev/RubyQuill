@@ -344,16 +344,18 @@ class TypstHtmlConverter:
     def _emit_chapter_notes(self) -> str:
         if self.footnote_placement != "end-of-chapter" or not self.footnote_order:
             return ""
-        lines = [
-            "#v(1.2em)",
-            "#line(length: 30%, stroke: 0.5pt)",
-            "#v(0.55em)",
-        ]
+        lines: list[str] = []
         for i, fn_id in enumerate(self.footnote_order, start=1):
             body = self.footnotes.get(fn_id) or ""
             marker = self.footnote_labels.get(fn_id) or str(i)
             label = typst_label(f"fn-{fn_id}")
+            # Keep the separator with the first note so a page break cannot
+            # leave a stray rule at the bottom of the previous page.
             lines.append("#block(breakable: false)[")
+            if i == 1:
+                lines.append("  #v(1.2em)")
+                lines.append("  #line(length: 30%, stroke: 0.5pt)")
+                lines.append("  #v(0.55em)")
             lines.append(f"  #[] <{label}>")
             lines.append("  #set par(first-line-indent: 0em)")
             lines.append(

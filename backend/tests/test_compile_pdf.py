@@ -241,6 +241,10 @@ def test_print_pdf_honors_footnote_placement(
     assert "#line(length: 30%" in end_src
     assert "#block(breakable: false)" in end_src
     assert "#set par(first-line-indent: 0em)" in end_src
+    line_at = end_src.find("#line(length: 30%")
+    block_at = end_src.rfind("#block(breakable: false)[", 0, line_at)
+    assert block_at != -1
+    assert end_src.find("]", block_at) > line_at
 
     override = render_print_pdf(
         slug,
