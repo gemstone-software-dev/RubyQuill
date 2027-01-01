@@ -76,10 +76,56 @@ def stage_static() -> None:
         raise SystemExit(f"core fonts missing from staged UI: {fonts}")
 
 
+def _python_runtime_dll(name: str) -> Path | None:
+    for folder in (
+        Path(sys.base_prefix),
+        Path(sys.exec_prefix),
+        Path(sys.executable).resolve().parent,
+        Path(sys.base_prefix) / "DLLs",
+    ):
+        candidate = folder / name
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def ensure_abi3t_runtime(internal: Path) -> None:
+    """Keep python3t.dll beside ABI3t extensions in the frozen tree."""
+    needed = False
+    search_roots = [internal, OUT]
+    for root in search_roots:
+        if not root.is_dir():
+            continue
+        for pyd in root.rglob("*.pyd"):
+            try:
+                if b"python3t.dll" in pyd.read_bytes():
+                    needed = True
+                    break
+            except OSError:
+                continue
+        if needed:
+            break
+    if not needed:
+        return
+    dest = internal / "python3t.dll"
+    if dest.is_file():
+        return
+    source = _python_runtime_dll("python3t.dll")
+    if source is None:
+        raise SystemExit(
+            "ABI3t extension modules need python3t.dll, but it was not found "
+            "in the packaged app or the build Python installation"
+        )
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, dest)
+    print(f"Copied {source} -> {dest}")
+
+
 def assert_onedir_layout() -> None:
     if not EXE.is_file():
         raise SystemExit(f"missing {EXE}")
     internal = OUT / "_internal"
+    ensure_abi3t_runtime(internal)
     search_roots = [internal, OUT]
     pyds: list[Path] = []
     dicts: list[Path] = []

@@ -188,11 +188,22 @@ def run_smoke(exe: Path) -> None:
         root = Path(raw)
         env = isolated_env(root)
         data_dir = Path(env["XDG_DATA_HOME"]) / "RubyQuill"
+        log_file = Path(env["XDG_STATE_HOME"]) / "RubyQuill" / "log" / "rubyquill.log"
         proc = subprocess.Popen([str(exe)], env=env, cwd=str(exe.parent))
         try:
             state = wait_state(data_dir)
             port = int(state["port"])
-            wait_health(port)
+            try:
+                wait_health(port)
+            except SmokeError:
+                log_tail = (
+                    log_file.read_text(encoding="utf-8", errors="replace")[-2500:]
+                    if log_file.is_file()
+                    else ""
+                )
+                if log_tail:
+                    print(log_tail, file=sys.stderr)
+                raise
 
             for path, needle in (
                 ("/", b"RubyQuill"),

@@ -1,6 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller one-folder build for the Windows desktop app."""
 
+import sys
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_all, collect_submodules
@@ -26,6 +27,19 @@ for path in app_root.rglob("*"):
     datas.append((str(path), dest))
 
 binaries = []
+# ABI3t extensions (resvg_py, argon2) load python3t.dll. PyInstaller often
+# misses that DLL on hosted CPython, and the frozen app then dies on import.
+for _dll_name in ("python3t.dll",):
+    for _folder in (
+        Path(sys.base_prefix),
+        Path(sys.exec_prefix),
+        Path(sys.executable).resolve().parent,
+        Path(sys.base_prefix) / "DLLs",
+    ):
+        _candidate = _folder / _dll_name
+        if _candidate.is_file():
+            binaries.append((str(_candidate), "."))
+            break
 hiddenimports = [
     "uvicorn.logging",
     "uvicorn.loops",
