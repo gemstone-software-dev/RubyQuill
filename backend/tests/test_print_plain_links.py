@@ -154,11 +154,27 @@ def test_plain_print_links_drop_color_and_underline() -> None:
         plain_links=True,
     )
     assert (
-        '#underline(stroke: (dash: "dotted"))[#link("https://example.com")[Password Safe]]'
+        '#underline(stroke: (dash: ("dot", 0.18em)))[#link("https://example.com")[Password Safe]]'
         in source
     )
     assert "#underline[Password Safe]" not in source
     assert 'rgb("#0563c1")' not in source
+    assert "#underline[keep this underline]" in source
+
+
+def test_large_print_links_use_tighter_em_dot_gap() -> None:
+    source = html_to_typst(
+        _LINK_HTML,
+        interior="color",
+        include_font_colors=True,
+        plain_links=True,
+        large_print=True,
+    )
+    assert (
+        '#underline(stroke: (dash: ("dot", 0.15em)))[#link("https://example.com")[Password Safe]]'
+        in source
+    )
+    assert '("dot", 0.18em)' not in source
     assert "#underline[keep this underline]" in source
 
 
@@ -293,7 +309,7 @@ def test_color_print_links_keep_body_colors_outside_links() -> None:
         plain_links=True,
     )
     assert (
-        '#underline(stroke: (dash: "dotted"))[#link("https://example.com")[Password Safe]]'
+        '#underline(stroke: (dash: ("dot", 0.18em)))[#link("https://example.com")[Password Safe]]'
         in source
     )
     assert "#underline[Password Safe]" not in source
@@ -315,7 +331,7 @@ def test_internal_print_links_have_no_dotted_underline() -> None:
     )
     assert "#link(<chapter-2>)[Chapter 2]" in source
     assert "#super[#link(<fn-1>)[1]]" in source
-    assert 'dash: "dotted"' not in source
+    assert 'dash: ("dot"' not in source
 
 
 _QR_SVG = (

@@ -831,7 +831,8 @@ class TypstHtmlConverter:
             safe = href.replace("\\", "\\\\").replace('"', '\\"')
             linked = f'#link("{safe}")[{inner}]'
             if self.plain_links:
-                return f'#underline(stroke: (dash: "dotted"))[{linked}]'
+                gap = "0.15em" if self.large_print else "0.18em"
+                return f'#underline(stroke: (dash: ("dot", {gap})))[{linked}]'
             return linked
         return inner
 
