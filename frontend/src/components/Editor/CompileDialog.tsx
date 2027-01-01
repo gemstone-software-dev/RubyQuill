@@ -49,6 +49,8 @@ import {
   largePrintTrimNote,
   printFromConfig,
   printTypeScaleHint,
+  tocTrackingFromValue,
+  tocTrackingHint,
   upgradeTrimForLargePrint,
   type PrintSettings,
   type TrimId,
@@ -995,6 +997,30 @@ export function CompileDialog({
                       <option value="mono">Black & white</option>
                       <option value="color">Color (CMYK)</option>
                     </select>
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-ink-700">Contents tracking</span>
+                    <select
+                      className={fieldClass}
+                      value={overrides.print.toc_tracking}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          print: {
+                            ...prev.print,
+                            toc_tracking: tocTrackingFromValue(e.target.value),
+                          },
+                        }))
+                      }
+                    >
+                      <option value="auto">Auto</option>
+                      <option value="leaders">Leader dots</option>
+                      <option value="bands">Alternate row bands</option>
+                      <option value="none">None</option>
+                    </select>
+                    <span className="text-xs text-ink-500">
+                      {tocTrackingHint(overrides.print)}
+                    </span>
                   </label>
                   <label className="flex flex-col gap-1">
                     <span className="text-ink-700">Front-matter page numbers</span>

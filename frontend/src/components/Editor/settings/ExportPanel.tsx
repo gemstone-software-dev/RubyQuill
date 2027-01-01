@@ -17,6 +17,8 @@ import {
   TRIM_HELP,
   printFromConfig,
   printTypeScaleHint,
+  tocTrackingFromValue,
+  tocTrackingHint,
   type PrintSettings,
   type TrimId,
 } from "@/lib/printTrim";
@@ -291,6 +293,27 @@ export function ExportPanel({
                 Color interiors convert images with the bundled 240% TAC
                 profile and subset Noto Color Emoji. Black & white is the
                 default.
+              </span>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-ink-700">Contents tracking</span>
+              <select
+                className="rounded border border-ink-200 bg-paper px-2 py-1.5"
+                value={printSettings.toc_tracking}
+                onChange={(e) =>
+                  setPrintSettings((prev) => ({
+                    ...prev,
+                    toc_tracking: tocTrackingFromValue(e.target.value),
+                  }))
+                }
+              >
+                <option value="auto">Auto</option>
+                <option value="leaders">Leader dots</option>
+                <option value="bands">Alternate row bands</option>
+                <option value="none">None</option>
+              </select>
+              <span className="text-xs text-ink-500">
+                {tocTrackingHint(printSettings)}
               </span>
             </label>
             <label className="flex flex-col gap-1">

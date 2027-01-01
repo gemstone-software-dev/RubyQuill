@@ -15,6 +15,7 @@ export type FolioPlacement = "bottom-center" | "upper-outer";
 export type PrintUrlMode = "notes" | "markdown" | "inline";
 export type PrintUrlMarkerStyle = "alpha" | "roman";
 export type PrintUrlPlacement = "end-of-chapter" | "back-matter";
+export type TocTracking = "auto" | "leaders" | "bands" | "none";
 
 export type PrintSettings = {
   trim_id: TrimId;
@@ -34,6 +35,7 @@ export type PrintSettings = {
   url_marker_style: PrintUrlMarkerStyle;
   url_placement: PrintUrlPlacement;
   url_qr: boolean;
+  toc_tracking: TocTracking;
 };
 
 export const DEFAULT_PRINT: PrintSettings = {
@@ -53,6 +55,7 @@ export const DEFAULT_PRINT: PrintSettings = {
   url_marker_style: "alpha",
   url_placement: "end-of-chapter",
   url_qr: false,
+  toc_tracking: "auto",
 };
 
 export const TRIM_GROUPS: {
@@ -261,6 +264,12 @@ export function printFromConfig(raw: unknown): PrintSettings {
   const urlMarker = data.url_marker_style === "roman" ? "roman" : "alpha";
   const urlPlacement =
     data.url_placement === "back-matter" ? "back-matter" : "end-of-chapter";
+  const tocTracking =
+    data.toc_tracking === "leaders" ||
+    data.toc_tracking === "bands" ||
+    data.toc_tracking === "none"
+      ? data.toc_tracking
+      : "auto";
   return {
     trim_id: TRIM_IDS.has(trim) ? (trim as TrimId) : "trade",
     custom_width: Number.isFinite(width) && width > 0 ? width : DEFAULT_PRINT.custom_width,
@@ -282,5 +291,20 @@ export function printFromConfig(raw: unknown): PrintSettings {
     url_marker_style: urlMarker,
     url_placement: urlPlacement,
     url_qr: data.url_qr === true,
+    toc_tracking: tocTracking,
   };
+}
+
+export function tocTrackingFromValue(value: string): TocTracking {
+  if (value === "leaders" || value === "bands" || value === "none") {
+    return value;
+  }
+  return "auto";
+}
+
+export function tocTrackingHint(print: PrintSettings): string {
+  if (print.toc_tracking === "bands" && print.interior === "mono") {
+    return "Alternate row bands print as a light gray stripe on black & white interiors.";
+  }
+  return "Auto uses leader dots on black & white and pastel row bands on color.";
 }

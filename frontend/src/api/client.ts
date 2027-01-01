@@ -905,6 +905,7 @@ export const api = {
         chapter_recto: boolean;
         even_page_count: boolean;
         scale_type_for_trim: boolean;
+        toc_tracking?: "auto" | "leaders" | "bands" | "none";
       };
       author?: string;
       shared?: boolean;
@@ -976,6 +977,7 @@ export const api = {
           even_page_count: boolean;
           scale_type_for_trim: boolean;
           large_print?: boolean;
+          toc_tracking?: "auto" | "leaders" | "bands" | "none";
         };
         footnote_placement?: string;
         footnote_marker_style?: "ordinal" | "symbol" | "id";

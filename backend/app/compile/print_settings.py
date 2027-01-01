@@ -22,6 +22,7 @@ FOLIO_PLACEMENTS = frozenset({"bottom-center", "upper-outer"})
 URL_MODES = frozenset({"notes", "markdown", "inline"})
 URL_MARKER_STYLES = frozenset({"alpha", "roman"})
 URL_PLACEMENTS = frozenset({"end-of-chapter", "back-matter"})
+TOC_TRACKING_MODES = frozenset({"auto", "leaders", "bands", "none"})
 
 SCREEN_BODY_LINE_HEIGHT = 1.75
 DEFAULT_BODY_PT = 12.0
@@ -149,6 +150,7 @@ DEFAULT_PRINT: dict[str, Any] = {
     "url_marker_style": "alpha",
     "url_placement": "end-of-chapter",
     "url_qr": False,
+    "toc_tracking": "auto",
 }
 
 
@@ -307,7 +309,30 @@ def normalize_print(raw: Any, *, strict: bool = False) -> dict[str, Any]:
             )
         url_placement = out["url_placement"]
     out["url_placement"] = url_placement
+
+    toc_tracking = str(data.get("toc_tracking") or out["toc_tracking"]).strip().lower()
+    if toc_tracking not in TOC_TRACKING_MODES:
+        if strict:
+            raise ValueError(
+                "print.toc_tracking must be 'auto', 'leaders', 'bands', or 'none'"
+            )
+        toc_tracking = out["toc_tracking"]
+    out["toc_tracking"] = toc_tracking
     return out
+
+
+def resolve_toc_tracking(print_settings: dict[str, Any] | None) -> str:
+    """Resolve Contents tracking for one print job.
+
+    ``auto`` uses leader dots on black-and-white interiors and alternate-row
+    bands on color interiors. Explicit ``leaders``, ``bands``, or ``none``
+    win over the interior color.
+    """
+    settings = normalize_print(print_settings)
+    mode = str(settings["toc_tracking"])
+    if mode != "auto":
+        return mode
+    return "bands" if settings["interior"] == "color" else "leaders"
 
 
 def kdp_gutter_inches(page_count: int) -> float:

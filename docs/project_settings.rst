@@ -75,6 +75,12 @@ Configure book export metadata used by HTML, DOCX, EPUB, and print PDF compile:
 * **Interior color** — black & white (8-bit grey, Noto Emoji) or color
   (CMYK images, plus a subset of Noto Color Emoji). Black & white is the
   default.
+* **Contents tracking** — **Auto** (default), **Leader dots**, **Alternate
+  row bands**, or **None**. Auto uses leader dots on black & white and
+  pastel row bands on color. Leader dots fill the gap between a Contents
+  title and its page number. Alternate row bands shade every other
+  Contents row; on black & white they print as a light gray stripe.
+  None keeps a blank gap.
 * **Front-matter page numbers** — **None** (default) or **Lowercase
   roman**. Roman numbers appear on every front-matter page except blanks,
   including Contents. Arabic 1 starts on the first chapter.

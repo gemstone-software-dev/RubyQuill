@@ -206,8 +206,10 @@ Dedication, content note, chapters, sections, and the table of contents
 can start on a right-hand page, which inserts a blank left-hand page when
 needed. The chapter
 setting controls chapters, sections, and contents. The contents list shows each chapter’s
-page number. Contents lines are ragged-right, including wrapped titles and
-section names. When chapter headings are title-only, Contents numbers sit
+page number. **Contents tracking** defaults to **Auto**: leader dots on
+black & white interiors, and pastel alternate-row bands on color
+interiors. You can override that to leader dots, bands, or a blank gap.
+Wrapped titles put the leaders and page number on the last line. When chapter headings are title-only, Contents numbers sit
 in a right-aligned column so ``1.`` and ``10.`` share a left edge. Body text is justified with English hyphenation. Headings
 are not hyphenated, and headings and centered chapter subtitles that wrap
 are split into lines of similar length. Content-note and dedication pages keep blank-line

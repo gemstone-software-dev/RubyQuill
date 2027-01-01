@@ -31,6 +31,7 @@ from app.compile.print_settings import (
     large_print_trim_note,
     nearest_trim_id_for_width,
     normalize_print,
+    resolve_toc_tracking,
     print_type_metrics,
     print_type_scale,
     scale_print_styles,
@@ -120,6 +121,7 @@ def test_print_layout_defaults_and_normalize() -> None:
     assert defaults["url_marker_style"] == "alpha"
     assert defaults["url_placement"] == "end-of-chapter"
     assert defaults["url_qr"] is False
+    assert defaults["toc_tracking"] == "auto"
 
     filled = normalize_print({"trim_id": "trade"})
     assert filled["front_matter_folios"] == "none"
@@ -129,6 +131,11 @@ def test_print_layout_defaults_and_normalize() -> None:
     assert filled["url_marker_style"] == "alpha"
     assert filled["url_placement"] == "end-of-chapter"
     assert filled["url_qr"] is False
+    assert filled["toc_tracking"] == "auto"
+    assert resolve_toc_tracking({"interior": "mono"}) == "leaders"
+    assert resolve_toc_tracking({"interior": "color"}) == "bands"
+    assert resolve_toc_tracking({"interior": "color", "toc_tracking": "leaders"}) == "leaders"
+    assert resolve_toc_tracking({"toc_tracking": "none"}) == "none"
 
     roman = normalize_print(
         {
@@ -180,6 +187,15 @@ def test_print_layout_defaults_and_normalize() -> None:
         raise AssertionError("expected ValueError")
     except ValueError as exc:
         assert "url_qr" in str(exc)
+
+    leaders = normalize_print({"toc_tracking": "leaders"}, strict=True)
+    assert leaders["toc_tracking"] == "leaders"
+
+    try:
+        normalize_print({"toc_tracking": "dots"}, strict=True)
+        raise AssertionError("expected ValueError")
+    except ValueError as exc:
+        assert "toc_tracking" in str(exc)
 
 
 def test_print_layout_override_does_not_mutate_project(

@@ -222,6 +222,7 @@ export type ProjectConfig = {
     url_marker_style?: "alpha" | "roman";
     url_placement?: "end-of-chapter" | "back-matter";
     url_qr?: boolean;
+    toc_tracking?: "auto" | "leaders" | "bands" | "none";
   };
   custom_styles?: CustomStyles;
   project_fonts?: ProjectFont[];

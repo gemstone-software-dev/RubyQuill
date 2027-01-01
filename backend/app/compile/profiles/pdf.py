@@ -46,6 +46,7 @@ from app.compile.print_settings import (
     compile_print_settings,
     page_geometry,
     print_type_metrics,
+    resolve_toc_tracking,
     scale_print_styles,
 )
 from app.compile.typst_html import (
@@ -915,6 +916,23 @@ def _url_notes_typst(
     return "\n".join(lines).strip()
 
 
+def _toc_leader_markup(*, large_print: bool) -> str:
+    gap = "0.5em" if large_print else "0.25em"
+    return f"#h(0.35em)#box(width: 1fr, repeat([.], gap: {gap}))"
+
+
+def _toc_band_fill(interior: str) -> str:
+    if interior == "color":
+        return "cmyk(0%, 0%, 51%, 0%)"
+    return 'rgb("#e6e6e6")'
+
+
+def _toc_title_cell(title_markup: str, *, leaders: bool, large_print: bool) -> str:
+    if leaders:
+        return f"{title_markup}{_toc_leader_markup(large_print=large_print)}"
+    return title_markup
+
+
 def _toc_typst(
     ir: CompileIR,
     *,
@@ -923,12 +941,17 @@ def _toc_typst(
     smcp_families: set[str] | set[tuple[str, str]] | None = None,
     default_font_family: str | None = None,
     extra_entries: list[TocEntry] | None = None,
+    toc_tracking: str = "leaders",
+    large_print: bool = False,
 ) -> str:
     entries = [*ir.toc_entries, *(extra_entries or [])]
     if not entries:
         return ""
     chapter_count = sum(1 for entry in entries if entry.kind == "chapter")
     ordered = bool(ir.toc_ordered and chapter_count)
+    leaders = toc_tracking == "leaders"
+    bands = toc_tracking == "bands"
+    band_fill = _toc_band_fill(interior) if bands else ""
     lines = [
         _styled_heading(
             "Contents",
@@ -951,6 +974,7 @@ def _toc_typst(
             ]
         )
     chapter_n = 0
+    linked_n = 0
     for entry in entries:
         title = _plain(entry.title)
         if entry.kind == "section":
@@ -988,28 +1012,48 @@ def _toc_typst(
             )
         else:
             title_markup = title
+        row: list[str] = []
         if label:
+            title_cell = _toc_title_cell(
+                f"#link(<{label}>)[{title_markup}]",
+                leaders=leaders,
+                large_print=large_print,
+            )
             if ordered_chapter:
-                lines.append("#grid(")
-                lines.append("  columns: (ord-w, 1fr, auto),")
-                lines.append("  column-gutter: 0.6em,")
-                lines.append("  align: (right, left, auto),")
-                lines.append(f"  [#link(<{label}>)[{ordinal}]],")
-                lines.append(f"  [#link(<{label}>)[{title_markup}]],")
+                row.append("#grid(")
+                row.append("  columns: (ord-w, 1fr, auto),")
+                row.append("  column-gutter: 0.6em,")
+                if leaders:
+                    row.append("  align: (right, left + bottom, right + bottom),")
+                else:
+                    row.append("  align: (right, left, auto),")
+                row.append(f"  [#link(<{label}>)[{ordinal}]],")
+                row.append(f"  [{title_cell}],")
             else:
-                lines.append("#grid(")
-                lines.append("  columns: (1fr, auto),")
-                lines.append("  column-gutter: 0.6em,")
-                lines.append(f"  [#link(<{label}>)[{title_markup}]],")
-            lines.append("  context {")
-            lines.append(f"    let found = query(<{label}>)")
-            lines.append("    if found.len() > 0 {")
-            lines.append(
+                row.append("#grid(")
+                row.append("  columns: (1fr, auto),")
+                row.append("  column-gutter: 0.6em,")
+                if leaders:
+                    row.append("  align: (left + bottom, right + bottom),")
+                row.append(f"  [{title_cell}],")
+            row.append("  context {")
+            row.append(f"    let found = query(<{label}>)")
+            row.append("    if found.len() > 0 {")
+            row.append(
                 '      numbering("1", counter(page).at(found.first().location()).first())'
             )
-            lines.append("    }")
-            lines.append("  },")
-            lines.append(")")
+            row.append("    }")
+            row.append("  },")
+            row.append(")")
+            if bands and linked_n % 2 == 1:
+                lines.append(
+                    f"#block(width: 100%, fill: {band_fill}, inset: (x: 0.25em, y: 0.12em))["
+                )
+                lines.extend(row)
+                lines.append("]")
+            else:
+                lines.extend(row)
+            linked_n += 1
         elif ordered_chapter:
             lines.append("#grid(")
             lines.append("  columns: (ord-w, 1fr),")
@@ -1276,6 +1320,8 @@ def _build_typst_source(
         smcp_families=smcp_families,
         default_font_family=body_font,
         extra_entries=extra_toc,
+        toc_tracking=resolve_toc_tracking(cfg),
+        large_print=bool(cfg.get("large_print")),
     )
     if toc:
         chunks.append(_open_recto(chapter_recto))

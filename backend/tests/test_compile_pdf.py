@@ -781,6 +781,7 @@ def test_print_toc_entries_are_ragged(cinder_crown_project, settings, monkeypatc
     assert "#block[" in toc
     assert "#set par(justify: false)" in toc.split("#block[", 1)[1][:80]
     assert "columns: (1fr, auto)" in toc
+    assert "repeat([.], gap: 0.25em)" in toc
     before_body = source.split('#rq-region.update("body")', 1)[0]
     assert "Contents" in before_body
     assert "#rq-plain-page()" not in source
@@ -804,11 +805,89 @@ def test_print_toc_ordered_ordinals_align(
     chapter_count = toc.count("columns: (ord-w, 1fr, auto)")
     assert chapter_count == 4
     assert f"measure([{chapter_count}.]).width" in toc
-    assert "align: (right, left, auto)" in toc
+    assert "align: (right, left + bottom, right + bottom)" in toc
+    assert "repeat([.], gap: 0.25em)" in toc
     assert "[#link(" in toc and "[1.]" in toc
     assert "[4.]" in toc
     assert "1. Smoke on the Ridge" not in toc
     assert "Smoke on the Ridge" in toc
+
+
+def test_print_toc_tracking_auto_color_uses_bands(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    render_print_pdf(
+        slug,
+        job_id="pdf-toc-bands",
+        settings=settings,
+        config_override={"print": {"interior": "color"}},
+    )
+    source = _print_source(slug, settings, "pdf-toc-bands")
+    toc = source[source.index("Contents") :]
+    assert "cmyk(0%, 0%, 51%, 0%)" in toc
+    assert "repeat([.], gap:" not in toc
+    assert toc.count("#block(width: 100%, fill: cmyk(0%, 0%, 51%, 0%)") >= 1
+
+
+def test_print_toc_tracking_overrides_and_none(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    render_print_pdf(
+        slug,
+        job_id="pdf-toc-leaders-color",
+        settings=settings,
+        config_override={"print": {"interior": "color", "toc_tracking": "leaders"}},
+    )
+    leaders = _print_source(slug, settings, "pdf-toc-leaders-color")
+    leaders_toc = leaders[leaders.index("Contents") :]
+    assert "repeat([.], gap: 0.25em)" in leaders_toc
+    assert "cmyk(0%, 0%, 51%, 0%)" not in leaders_toc
+
+    render_print_pdf(
+        slug,
+        job_id="pdf-toc-bands-mono",
+        settings=settings,
+        config_override={"print": {"toc_tracking": "bands"}},
+    )
+    bands = _print_source(slug, settings, "pdf-toc-bands-mono")
+    bands_toc = bands[bands.index("Contents") :]
+    assert 'rgb("#e6e6e6")' in bands_toc
+    assert "repeat([.], gap:" not in bands_toc
+
+    render_print_pdf(
+        slug,
+        job_id="pdf-toc-none",
+        settings=settings,
+        config_override={"print": {"toc_tracking": "none"}},
+    )
+    none = _print_source(slug, settings, "pdf-toc-none")
+    none_toc = none[none.index("Contents") :]
+    assert "repeat([.], gap:" not in none_toc
+    assert 'rgb("#e6e6e6")' not in none_toc
+    assert "cmyk(0%, 0%, 51%, 0%)" not in none_toc
+    stored = ProjectService(settings).get(slug)["print"]
+    assert stored.get("toc_tracking", "auto") == "auto"
+
+
+def test_print_toc_large_print_uses_wider_leader_gap(
+    cinder_crown_project, settings, monkeypatch
+) -> None:
+    _patch_settings(settings, monkeypatch)
+    slug = cinder_crown_project["slug"]
+    render_print_pdf(
+        slug,
+        job_id="pdf-toc-large-print",
+        settings=settings,
+        config_override={"print": {"large_print": True}},
+    )
+    source = _print_source(slug, settings, "pdf-toc-large-print")
+    toc = source[source.index("Contents") :]
+    assert "repeat([.], gap: 0.5em)" in toc
+    assert "repeat([.], gap: 0.25em)" not in toc
 
 
 def test_print_large_print_honors_url_and_footnote_overrides(
