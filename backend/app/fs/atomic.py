@@ -218,15 +218,6 @@ def replace_file(src: str | Path, dst: str | Path) -> None:
             retryable = os.name == "nt" and (
                 isinstance(exc, PermissionError) or winerror in _WIN_REPLACE_RETRY_ERRORS
             )
-            # #region agent log
-            try:
-                import json as _json, time as _time
-                _payload = {"sessionId": "e3e12c", "runId": "pre-fix", "hypothesisId": "A,C", "location": "atomic.py:replace_file", "message": "replace failed", "data": {"attempt": attempt + 1, "attempts": attempts, "winerror": winerror, "exc_type": type(exc).__name__, "retryable": retryable, "dst_exists": os.path.exists(dst_s), "src_exists": os.path.exists(src_s), "dst_name": os.path.basename(dst_s)}, "timestamp": int(_time.time() * 1000)}
-                with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-e3e12c.log", "a", encoding="utf-8") as _fh:
-                    _fh.write(_json.dumps(_payload) + "\n")
-            except Exception:
-                pass
-            # #endregion
             if not retryable or attempt == attempts - 1:
                 raise
             time.sleep(delay)
@@ -248,16 +239,6 @@ def read_text_retry(path: Path | str, encoding: str = "utf-8") -> str:
                 isinstance(exc, (PermissionError, FileNotFoundError))
                 or getattr(exc, "winerror", None) in _WIN_READ_RETRY_ERRORS
             )
-            # #region agent log
-            try:
-                import json as _json, time as _time
-                _p = Path(path)
-                _payload = {"sessionId": "e3e12c", "runId": "pre-fix", "hypothesisId": "A,E", "location": "atomic.py:read_text_retry", "message": "read failed", "data": {"attempt": attempt + 1, "attempts": attempts, "winerror": getattr(exc, "winerror", None), "exc_type": type(exc).__name__, "retryable": retryable, "final": (not retryable) or attempt == attempts - 1, "path_exists": os.path.exists(str(_p)), "path_name": _p.name}, "timestamp": int(_time.time() * 1000)}
-                with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-e3e12c.log", "a", encoding="utf-8") as _fh:
-                    _fh.write(_json.dumps(_payload) + "\n")
-            except Exception:
-                pass
-            # #endregion
             if not retryable or attempt == attempts - 1:
                 raise
             time.sleep(delay)
