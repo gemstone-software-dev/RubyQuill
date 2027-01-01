@@ -60,6 +60,7 @@ DEFAULT_PROJECT = {
     "footnote_marker_style": "ordinal",
     "compile_targets": list(DEFAULT_COMPILE_TARGETS),
     "export_font_colors": False,
+    "figure_caption_numbers": False,
     "docx_mode": "manuscript",
     "docx_manuscript_font": "times",
     "docx_scene_break": "vellum",
@@ -503,6 +504,9 @@ class ProjectService:
         if not isinstance(data.get("export_font_colors"), bool):
             data["export_font_colors"] = False
             dirty = True
+        if not isinstance(data.get("figure_caption_numbers"), bool):
+            data["figure_caption_numbers"] = False
+            dirty = True
         from app.compile.docx_settings import (
             normalize_docx_embed_fonts,
             normalize_docx_manuscript_font,
@@ -667,6 +671,7 @@ class ProjectService:
             "drop_caps",
             "compile_targets",
             "export_font_colors",
+            "figure_caption_numbers",
             "docx_mode",
             "docx_manuscript_font",
             "docx_scene_break",

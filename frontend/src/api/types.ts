@@ -151,6 +151,8 @@ export type ProjectConfig = {
   drop_caps?: DropCaps;
   /** When true, docx/epub include font colors (HTML always does). */
   export_font_colors?: boolean;
+  /** When true, compile prefixes figure captions with Figure 1, Figure 2, … */
+  figure_caption_numbers?: boolean;
   /** DOCX writer mode. */
   docx_mode?: "manuscript" | "book_import";
   /** Manuscript body face: Times New Roman or Courier New. */

@@ -269,8 +269,11 @@ be restored. See :ref:`help_binder`.
 Inserted figures default to centered at 90% of the text width. Double-click
 the image, or right-click it and choose **Image properties…**, to change
 size, alignment (left, center, or right), and alt text. The caption stays
-editable under the image. HTML, EPUB, and print PDF compile keep those
-figure settings. Chapter header images still span the chapter opener width.
+editable under the image. HTML, EPUB, Word, and print PDF compile keep those
+figure settings. **Number figure captions** in Export settings can prefix
+those captions with ``Figure 1:``, ``Figure 2:``, and so on; the manuscript
+caption stays the author’s text. Chapter header images still span the
+chapter opener width.
 
 When you import, **Optimize file size** is checked by default (remembered
 for the browser session). Leave it on to shrink PNGs and suitable flat

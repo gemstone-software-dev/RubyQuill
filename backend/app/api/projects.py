@@ -195,6 +195,7 @@ class ProjectConfigPatch(BaseModel):
     drop_caps: Optional[dict[str, Any]] = None
     compile_targets: Optional[list[str]] = None
     export_font_colors: Optional[bool] = None
+    figure_caption_numbers: Optional[bool] = None
     docx_mode: Optional[Literal["manuscript", "book_import"]] = None
     docx_manuscript_font: Optional[Literal["times", "courier"]] = None
     docx_scene_break: Optional[Literal["vellum", "atticus"]] = None

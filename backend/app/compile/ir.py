@@ -18,6 +18,7 @@ from app.compile.isbns import (
 )
 from app.compile.footnotes import normalize_marker_style, rewrite_footnote_markers
 from app.compile.drop_caps import resolve_drop_caps
+from app.compile.figures import apply_figure_caption_numbers
 from app.compile.openings import mark_openings
 from app.compile.placeholders import (
     build_glossary_html,
@@ -908,6 +909,9 @@ def build_compile_ir(
             custom_styles=drop_caps.font_styles(custom_styles),
             project_fonts=project_fonts,
         )
+    )
+    apply_figure_caption_numbers(
+        ir, enabled=bool(config.get("figure_caption_numbers"))
     )
     return ir
 

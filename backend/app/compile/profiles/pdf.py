@@ -363,6 +363,7 @@ def _typst_preamble(
             '  show regex("\\p{Ll}+"): it => text(size: 0.75em)[#upper(it)]',
             "  body",
             "}",
+            "#set figure(numbering: none)",
             f'#set footnote(numbering: "{numbering}")',
             f"#show footnote.entry: set text(size: {note_pt}pt)",
             "#show footnote.entry: set par(first-line-indent: 0em, justify: false)",

@@ -63,6 +63,9 @@ Configure book export metadata used by HTML, DOCX, EPUB, and print PDF compile:
 * **Include font colors in docx / epub** — HTML always includes color CSS.
   Print PDF links use body text color and a dotted underline; color
   interiors still print manuscript font colors outside links
+* **Number figure captions** — off by default. When on, HTML, EPUB, Word,
+  and print prefix captioned figures with ``Figure 1:``, ``Figure 2:``,
+  and so on. Captions in the manuscript stay the author’s text.
 * **Compile targets** — preferred defaults (HTML / DOCX / EPUB / PDF); the
   Compile dialog still lets you choose HTML, DOCX, EPUB, and Print PDF
   per run

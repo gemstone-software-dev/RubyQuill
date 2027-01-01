@@ -548,6 +548,7 @@ def test_new_project_compile_defaults(project, settings, monkeypatch):
     cfg = ProjectService(settings).get(project["slug"])
     assert cfg["footnote_placement"] == "bottom-of-page"
     assert cfg["chapter_heading_format"] == "chapter-number-title"
+    assert cfg["figure_caption_numbers"] is False
 
 
 def test_chapter_heading_override_does_not_mutate_project(

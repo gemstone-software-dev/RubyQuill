@@ -41,6 +41,7 @@ class CompileOverrides(BaseModel):
     cover_image: Optional[str] = None
     html_profile: Optional[str] = None
     export_font_colors: Optional[bool] = None
+    figure_caption_numbers: Optional[Any] = None
     major_break_ornament: Optional[str] = None
     default_chapter_header_image: Optional[str] = None
     print: Optional[dict[str, Any]] = None

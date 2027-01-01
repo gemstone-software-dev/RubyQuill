@@ -79,6 +79,12 @@ def validate_compile_overrides(overrides: dict[str, Any] | None) -> None:
     if "export_font_colors" in overrides and overrides["export_font_colors"] is not None:
         if not isinstance(overrides["export_font_colors"], bool):
             raise ValueError("export_font_colors must be a boolean")
+    if (
+        "figure_caption_numbers" in overrides
+        and overrides["figure_caption_numbers"] is not None
+    ):
+        if not isinstance(overrides["figure_caption_numbers"], bool):
+            raise ValueError("figure_caption_numbers must be a boolean")
     if "docx_mode" in overrides and overrides["docx_mode"] is not None:
         normalize_docx_mode(overrides["docx_mode"], strict=True)
     if (

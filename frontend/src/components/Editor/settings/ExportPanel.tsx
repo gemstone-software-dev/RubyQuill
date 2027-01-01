@@ -78,6 +78,9 @@ export function ExportPanel({
   const [exportFontColors, setExportFontColors] = useState(
     Boolean(config.export_font_colors)
   );
+  const [figureCaptionNumbers, setFigureCaptionNumbers] = useState(
+    Boolean(config.figure_caption_numbers)
+  );
   const [compileTargets, setCompileTargets] = useState<string[]>(
     config.compile_targets?.length
       ? [...config.compile_targets]
@@ -114,6 +117,7 @@ export function ExportPanel({
     );
     setHtmlProfile(config.html_profile === "blog" ? "blog" : "book");
     setExportFontColors(Boolean(config.export_font_colors));
+    setFigureCaptionNumbers(Boolean(config.figure_caption_numbers));
     setCompileTargets(
       config.compile_targets?.length
         ? [...config.compile_targets]
@@ -158,6 +162,7 @@ export function ExportPanel({
         default_chapter_header_image: defaultChapterHeader,
         html_profile: htmlProfile,
         export_font_colors: exportFontColors,
+        figure_caption_numbers: figureCaptionNumbers,
         compile_targets: compileTargets,
         print: (({ large_print: _largePrint, ...print }) => print)(
           printSettings
@@ -574,6 +579,19 @@ export function ExportPanel({
             </label>
             <span className="text-xs text-ink-500">
               HTML compile always includes color CSS.
+            </span>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={figureCaptionNumbers}
+                onChange={(e) => setFigureCaptionNumbers(e.target.checked)}
+              />
+              <span className="text-ink-700">Number figure captions</span>
+            </label>
+            <span className="text-xs text-ink-500">
+              Prefix captions with Figure 1, Figure 2, and so on in HTML, EPUB,
+              Word, and print. Captions in the manuscript stay the author’s
+              text.
             </span>
             <fieldset className="flex flex-col gap-1">
               <legend className="text-ink-700">Compile targets</legend>

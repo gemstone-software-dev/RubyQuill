@@ -92,6 +92,7 @@ type CompileOverrides = {
   cover_image: string | null;
   html_profile: "book" | "blog";
   export_font_colors: boolean;
+  figure_caption_numbers: boolean;
   docx_mode: DocxMode;
   docx_manuscript_font: DocxManuscriptFont;
   docx_scene_break: DocxSceneBreak;
@@ -163,6 +164,7 @@ function overridesFromConfig(
     cover_image: (config?.cover_image as string | null | undefined) ?? null,
     html_profile: config?.html_profile === "blog" ? "blog" : "book",
     export_font_colors: Boolean(config?.export_font_colors),
+    figure_caption_numbers: Boolean(config?.figure_caption_numbers),
     docx_mode: docxModeFromConfig(config),
     docx_manuscript_font: docxFontFromConfig(config),
     docx_scene_break: docxSceneBreakFromConfig(config),
@@ -646,6 +648,19 @@ export function CompileDialog({
                       }
                     />
                     <span>Include font colors in EPUB</span>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={overrides.figure_caption_numbers}
+                      onChange={(e) =>
+                        setOverrides((prev) => ({
+                          ...prev,
+                          figure_caption_numbers: e.target.checked,
+                        }))
+                      }
+                    />
+                    <span>Number figure captions</span>
                   </label>
                   <div className="pt-1">
                     <Button

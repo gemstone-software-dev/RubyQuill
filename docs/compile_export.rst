@@ -30,7 +30,8 @@ From the Project ribbon, choose **Compile**.
   settings. Overrides cover export metadata (including book subtitle and
   the ISBN list), print trim/bleed/interior and layout, footnote
   placement and markers, emoji fonts and export, chapter heading
-  format, and MS Word mode / fonts / scene-break import style. Each
+  format, figure caption numbers, and MS Word mode / fonts / scene-break
+  import style. Each
   ISBN row can carry a freeform description such as
   Paperback or Hardcover; every filled row prints on the copyright page.
   ISBN-10 and ISBN-13 check digits are validated before the job starts.
@@ -179,7 +180,8 @@ page. Typical spine (empty pages are omitted):
 
 Fonts and images used in the book are embedded. Scene figures compile at the
 size and alignment stored on the figure (default centered, 90% of the text
-width). EPUB paints each used emoji cluster as a 1em SVG; the image alt text
+width). Captions print as written unless **Number figure captions** is on.
+EPUB paints each used emoji cluster as a 1em SVG; the image alt text
 is the cluster. HTML export can subset color emoji when configured. Text
 color CSS in EPUB follows the **Include font colors in docx / epub** Export
 setting (HTML always includes color CSS).
@@ -237,7 +239,8 @@ EPUB compile. That identifier is independent of the ISBN list.
 
 Images are prepared for print (greyscale PNG, or CMYK JPEG for color
 interiors). Scene figures print as blocks at the size and alignment
-stored on the figure (default centered, 90% of the text width). Fonts
+stored on the figure (default centered, 90% of the text width). Captions
+print as written unless **Number figure captions** is on. Fonts
 used in the book are embedded as TTF. External links
 print in body text color with a dotted underline in both black-and-white
 and color interiors. Color interiors still print manuscript font colors

@@ -863,6 +863,7 @@ export const api = {
         | "chapter-number-title";
       drop_caps?: DropCaps;
       export_font_colors?: boolean;
+      figure_caption_numbers?: boolean;
       docx_mode?: "manuscript" | "book_import";
       docx_manuscript_font?: "times" | "courier";
       docx_scene_break?: "vellum" | "atticus";
@@ -951,6 +952,7 @@ export const api = {
         cover_image?: string | null;
         html_profile?: "book" | "blog";
         export_font_colors?: boolean;
+        figure_caption_numbers?: boolean;
         docx_mode?: "manuscript" | "book_import";
         docx_manuscript_font?: "times" | "courier";
         docx_scene_break?: "vellum" | "atticus";
