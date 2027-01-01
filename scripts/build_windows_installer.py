@@ -88,14 +88,47 @@ def microsoft_signed(path: Path) -> None:
         "-NoProfile",
         "-Command",
         (
+            'Import-Module "$PSHOME\\Modules\\Microsoft.PowerShell.Security"; '
             "$sig = Get-AuthenticodeSignature -FilePath "
             f"'{path}'; "
             "if ($sig.Status -ne 'Valid') { exit 2 }; "
             "if ($sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { exit 3 }"
         ),
     ]
-    completed = subprocess.run(command, check=False)
+    # #region agent log
+    try:
+        import json as _json, time as _time
+        _log = Path(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-dabfab.log")
+        _log.parent.mkdir(parents=True, exist_ok=True)
+        with _log.open("a", encoding="utf-8") as _f:
+            _f.write(_json.dumps({"sessionId": "dabfab", "runId": "installer-pre", "hypothesisId": "A,D,E", "location": "build_windows_installer.py:microsoft_signed", "message": "signature check start", "data": {"path": str(path), "exists": path.is_file(), "powershell": shutil.which("powershell"), "pwsh": shutil.which("pwsh"), "PSModulePath": os.environ.get("PSModulePath", ""), " ComSpec": os.environ.get("ComSpec", "")}, "timestamp": int(_time.time() * 1000)}) + "\n")
+    except Exception:
+        pass
+    # #endregion
+    # Windows stores this as PSMODULEPATH; GitHub pwsh puts PowerShell 7 modules
+    # first, and Windows PowerShell then cannot load Get-AuthenticodeSignature.
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key.lower() != "psmodulepath"
+    }
+    completed = subprocess.run(
+        command, check=False, capture_output=True, text=True, env=env
+    )
+    # #region agent log
+    try:
+        import json as _json, time as _time
+        _log = Path(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-dabfab.log")
+        with _log.open("a", encoding="utf-8") as _f:
+            _f.write(_json.dumps({"sessionId": "dabfab", "runId": "installer-pre", "hypothesisId": "A,B,C,D,E", "location": "build_windows_installer.py:microsoft_signed", "message": "signature check result", "data": {"returncode": completed.returncode, "stdout": (completed.stdout or "")[-1500:], "stderr": (completed.stderr or "")[-1500:]}, "timestamp": int(_time.time() * 1000)}) + "\n")
+    except Exception:
+        pass
+    # #endregion
     if completed.returncode != 0:
+        if completed.stdout:
+            print(completed.stdout, end="", file=sys.stderr)
+        if completed.stderr:
+            print(completed.stderr, end="", file=sys.stderr)
         raise SystemExit(
             f"{path.name} is not a valid Microsoft Authenticode signature"
         )
@@ -109,6 +142,16 @@ def fetch_bootstrapper() -> None:
     print(f"Downloading {BOOTSTRAPPER_URL}", flush=True)
     urllib.request.urlretrieve(BOOTSTRAPPER_URL, BOOTSTRAPPER)
     digest = sha256_file(BOOTSTRAPPER)
+    # #region agent log
+    try:
+        import json as _json, time as _time
+        _log = Path(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-dabfab.log")
+        _log.parent.mkdir(parents=True, exist_ok=True)
+        with _log.open("a", encoding="utf-8") as _f:
+            _f.write(_json.dumps({"sessionId": "dabfab", "runId": "installer-pre", "hypothesisId": "B,C", "location": "build_windows_installer.py:fetch_bootstrapper", "message": "bootstrapper hash", "data": {"digest": digest, "expected": BOOTSTRAPPER_SHA256, "match": digest == BOOTSTRAPPER_SHA256, "size": BOOTSTRAPPER.stat().st_size if BOOTSTRAPPER.is_file() else None}, "timestamp": int(_time.time() * 1000)}) + "\n")
+    except Exception:
+        pass
+    # #endregion
     if digest != BOOTSTRAPPER_SHA256:
         BOOTSTRAPPER.unlink(missing_ok=True)
         raise SystemExit(
