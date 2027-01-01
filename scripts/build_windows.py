@@ -77,25 +77,6 @@ def stage_static() -> None:
 
 
 def _python_runtime_dll(name: str) -> Path | None:
-    # #region agent log
-    _dbg_folders = (
-        Path(sys.base_prefix),
-        Path(sys.exec_prefix),
-        Path(sys.executable).resolve().parent,
-        Path(sys.base_prefix) / "DLLs",
-        Path(sys.base_prefix) / "abi3t-compat",
-        Path(sys.exec_prefix) / "abi3t-compat",
-    )
-    _dbg_hits = {str(folder / name): (folder / name).is_file() for folder in _dbg_folders}
-    try:
-        import json as _json, time as _time
-        _log = Path(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-dabfab.log")
-        _log.parent.mkdir(parents=True, exist_ok=True)
-        with _log.open("a", encoding="utf-8") as _f:
-            _f.write(_json.dumps({"sessionId": "dabfab", "runId": "pre-fix", "hypothesisId": "A,B,C,E", "location": "build_windows.py:_python_runtime_dll", "message": "runtime dll search", "data": {"name": name, "base_prefix": sys.base_prefix, "exec_prefix": sys.exec_prefix, "executable": sys.executable, "hits": _dbg_hits}, "timestamp": int(_time.time() * 1000)}) + "\n")
-    except Exception:
-        pass
-    # #endregion
     for folder in (
         Path(sys.base_prefix) / "abi3t-compat",
         Path(sys.exec_prefix) / "abi3t-compat",
@@ -129,28 +110,9 @@ def ensure_abi3t_runtime(internal: Path) -> None:
     if not needed:
         return
     dest = internal / "python3t.dll"
-    # #region agent log
-    try:
-        import json as _json, time as _time
-        _log = Path(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-dabfab.log")
-        _log.parent.mkdir(parents=True, exist_ok=True)
-        with _log.open("a", encoding="utf-8") as _f:
-            _f.write(_json.dumps({"sessionId": "dabfab", "runId": "pre-fix", "hypothesisId": "C,D", "location": "build_windows.py:ensure_abi3t_runtime", "message": "packaged abi3t runtime check", "data": {"needed": needed, "dest_exists": dest.is_file(), "internal": str(internal), "internal_python3t": (internal / "python3t.dll").is_file(), "out_python3t": (OUT / "python3t.dll").is_file()}, "timestamp": int(_time.time() * 1000)}) + "\n")
-    except Exception:
-        pass
-    # #endregion
     if dest.is_file():
         return
     source = _python_runtime_dll("python3t.dll")
-    # #region agent log
-    try:
-        import json as _json, time as _time
-        _log = Path(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-dabfab.log")
-        with _log.open("a", encoding="utf-8") as _f:
-            _f.write(_json.dumps({"sessionId": "dabfab", "runId": "pre-fix", "hypothesisId": "A,B,C", "location": "build_windows.py:ensure_abi3t_runtime", "message": "copy source lookup", "data": {"source": str(source) if source else None}, "timestamp": int(_time.time() * 1000)}) + "\n")
-    except Exception:
-        pass
-    # #endregion
     if source is None:
         raise SystemExit(
             "ABI3t extension modules need python3t.dll, but it was not found "
