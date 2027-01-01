@@ -1,6 +1,6 @@
 # Install & Quick Start (developers)
 
-**End users:** prefer the prebuilt container — see **[docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html)** (Sphinx sources: [`docs/install.rst`](./docs/install.rst)), including the Dropbox/cloud volume example (`-v "$HOME/Dropbox/RubyQuill:/shared:Z"`). App-wide settings: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html). Once the app is running, the same manual is also at `/help/`.
+**End users:** prefer the Windows installer — see **[docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html)** (Sphinx sources: [`docs/install.rst`](./docs/install.rst)). This **0.9.0a1** pre-release publishes [RubyQuill-0.9.0a1-Setup.exe](https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/RubyQuill-0.9.0a1-Setup.exe), [RubyQuill-0.9.0a1-windows.zip](https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/RubyQuill-0.9.0a1-windows.zip), [RubyQuill-0.9.0a1-docs.zip](https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/RubyQuill-0.9.0a1-docs.zip), and [SHA256SUM.txt](https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/SHA256SUM.txt) on the [v0.9.0a1 release](https://github.com/gemstone-software-dev/RubyQuill/releases/tag/v0.9.0a1). The container remains available, including the Dropbox/cloud volume example (`-v "$HOME/Dropbox/RubyQuill:/shared:Z"`). App-wide settings: [docs.rubyquill.org/app_settings.html](https://docs.rubyquill.org/app_settings.html). Once the app is running, the same manual is also at `/help/`.
 
 This file is the **from-source / contributor** guide: local venv, Vite, tests, and building the image yourself.
 
@@ -257,12 +257,12 @@ Local manual builds (separate docs venv, not the backend): see [`docs/README.md`
 
 ### Prebuilt images (GHCR)
 
-**Writers:** start here (also [docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html)). Images are published to `ghcr.io/gemstone-software-dev/rubyquill`:
+**Writers:** start with the Windows installer on [docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html). Container images are published to `ghcr.io/gemstone-software-dev/rubyquill`:
 
 | Tag | When |
 |-----|------|
 | `edge` | **CI** Run workflow with *build edge* (default on), after checks pass; or standalone **Container edge** |
-| `devel` + `VERSION` | GitHub **prerelease** (tag `v0.9.0a0` → image `0.9.0a0`) |
+| `devel` + `VERSION` | GitHub **prerelease** (tag `v0.9.0a1` → image `0.9.0a1`) |
 | `latest` + `VERSION` | GitHub **release** (same version tagging) |
 
 ```bash

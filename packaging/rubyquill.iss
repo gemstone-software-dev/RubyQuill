@@ -3,7 +3,7 @@
 ;   python scripts/build_windows_installer.py
 
 #ifndef MyAppVersion
-  #define MyAppVersion "0.9.0a0"
+  #define MyAppVersion "0.9.0a1"
 #endif
 #ifndef MyAppVersionInfo
   #define MyAppVersionInfo "0.9.0.0"

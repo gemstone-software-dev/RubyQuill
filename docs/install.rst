@@ -12,7 +12,17 @@ Recommended: Windows installer
 
 Download the installer from the GitHub Release for the version you want.
 A stable release uses ``RubyQuill-Setup.exe``. A pre-release puts the
-version in the filename, for example ``RubyQuill-0.9.0a0-Setup.exe``.
+version in the filename.
+
+This **0.9.0a1** pre-release:
+
+* Release page: `v0.9.0a1 <https://github.com/gemstone-software-dev/RubyQuill/releases/tag/v0.9.0a1>`_
+* Installer: `RubyQuill-0.9.0a1-Setup.exe <https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/RubyQuill-0.9.0a1-Setup.exe>`_
+* One-folder zip: `RubyQuill-0.9.0a1-windows.zip <https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/RubyQuill-0.9.0a1-windows.zip>`_
+* Manual: `RubyQuill-0.9.0a1-docs.zip <https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/RubyQuill-0.9.0a1-docs.zip>`_
+* Checksums: `SHA256SUM.txt <https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/SHA256SUM.txt>`_
+
+Those files appear after the GitHub Release is published.
 
 On Windows, run that installer. It is per-user and does
 not need administrator rights. It puts the program under
@@ -31,9 +41,11 @@ On Windows, hash the installer file you downloaded:
 
 .. code-block:: bat
 
-   CertUtil -hashfile RubyQuill-Setup.exe SHA256
+   CertUtil -hashfile RubyQuill-0.9.0a1-Setup.exe SHA256
 
-Use the pre-release filename instead when that is what you downloaded.
+Use ``RubyQuill-Setup.exe`` instead when that is the stable filename you
+downloaded.
+
 The hash should match the installer line in ``SHA256SUM.txt``.
 The same file also lists the one-folder zip (``RubyQuill-windows.zip``, or
 ``RubyQuill-<version>-windows.zip`` on a pre-release) for people who do not

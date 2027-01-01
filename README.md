@@ -24,24 +24,38 @@ embedding. Non-English manuscripts are not recommended at this time.
 
 ## Quick start
 
-**Writers (recommended):** pull the prebuilt image — details at
+**Writers (recommended):** download the Windows installer from the
+**0.9.0a1** GitHub pre-release. Details, checksums, and the container
+alternative are at
 **[docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html)**
 (sources: [`docs/install.rst`](./docs/install.rst)).
 
+- Installer: [RubyQuill-0.9.0a1-Setup.exe](https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/RubyQuill-0.9.0a1-Setup.exe)
+- One-folder zip: [RubyQuill-0.9.0a1-windows.zip](https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/RubyQuill-0.9.0a1-windows.zip)
+- Manual: [RubyQuill-0.9.0a1-docs.zip](https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/RubyQuill-0.9.0a1-docs.zip)
+- Checksums: [SHA256SUM.txt](https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/SHA256SUM.txt)
+- Release page: [v0.9.0a1](https://github.com/gemstone-software-dev/RubyQuill/releases/tag/v0.9.0a1)
+
+Those files appear after the GitHub Release is published. The installer is
+unsigned; Windows SmartScreen may warn on first run.
+
+Container image for this pre-release: `ghcr.io/gemstone-software-dev/rubyquill:0.9.0a1`
+or `:devel`. Prefer `-p 127.0.0.1:8000:8000` (localhost only); see
+[docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html)
+before binding `-p 8000:8000` to the LAN.
+
 ```bash
-docker pull ghcr.io/gemstone-software-dev/rubyquill:latest
+docker pull ghcr.io/gemstone-software-dev/rubyquill:0.9.0a1
 docker run --rm -p 127.0.0.1:8000:8000 \
   -v rubyquill-data:/data:Z \
   -v "$HOME/DropBox/RubyQuill:/shared:Z" \
-  ghcr.io/gemstone-software-dev/rubyquill:latest
+  ghcr.io/gemstone-software-dev/rubyquill:0.9.0a1
 ```
 
 (Podman works the same — use `podman` instead of `docker`.) Omit the
-`/shared` mount if you are not using a host cloud folder. Prefer
-`-p 127.0.0.1:8000:8000` (localhost only); see
-[docs.rubyquill.org/install.html](https://docs.rubyquill.org/install.html)
-before binding `-p 8000:8000` to the LAN. App: http://127.0.0.1:8000 —
-once running, the same manual is also at http://127.0.0.1:8000/help/
+`/shared` mount if you are not using a host cloud folder. App:
+http://127.0.0.1:8000 — once running, the same manual is also at
+http://127.0.0.1:8000/help/
 
 **From source / developers:** full prerequisites, Vite/uvicorn, tests, and
 troubleshooting in **[`INSTALL.md`](./INSTALL.md)**.
@@ -69,7 +83,7 @@ cd backend && source .venv/bin/activate && pytest -q
 ## Docs
 
 - **User manual** — public: [docs.rubyquill.org](https://docs.rubyquill.org); sources in [`docs/`](./docs/) (see [`docs/README.md`](./docs/README.md)). Running instances also serve it at **`/help/`**.
-- [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) — public release notes (latest tag: **0.8.0a1**; `main`: **0.9.0a0**)
+- [`RELEASE_NOTES.md`](./RELEASE_NOTES.md) — public release notes (latest tag: **0.8.0a1**; `main`: **0.9.0a1**)
 - [`INSTALL.md`](./INSTALL.md) — from-source / contributor install and troubleshooting
 - [`doc/devs/ARCHITECTURE.md`](./doc/devs/ARCHITECTURE.md) — design, pipelines, milestones
 - [`doc/devs/SPEC.md`](./doc/devs/SPEC.md) — on-disk layout and file formats

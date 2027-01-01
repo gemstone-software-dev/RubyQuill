@@ -78,7 +78,7 @@ Default for typical novels (&lt;500 pp): `inside: 0.625in`, `outside/y: 0.5in`. 
 **1.0 gate:** local Windows installer (desktop wrapper). HTML/EPUB and container/browser distribution ship in 0.5.x; print PDF in 0.7.x; DOCX in 0.8.x.
 - [x] `.docx` writer (Milestone 4 remainder; no ODT). Names fonts by default; optional `docx_embed_fonts` subsets and embeds them.
 - [x] Single-container image (`Containerfile`) + FastAPI static `frontend/dist` mount.
-- [ ] **0.9.0 milestone:** desktop app with pywebview and PyInstaller — Windows installer required for 1.0; then macOS, then Linux.
+- [ ] **0.9.0 milestone:** desktop app with pywebview and PyInstaller — Windows installer required for 1.0; then macOS, then Linux. **0.9.0a1** is the first public Windows desktop alpha (unsigned installer; GitHub Release downloads).
   - [x] Launcher (`backend/desktop.py`): native window, single instance, stable port, clean shutdown.
   - [x] Save the server log to a size-capped file, and skip the console handler when there is no stderr (windowed Windows builds).
   - [x] Collect third-party license texts at build time (`scripts/collect_licenses.py`), served at `/licenses/`.

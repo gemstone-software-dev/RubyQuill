@@ -1,76 +1,98 @@
 # Unreleased
 
-- **Figure caption numbers** — **Number figure captions** is off by default.
-  Print PDFs no longer add Typst’s ``Figure n:`` labels unless you turn that
-  setting on. When it is on, HTML, EPUB, Word, and print use the same
-  ``Figure 1:``, ``Figure 2:`` prefixes. Manuscript captions stay the
-  author’s text.
-- **Windows installer** — `RubyQuill-Setup.exe` installs the one-folder desktop app for the current user, adds Start Menu shortcuts, and installs the WebView2 Runtime when it is missing. Uninstall leaves manuscripts and other user data. The installer is unsigned; signing comes later.
-- **Release downloads** — publishing a GitHub Release attaches the Windows installer, the one-folder zip, a versioned `RubyQuill-<version>-docs.zip` manual, and `SHA256SUM.txt` for those three files. Pre-release installer and zip names include the version.
-- **Windows desktop build** — a PyInstaller one-folder `RubyQuill.exe` bundles the UI, user manual, and license texts. The app icon is generated from the existing logo.
-- **Save and Import labels** — Compile, Backup, and Rights now say **Save**
-  instead of Download. Images and fonts now say **Import** instead of Upload.
-  The same labels are used in the browser and in the desktop window.
-- **Paragraph separation** — Styles → Normal has a preset for
-  **Indented, no gap** or **Gap, not indented**. New projects start
-  indented with no gap; existing projects keep their spacing.
-- **Drop caps** — Chapter Template can add a two- or three-line opening
-  letter at chapters, major scene breaks, or all scene breaks, in its own
-  font if you like. HTML, EPUB, and PDF only.
-- **Flush openings** — the first paragraph after a minor or major scene
-  break is no longer indented, matching chapter openings. This also
-  applies to existing books.
-- **Custom styles based on Normal** — these now use Normal's indent and
-  paragraph spacing in exports unless they set their own, which can shift
-  pages in an existing PDF.
+# RubyQuill 0.9.0a1 — Feature alpha
+
+**Date:** 2027-01-01  
+**Channel:** GitHub **pre-release** → GHCR `devel` + `0.9.0a1` (not `:latest`)
+
+Unstable alpha for authors willing to test the Windows desktop app and
+installer after **0.8.0a1**. Prefer a project backup before upgrading.
+
+Windows installer:
+[RubyQuill-0.9.0a1-Setup.exe](https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/RubyQuill-0.9.0a1-Setup.exe)  
+One-folder zip:
+[RubyQuill-0.9.0a1-windows.zip](https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/RubyQuill-0.9.0a1-windows.zip)  
+Manual:
+[RubyQuill-0.9.0a1-docs.zip](https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/RubyQuill-0.9.0a1-docs.zip)  
+Checksums:
+[SHA256SUM.txt](https://github.com/gemstone-software-dev/RubyQuill/releases/download/v0.9.0a1/SHA256SUM.txt)  
+Release page:
+[v0.9.0a1](https://github.com/gemstone-software-dev/RubyQuill/releases/tag/v0.9.0a1)  
+Container: `ghcr.io/gemstone-software-dev/rubyquill:0.9.0a1` or `:devel`  
+Preflight: Actions → **CI** → Run workflow (*build edge* on) before tagging.  
+Image runtime: **Python 3.15-slim**.
+
+### Highlights since 0.8.0a1
+
+- **Windows desktop app** — `RubyQuill.exe` opens RubyQuill in its own
+  window. The PyInstaller one-folder build bundles the UI, user manual,
+  and license texts. Closing the window saves and closes the project
+  first, and asks before closing if the save fails. Starting it again
+  brings the running window forward. From source, `python desktop.py`
+  does the same on Windows.
+- **Windows installer** — `RubyQuill-0.9.0a1-Setup.exe` installs the
+  one-folder desktop app for the current user, adds Start Menu shortcuts,
+  and installs the WebView2 Runtime when it is missing. Uninstall leaves
+  manuscripts and other user data. The installer is unsigned; signing
+  comes later.
+- **Release downloads** — publishing a GitHub Release attaches the
+  Windows installer, the one-folder zip, a versioned
+  `RubyQuill-<version>-docs.zip` manual, and `SHA256SUM.txt` for those
+  three files. Pre-release installer and zip names include the version.
+- **Desktop save and folder dialogs** — in the desktop window, Backup,
+  compile **Save**, and Rights **Save** ask where to save the file.
+  **Browse** picks a folder for a new project, for linking a project, and
+  for the folders in App Config. A browser is unchanged.
 - **Rights & Permissions folder** — a new binder region keeps license
   and permission records with the book: font EULAs and receipts,
   commissioned-art agreements, quotation permissions, and supporting
   emails or screenshots. Files live under `rights/` in the project
   folder, each with an optional note, and go to Trash like images.
   Storage only: RubyQuill never reads them and compile never exports
-  them. Backups and Restore Points include them. An imported HTML page
-  is stored as a zip so it is not opened in the browser.
-- **Print PDF headings** — headings and centered chapter subtitles that
-  wrap now split into lines of similar length instead of leaving one
-  word on the last line. Wrapped titles are no longer justified, which
-  could open a wide gap between words.
+  them. Backups and Restore Points include them.
+- **Paragraph layout** — Styles → Normal has a preset for **Indented, no
+  gap** or **Gap, not indented**. New projects start indented with no
+  gap. The first paragraph after a minor or major scene break is no
+  longer indented. Chapter Template can add drop caps. Custom styles
+  based on Normal now use Normal's indent and paragraph spacing in
+  exports unless they set their own.
+- **Figure caption numbers** — **Number figure captions** is off by
+  default. When it is on, HTML, EPUB, Word, and print use the same
+  ``Figure 1:``, ``Figure 2:`` prefixes.
+- **Print PDF headings** — wrapped headings and centered chapter
+  subtitles split into lines of similar length. Wrapped titles are no
+  longer justified.
+- **Save and Import labels** — Compile, Backup, and Rights now say
+  **Save**. Images and fonts now say **Import**.
 - **Python 3.15 container** — the image now runs on **Python 3.15-slim**.
   Running from source still supports 3.12+.
-- **Image optimization** — **Optimize file size** now uses Pillow alone;
-  the `pyoxipng` dependency is gone. Optimized PNGs come out slightly
-  larger than before (about 3–9% in our samples), and a recompressed PNG
-  no longer keeps embedded text notes. Pillow moves to 13.x, which
-  includes image-decoder security fixes.
-- **Leading apostrophes** — typing `'25`, `'90s`, `'em`, or `'tis` now
-  gives an apostrophe instead of an opening single quote. Backspace right
-  after the change puts the opening quote back.
-- **Quieter server log** — the back end now prints one startup line, then
-  only warnings and errors, each with a timestamp. HTTP requests and
-  uvicorn's own messages, including its "running on" address, no longer
-  appear by default. Set `log_level = "debug"` in `config.toml` and restart
-  to see them. Failed compiles are logged with the job and project.
-- **Desktop window (from source)** — `python desktop.py` opens RubyQuill
-  in its own window, tested on Windows. Closing the window saves and
-  closes the project first, and asks before closing if the save fails.
-  Starting it again brings the running window forward. It writes a log
-  file. See `INSTALL.md`.
-- **Live connection fix** — the server dropped a project's live
-  connection right after opening it. Edit-lock heartbeats, lock requests
-  from other computers, and crash-recovery data for Chapter Edit were
-  lost; single-scene edits used a fallback. The connection now stays
-  open.
-- **WebSocket origin check** — the live connection now refuses web pages
-  that RubyQuill did not serve. If you use a reverse proxy, it must pass
-  the original `Host` header or set `X-Forwarded-Host`.
-- **Third-party licenses** — the container now includes the full license
-  texts of the software it ships. Open them from the About dialog or at
-  `/licenses/`. It no longer includes two spelling dictionaries, Russian
-  and Swedish, that RubyQuill never used.
-- **Desktop save and folder dialogs** — in the desktop window, Backup,
-  compile **Save**, and Rights **Save** ask where to save the file.
-  **Browse** picks a folder for a new project, for linking a project, and
-  for the folders in App Config. A browser is unchanged.
+- **Image optimization** — **Optimize file size** now uses Pillow alone.
+  Optimized PNGs come out slightly larger than before, and a recompressed
+  PNG no longer keeps embedded text notes. Pillow moves to 13.x.
+- **Editor and server fixes** — leading apostrophes such as `'25` and
+  `'tis` stay apostrophes. The live connection stays open after a project
+  opens. The live connection refuses web pages that RubyQuill did not
+  serve. The server log is quieter by default.
+
+### Upgrade notes
+
+Back up the project before the first open. Projects from **0.8.0a1**
+open without a format migration. The Windows installer is unsigned;
+Windows SmartScreen may warn on first download. Uninstall leaves
+manuscripts under `Documents\RubyQuill`. If you use a reverse proxy, it
+must pass the original `Host` header or set `X-Forwarded-Host`.
+From-source installs use **python-docx-ng**; do not install stock
+`python-docx` beside it (both provide the `docx` package).
+
+### Still deferred
+
+- Signed Windows installer, macOS, and Linux desktop builds
+- Project-wide restore/compare, PDF/X, illustration plates, DOCX color
+  emoji
+- Cover wrap remains a separate file from the print interior
+- EPUB images stay RGB; greyscale/CMYK conversion is print-only
+
+---
 
 # RubyQuill 0.8.0a1 — Feature alpha
 
