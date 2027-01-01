@@ -18,13 +18,13 @@ declare module "@tiptap/core" {
 }
 
 const pluginKey = new PluginKey<DecorationSet>("spellcheckHighlight");
-const WORD_RE = /[A-Za-z][A-Za-z'-]*/g;
+const WORD_RE = /[A-Za-z][A-Za-z'\u2019-]*/g;
 const CHECK_DELAY_MS = 400;
 
 type WordHit = { stem: string; from: number; to: number };
 
 function stemWord(word: string): string {
-  return word.replace(/['’]s$/i, "");
+  return word.replace(/\u2019/g, "'").replace(/'s$/i, "");
 }
 
 function collectWords(doc: PMNode): WordHit[] {

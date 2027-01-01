@@ -12,7 +12,11 @@ from app.fs.atomic import atomic_write_text
 from app.fs.lore import list_cards
 from app.fs.paths import resolve_project
 
-_WORD_RE = re.compile(r"[A-Za-z][A-Za-z'-]*")
+_WORD_RE = re.compile(r"[A-Za-z][A-Za-z'\u2019-]*")
+
+
+def _ascii_apostrophe(word: str) -> str:
+    return word.replace("\u2019", "'")
 
 
 @lru_cache(maxsize=4)
@@ -45,7 +49,7 @@ def _read_project_words(path: Path) -> set[str]:
     if not path.is_file():
         return words
     for line in path.read_text(encoding="utf-8").splitlines():
-        w = line.strip()
+        w = _ascii_apostrophe(line.strip())
         if not w or w.startswith("#"):
             continue
         words.add(w)
@@ -64,8 +68,9 @@ def _lore_words(project_slug: str, settings: Settings | None = None) -> set[str]
             if not term:
                 continue
             for match in _WORD_RE.findall(str(term)):
-                words.add(match)
-                words.add(match.lower())
+                normalized = _ascii_apostrophe(match)
+                words.add(normalized)
+                words.add(normalized.lower())
     return words
 
 
@@ -75,7 +80,7 @@ def add_project_word(
     *,
     settings: Settings | None = None,
 ) -> str:
-    cleaned = word.strip()
+    cleaned = _ascii_apostrophe(word.strip())
     if not cleaned or not _WORD_RE.fullmatch(cleaned):
         raise ValueError("Invalid dictionary word")
     path = project_dictionary_path(project_slug, settings)
@@ -102,7 +107,7 @@ def check_words(
     misspelled: list[dict[str, Any]] = []
     seen: set[str] = set()
     for raw in words:
-        word = str(raw).strip()
+        word = _ascii_apostrophe(str(raw).strip())
         if not word or word in seen:
             continue
         seen.add(word)

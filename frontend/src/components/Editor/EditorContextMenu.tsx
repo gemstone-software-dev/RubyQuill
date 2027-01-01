@@ -41,15 +41,15 @@ function wordRangeAtPos(editor: Editor, pos: number): WordHit | null {
   // If clicked just after a word (on space/punct), prefer the preceding word char.
   if (
     offset > 0 &&
-    (offset === text.length || !/[A-Za-z'-]/.test(text[offset]!)) &&
-    /[A-Za-z'-]/.test(text[offset - 1]!)
+    (offset === text.length || !/[A-Za-z'\u2019-]/.test(text[offset]!)) &&
+    /[A-Za-z'\u2019-]/.test(text[offset - 1]!)
   ) {
     offset -= 1;
   }
   let start = offset;
   let end = offset;
-  while (start > 0 && /[A-Za-z'-]/.test(text[start - 1]!)) start -= 1;
-  while (end < text.length && /[A-Za-z'-]/.test(text[end]!)) end += 1;
+  while (start > 0 && /[A-Za-z'\u2019-]/.test(text[start - 1]!)) start -= 1;
+  while (end < text.length && /[A-Za-z'\u2019-]/.test(text[end]!)) end += 1;
   const word = text.slice(start, end).trim();
   if (!word) return null;
   return { word, from: parentStart + start, to: parentStart + end };
@@ -186,7 +186,7 @@ export function EditorContextMenu({
       return;
     }
     void api
-      .spellcheck(projectSlug, [word.replace(/['’]s$/i, "")])
+      .spellcheck(projectSlug, [word.replace(/\u2019/g, "'").replace(/'s$/i, "")])
       .then((res) => {
         const miss = res.misspelled[0];
         if (miss) {
