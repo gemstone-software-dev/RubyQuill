@@ -149,6 +149,15 @@ def compile_job_status(slug: str, job_id: str) -> dict[str, Any]:
     try:
         job = get_job(project_slug, job_id)
     except FileNotFoundError as exc:
+        # #region agent log
+        try:
+            import json as _json, time as _time
+            _payload = {"sessionId": "e3e12c", "runId": "pre-fix", "hypothesisId": "A,B,C,D", "location": "compile_routes.py:compile_job_status", "message": "compile status 404", "data": {"slug": project_slug, "job_id": job_id, "detail": str(exc), "cause": str(exc.__cause__) if exc.__cause__ else None}, "timestamp": int(_time.time() * 1000)}
+            with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-e3e12c.log", "a", encoding="utf-8") as _fh:
+                _fh.write(_json.dumps(_payload) + "\n")
+        except Exception:
+            pass
+        # #endregion
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {"job": job}
 

@@ -646,6 +646,15 @@ class ProjectService:
                 for k, v in data.items()
                 if k not in ("path", "custom_path", "custom_target_path")
             }
+            # #region agent log
+            try:
+                import json as _json, time as _time
+                _payload = {"sessionId": "e3e12c", "runId": "pre-fix", "hypothesisId": "F", "location": "project.py:get", "message": "dirty project config write", "data": {"slug": slug, "cfg": str(pj)}, "timestamp": int(_time.time() * 1000)}
+                with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-e3e12c.log", "a", encoding="utf-8") as _fh:
+                    _fh.write(_json.dumps(_payload) + "\n")
+            except Exception:
+                pass
+            # #endregion
             _write_json(pj, to_store)
         data["path"] = str(content)
         data["custom_path"] = has_custom_path(slug, self.settings)
@@ -782,6 +791,15 @@ class ProjectService:
         data["epub_id"] = epub_id
         data["updated_at"] = _now_iso()
         content = resolve_project(slug, self.settings)
+        # #region agent log
+        try:
+            import json as _json, time as _time
+            _payload = {"sessionId": "e3e12c", "runId": "pre-fix", "hypothesisId": "F", "location": "project.py:_write_epub_id", "message": "writing project config epub_id", "data": {"slug": slug, "cfg": str(content / PROJECT_CONFIG_NAME)}, "timestamp": int(_time.time() * 1000)}
+            with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-e3e12c.log", "a", encoding="utf-8") as _fh:
+                _fh.write(_json.dumps(_payload) + "\n")
+        except Exception:
+            pass
+        # #endregion
         _write_json(content / PROJECT_CONFIG_NAME, data)
 
     def rename(

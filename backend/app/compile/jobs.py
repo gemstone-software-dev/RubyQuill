@@ -76,6 +76,16 @@ def get_job(
     try:
         return json.loads(read_text_retry(path))
     except FileNotFoundError as exc:
+        # #region agent log
+        try:
+            import json as _json, time as _time, os as _os
+            _cause = exc.__cause__ or exc
+            _payload = {"sessionId": "e3e12c", "runId": "pre-fix", "hypothesisId": "A,B,C,D", "location": "jobs.py:get_job", "message": "get_job FileNotFoundError", "data": {"job_id": job_id, "slug": project_slug, "path_exists": path.exists(), "root_exists": root.exists(), "cause_type": type(_cause).__name__, "cause": str(_cause), "winerror": getattr(_cause, "winerror", None), "jobs_dir": [p.name for p in path.parent.glob("*.json")] if path.parent.is_dir() else []}, "timestamp": int(_time.time() * 1000)}
+            with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-e3e12c.log", "a", encoding="utf-8") as _fh:
+                _fh.write(_json.dumps(_payload) + "\n")
+        except Exception:
+            pass
+        # #endregion
         raise FileNotFoundError(f"Compile job not found: {job_id}") from exc
 
 
@@ -159,6 +169,15 @@ def prune_compile_jobs(
         job_id = str(job["id"])
         if job_id in keep_ids:
             continue
+        # #region agent log
+        try:
+            import json as _json, time as _time
+            _payload = {"sessionId": "e3e12c", "runId": "pre-fix", "hypothesisId": "C", "location": "jobs.py:prune_compile_jobs", "message": "pruning compile job", "data": {"job_id": job_id, "live_id": live_id, "keep_ids": sorted(keep_ids), "status": job.get("status"), "slug": project_slug}, "timestamp": int(_time.time() * 1000)}
+            with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-e3e12c.log", "a", encoding="utf-8") as _fh:
+                _fh.write(_json.dumps(_payload) + "\n")
+        except Exception:
+            pass
+        # #endregion
         _delete_compile_job(root, job_id)
         removed += 1
 
@@ -196,7 +215,19 @@ def run_compile_job(
     settings = settings or get_settings()
     root = resolve_project(project_slug, settings)
     ensure_export_layout(root)
-    job = get_job(project_slug, job_id, settings=settings)
+    try:
+        job = get_job(project_slug, job_id, settings=settings)
+    except FileNotFoundError as exc:
+        # #region agent log
+        try:
+            import json as _json, time as _time
+            _payload = {"sessionId": "e3e12c", "runId": "pre-fix", "hypothesisId": "D", "location": "jobs.py:run_compile_job", "message": "worker get_job missing", "data": {"job_id": job_id, "slug": project_slug, "error": str(exc)}, "timestamp": int(_time.time() * 1000)}
+            with open(r"c:\Users\Clinton\Documents\git\RubyQuill\.cursor\debug-e3e12c.log", "a", encoding="utf-8") as _fh:
+                _fh.write(_json.dumps(_payload) + "\n")
+        except Exception:
+            pass
+        # #endregion
+        raise
     targets = _normalize_targets(job.get("targets"))
     include_raw = job.get("include_ids")
     include_ids: set[str] | None = None
